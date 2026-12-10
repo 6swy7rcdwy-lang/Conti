@@ -144,9 +144,16 @@ body[data-v=aggiungi] .month,body[data-v=conti] .month{visibility:hidden}
 .stepl li.now .n{background:var(--grad);color:#fff}
 .stepl li.done{opacity:.65}
 .stepl li.done .n{background:#1d8a63;color:#fff}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{min-height:38px;padding:6px 14px;font-size:15px;font-weight:600}
+.chip span{color:var(--mute);font-weight:500;margin-left:4px}
+.chip.on{background:var(--grad);color:#fff;border-color:transparent}.chip.on span{color:#fff}
+tr.gh td{background:var(--field);padding:10px 8px;border-bottom:0}
+tr.gh td b{font-family:Poppins,sans-serif;font-size:16px;margin-right:10px}
+tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
 @media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters .q{grid-column:1/-1}}
 @media(max-width:700px){.grid2{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.figs{grid-template-columns:minmax(0,1fr)}.ring{width:68px;height:68px}.fg{padding:14px 16px}.ico{width:46px;height:46px;margin:0 11px}.fig{min-height:250px}.form{grid-template-columns:minmax(0,1fr)}table{font-size:14px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px;text-align:left}.stack td:empty{display:none}}
+@media(max-width:600px){.figs{grid-template-columns:minmax(0,1fr)}.ring{width:68px;height:68px}.fg{padding:14px 16px}.ico{width:46px;height:46px;margin:0 11px}.fig{min-height:250px}.form{grid-template-columns:minmax(0,1fr)}table{font-size:14px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px;text-align:left}.stack td:empty{display:none}.stack tr.gh{padding:0;border:0;margin-top:14px}.stack tr.gh td{display:block;text-align:left;padding:10px 12px;border-radius:12px}.stack tr.gh td::before{content:none}.stack tr.gh td span{display:block;white-space:normal;margin-top:2px}}
 @media(max-width:600px){#catTable thead{display:none}#catTable tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"c s" "b b" "p u";gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}#catTable td{border:0;padding:0}#catTable td:nth-child(1){grid-area:c;font-weight:600}#catTable td:nth-child(2){grid-area:s;font-weight:600}#catTable td:nth-child(3){grid-area:p;text-align:left;font-size:13px;color:var(--mute)}#catTable td:nth-child(3)::after{content:" sulla media"}#catTable td:nth-child(3):empty::after{content:none}#catTable td:nth-child(4){grid-area:u;justify-self:end}#catTable td:nth-child(4) input{width:7.5em}#catTable td:nth-child(5){grid-area:b}#catTable td[colspan]{grid-column:1/-1}}
 @media(prefers-reduced-motion:no-preference){.fig rect.c{transition:opacity .2s}}
 </style>
@@ -233,6 +240,8 @@ body[data-v=aggiungi] .month,body[data-v=conti] .month{visibility:hidden}
   <section class="band">
     <div class="wrap">
       <h2>Movimenti</h2>
+      <div class="chips" id="accChips"></div>
+      <div class="seg" role="radiogroup" aria-label="Ordina" style="max-width:24em;margin-bottom:12px"><label><input type="radio" name="grp" value="acc" checked><span>Per provenienza</span></label><label><input type="radio" name="grp" value="date"><span>Per data</span></label></div>
       <div class="filters">
         <label class="q">Cerca<input id="q" type="search" placeholder="Negozio, importo, nota"></label>
         <label>Periodo<select id="fPer"><option value="m">Mese scelto</option><option value="3">Ultimi 3 mesi</option><option value="y">Tutto l'anno</option><option value="all">Sempre</option></select></label>
@@ -290,7 +299,7 @@ body[data-v=aggiungi] .month,body[data-v=conti] .month{visibility:hidden}
         <p class="note" id="filesNote" style="margin:-6px 0 12px"></p>
         <div class="store" id="store"></div>
         <details class="more" style="margin-top:16px"><summary>Altre opzioni</summary>
-          <div class="row" style="margin-top:10px"><button id="openDir">Collega una cartella</button><button id="reload">Rileggi i file</button><button id="dlJson">Salva i JSON</button><label><span class="pill obtn">Apri file JSON</span><input type="file" id="jsonIn2" accept=".json,application/json" multiple hidden></label><button id="dlCsv">Esporta per Excel (CSV)</button></div>
+          <div class="row" style="margin-top:10px"><button id="openDir">Collega una cartella</button><button id="reload">Rileggi i file</button><button id="dlJson">Salva i JSON</button><label><span class="pill obtn">Apri file JSON</span><input type="file" id="jsonIn2" accept=".json,application/json" multiple hidden></label><button id="dlCsv">Esporta per Excel (CSV)</button><button id="wipe" class="ghost" style="color:var(--warn)">Cancella tutti i dati</button></div>
           <h3 style="margin-top:18px">Lettura più precisa dei PDF</h3>
           <p class="note">Facoltativa. Con una chiave API Anthropic (console.anthropic.com) i PDF, anche scansionati, vengono letti molto meglio. Costa pochi centesimi a documento, solo il PDF importato va ad Anthropic e la chiave resta su questo dispositivo.</p>
           <div class="row" style="margin-top:10px"><input id="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off" style="max-width:22em" aria-label="Chiave API"><button id="keySave">Salva chiave</button><button id="keyDel" class="ghost">Rimuovi</button></div>
@@ -299,7 +308,7 @@ body[data-v=aggiungi] .month,body[data-v=conti] .month{visibility:hidden}
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 10 dic 2026, 20:10.</div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 10 dic 2026, 20:25.</div></footer>
 </div>
 </main>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Annulla</button></div>
@@ -369,7 +378,7 @@ function makeDemo(){
 /* ---------- storage ---------- */
 const fileText=k=>JSON.stringify({app:'Conti',versione:1,aggiornato:new Date().toISOString(),[FILES[k][1]]:S[k]},null,2);
 const readList=(txt,k)=>{const j=JSON.parse(txt);const a=Array.isArray(j)?j:j[FILES[k][1]];if(!Array.isArray(a))throw new Error(FILES[k][0]+': manca l\'elenco "'+FILES[k][1]+'"');return a};
-function normTx(t){return{id:String(t.id||nid()),data:toISO(t.data)||today(),tipo:['entrata','uscita','giroconto'].includes(t.tipo)?t.tipo:'uscita',importo:Math.abs(+t.importo||0),descrizione:String(t.descrizione||''),categoria:String(t.categoria||''),conto:String(t.conto||''),contoDest:String(t.contoDest||''),nota:String(t.nota||''),documento:String(t.documento||'')}}
+function normTx(t){return{id:String(t.id||nid()),data:toISO(t.data)||today(),tipo:['entrata','uscita','giroconto'].includes(t.tipo)?t.tipo:'uscita',importo:Math.abs(+t.importo||0),descrizione:String(t.descrizione||''),categoria:String(t.categoria||''),conto:String(t.conto||''),contoDest:String(t.contoDest||''),nota:String(t.nota||''),documento:String(t.documento||''),origine:String(t.origine||'')}}
 function normAll(){S.tx=S.tx.map(normTx);S.acc=S.acc.map(a=>({id:String(a.id||nid()),nome:String(a.nome||'Conto'),tipo:ATYPES[a.tipo]?a.tipo:'corrente',saldoIniziale:+a.saldoIniziale||0}));S.bud=S.bud.filter(b=>b&&b.categoria).map(b=>({categoria:String(b.categoria),mensile:+b.mensile||0}));}
 const idb=(()=>{let p;const open=()=>p??=new Promise((ok,ko)=>{const r=indexedDB.open('conti',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
   const run=async(m,f)=>{const d=await open();return new Promise((ok,ko)=>{const t=d.transaction('kv',m);const q=f(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=()=>ko(t.error)})};
@@ -484,13 +493,25 @@ function filtered(){const q=$('#q').value.trim().toLowerCase(),per=$('#fPer').va
     if(q&&!(t.descrizione+' '+t.nota+' '+t.categoria+' '+String(t.importo).replace('.',',')).toLowerCase().includes(q))return false;return true}).sort((a,b)=>b.data.localeCompare(a.data)||b.id.localeCompare(a.id))}
 function renderTable(){const A=accBy(),L=filtered();let i=0,o=0;for(const t of L){if(internal(t))continue;if(t.tipo==='entrata')i+=ct(t.importo);else o+=ct(t.importo)}
   const cats=[...new Set(S.tx.map(t=>t.categoria||''))].filter(Boolean).sort();const fc=$('#fC').value;$('#fC').innerHTML='<option value="">Tutte</option>'+cats.map(c=>`<option ${c===fc?'selected':''}>${esc(c)}</option>`).join('');
-  $('#resSum').textContent=`${L.length} movimenti · entrate ${fm(i)} · uscite ${fm(o)} · saldo ${fm(i-o)}`;
-  $('#txTable').innerHTML=`<thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th>Conto</th><th class="n">Importo</th><th></th></tr></thead><tbody>`+(L.length?L.slice(0,shown).map(t=>{const cls=t.tipo==='entrata'?'i':internal(t)?'t':'o';const sign=t.tipo==='entrata'?'+':t.tipo==='giroconto'?'':'−';
-    return`<tr><td style="white-space:nowrap">${dLab(t.data)}</td><td>${esc(t.descrizione)}${t.nota?`<small>${esc(t.nota)}</small>`:''}${t.documento?`<small>Da ${esc(t.documento.split('/').pop())}</small>`:''}</td><td>${t.categoria?`<i class="dot" style="background:${colOf(t.categoria)}"></i>${esc(t.categoria)}`:''}</td><td>${esc(A[t.conto]?.nome||'—')}${t.tipo==='giroconto'&&t.contoDest?' → '+esc(A[t.contoDest]?.nome||'—'):''}</td><td class="n ${cls}">${sign}${fm(ct(t.importo))}</td><td style="white-space:nowrap;text-align:right"><button class="ghost" data-e="${esc(t.id)}">Modifica</button><button class="ghost" data-d="${esc(t.id)}">Elimina</button></td></tr>`}).join(''):`<tr><td colspan="6" class="empty">Nessun movimento con questi filtri.</td></tr>`)+'</tbody>';
-  $('#more').hidden=L.length<=shown;}
+  const fa=$('#fA').value,cnt={};for(const t of S.tx)cnt[t.conto]=(cnt[t.conto]||0)+1;
+  $('#accChips').innerHTML=S.acc.length>1?`<button class="chip ${fa?'':'on'}" data-fa="">Tutti</button>`+S.acc.map(a=>`<button class="chip ${fa===a.id?'on':''}" data-fa="${esc(a.id)}">${esc(a.nome)} <span>${cnt[a.id]||0}</span></button>`).join(''):'';
+  $('#resSum').textContent=`${L.length} movimenti · entrate ${fm(i)} · uscite ${fm(o)}`;
+  const grp=(document.querySelector('[name=grp]:checked')||{}).value||'acc';const ord=Object.fromEntries(S.acc.map((a,k)=>[a.id,k]));
+  const LL=grp==='acc'?[...L].sort((a,b)=>(ord[a.conto]??99)-(ord[b.conto]??99)||b.data.localeCompare(a.data)):L;const vis=LL.slice(0,shown);
+  const sums={};for(const t of LL){const g=sums[t.conto]||={n:0,i:0,o:0};g.n++;if(internal(t))continue;if(t.tipo==='entrata')g.i+=ct(t.importo);else g.o+=ct(t.importo)}
+  const row=t=>{const cls=t.tipo==='entrata'?'i':internal(t)?'t':'o';const sign=t.tipo==='entrata'?'+':t.tipo==='giroconto'?'':'−';const doc=t.origine?S.doc.find(d=>d.id===t.origine):null;const src=doc?doc.nome:t.documento?t.documento.split('/').pop():'';
+    return`<tr><td style="white-space:nowrap">${dLab(t.data)}</td><td>${esc(t.descrizione)}${t.nota?`<small>${esc(t.nota)}</small>`:''}${src?`<small>Da ${esc(src)}</small>`:''}</td><td>${t.categoria?`<i class="dot" style="background:${colOf(t.categoria)}"></i>${esc(t.categoria)}`:''}</td><td>${esc(A[t.conto]?.nome||'—')}${t.tipo==='giroconto'&&t.contoDest?' → '+esc(A[t.contoDest]?.nome||'—'):''}</td><td class="n ${cls}">${sign}${fm(ct(t.importo))}</td><td style="white-space:nowrap;text-align:right"><button class="ghost" data-e="${esc(t.id)}">Modifica</button><button class="ghost" data-d="${esc(t.id)}">Elimina</button></td></tr>`};
+  let body='',lastG=null;for(const t of vis){if(grp==='acc'&&t.conto!==lastG){lastG=t.conto;const g=sums[t.conto];body+=`<tr class="gh"><td colspan="6" data-l=""><b>${esc(A[t.conto]?.nome||'Senza conto')}</b><span>${g.n} movimenti · entrate ${fm(g.i)} · uscite ${fm(g.o)}</span></td></tr>`}body+=row(t)}
+  $('#txTable').innerHTML=`<thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th>Provenienza</th><th class="n">Importo</th><th></th></tr></thead><tbody>`+(L.length?body:`<tr><td colspan="6" class="empty" data-l="">Nessun movimento con questi filtri.</td></tr>`)+'</tbody>';
+  $('#more').hidden=LL.length<=shown;}
 
 function catList(){const t=document.querySelector('[name=tipo]:checked').value;const used=[...new Set(S.tx.filter(x=>x.tipo===t).map(x=>x.categoria))];$('#catList').innerHTML=[...new Set([...(t==='entrata'?CAT_IN:CAT_OUT),...used])].filter(Boolean).map(c=>`<option value="${esc(c)}">`).join('');$('#toWrap').hidden=t!=='giroconto';$('#catWrap').hidden=t==='giroconto'}
-function renderDocs(){const d=[...S.doc].reverse().slice(0,6);$('#docs').innerHTML=d.length?d.map(x=>`<div class="acc"><div><b>${esc(x.emittente||x.nome)}</b><small style="display:block;color:var(--mute);font-size:13px">${esc([x.tipo,x.periodo].filter(Boolean).join(' · ')||x.nome)}</small></div><span style="white-space:nowrap;color:var(--mute);font-size:14px">${+x.movimenti||0} movimenti</span></div>`).join(''):`<p class="note">Ancora nessuno. Funziona con gli estratti conto e le carte delle principali banche, le bollette di luce, gas, acqua, telefono e internet, gli estratti Telepass e le ricevute degli abbonamenti. Puoi importare anche un CSV esportato dalla banca.</p>`}
+function renderDocs(){const d=[...S.doc].reverse();$('#docs').innerHTML=d.length?d.map(x=>{const n=S.tx.filter(t=>t.origine===x.id||(x.file&&t.documento===x.file)).length;return`<div class="acc"><div><b>${esc(x.emittente||x.nome)}</b><small style="display:block;color:var(--mute);font-size:13px">${esc(x.nome)} · ${n} movimenti</small></div><button class="ghost" data-rmdoc="${esc(x.id)}">Rimuovi</button></div>`}).join('')+`<p class="note">Rimuovi toglie il documento e tutti i movimenti importati da lì.</p>`:`<p class="note">Ancora nessuno. Funziona con gli estratti conto e le carte delle principali banche, le bollette, gli estratti Telepass e le ricevute degli abbonamenti. Puoi importare anche un CSV esportato dalla banca.</p>`}
+$('#docs').addEventListener('click',e=>{const b=e.target.closest('[data-rmdoc]');if(!b)return;const doc=S.doc.find(d=>d.id===b.dataset.rmdoc);if(!doc)return;
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Conferma rimozione';b.style.color='var(--warn)';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent='Rimuovi';b.style.color=''}},4000);return}
+  const gone=S.tx.filter(t=>t.origine===doc.id||(doc.file&&t.documento===doc.file));S.tx=S.tx.filter(t=>!gone.includes(t));S.doc=S.doc.filter(d=>d!==doc);
+  const accGone=S.acc.filter(a=>a.id===doc.conto&&!S.tx.some(t=>t.conto===a.id||t.contoDest===a.id));S.acc=S.acc.filter(a=>!accGone.includes(a));
+  save('tx');save('doc');if(accGone.length)save('acc');renderAll();toast(`Rimosso ${doc.nome}: ${gone.length} movimenti tolti`,()=>{S.tx.push(...gone);S.doc.push(doc);S.acc.push(...accGone);save('tx');save('doc');save('acc');renderAll()})});
 function renderAll(){renderDocs();renderSteps();$('#mLabel').textContent=mLab(cur);storeUI();renderFigs();drawChart();renderShare();renderRecur();renderAccounts();renderTable();catList()}
 
 /* ---------- schermate e primi passi ---------- */
@@ -523,6 +544,8 @@ $('#txTable').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.d){if(needFolder())return;const t=S.tx.find(x=>x.id===b.dataset.d);S.tx=S.tx.filter(x=>x!==t);save('tx');renderAll();toast('Movimento eliminato',()=>{S.tx.push(t);save('tx');renderAll()})}
   if(b.dataset.e){const t=S.tx.find(x=>x.id===b.dataset.e);editTx=t.id;document.querySelector(`[name=tipo][value=${t.tipo}]`).checked=true;catList();$('#fAmt').value=String(t.importo).replace('.',',');$('#fDate').value=t.data;$('#fDesc').value=t.descrizione;$('#fCat').value=t.categoria==='Giroconto'&&t.tipo!=='giroconto'?'Giroconto':t.categoria;$('#fAcc').value=t.conto;$('#fTo').value=t.contoDest;$('#fNote').value=t.nota;$('#formTitle').textContent='Modifica movimento';$('#fSave').textContent='Salva modifiche';$('#fCancel').hidden=false;go('aggiungi')}};
 $('#more').onclick=()=>{shown+=50;renderTable()};
+document.querySelectorAll('[name=grp]').forEach(r=>r.onchange=()=>{shown=50;renderTable()});
+$('#accChips').addEventListener('click',e=>{const b=e.target.closest('[data-fa]');if(!b)return;$('#fA').value=b.dataset.fa;shown=50;renderTable()});
 ['#q','#fPer','#fA','#fC','#fT'].forEach(s=>$(s).addEventListener('input',()=>{shown=50;renderTable()}));
 $('#mPrev').onclick=()=>{cur=addM(cur,-1);renderAll()};$('#mNext').onclick=()=>{cur=addM(cur,1);renderAll()};
 $('#aType').innerHTML=Object.entries(ATYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
@@ -628,7 +651,7 @@ $('#imports').addEventListener('click',async e=>{const b=e.target.closest('butto
   if(b.dataset.ok){if(needFolder())return;b.disabled=true;let acc=j.acc;if(acc==='new'){const a={id:nid(),nome:j.hint||j.issuer||j.name.replace(/\.pdf$/i,'').slice(0,40)||'Conto',tipo:/carta|card/i.test(j.kind+j.hint)?'carta':/telepass/i.test(j.kind+j.hint)?'telepass':'corrente',saldoIniziale:j.open||0};S.acc.push(a);acc=a.id;save('acc')}
     let rel='';if(j.bytes&&dirH){const d=j.items[0]?.data||today();const base=j.name.replace(/[^\w.\- ]+/g,'_').replace(/\.pdf$/i,'');rel=`documenti/${d.slice(0,4)}/${base}.pdf`;let n=2;while(await exists(rel))rel=`documenti/${d.slice(0,4)}/${base} (${n++}).pdf`;
       try{await writeBytes(rel,j.bytes)}catch(err){toast('PDF non salvato: '+err.message);rel=''}}
-    const sel=j.items.filter(x=>x.on);for(const it of sel)S.tx.push(normTx({id:it.id,data:it.data,tipo:it.tipo,importo:it.importo,descrizione:it.descrizione,categoria:it.categoria,conto:acc,nota:'',documento:rel}));
+    const sel=j.items.filter(x=>x.on);for(const it of sel)S.tx.push(normTx({id:it.id,data:it.data,tipo:it.tipo,importo:it.importo,descrizione:it.descrizione,categoria:it.categoria,conto:acc,nota:'',documento:rel,origine:j.id}));
     S.doc.push({id:j.id,file:rel,nome:j.name,tipo:j.kind,emittente:j.issuer,periodo:j.period,conto:acc,importato:today(),movimenti:sel.length});
     save('tx');save('doc');imports=imports.filter(x=>x!==j);if(sel.length)cur=sel.map(x=>x.data).sort().at(-1).slice(0,7);renderImports();renderAll();toast(`Salvati ${sel.length} movimenti${rel?' e il PDF in '+rel:''}`)}});
 const drop=$('#drop');['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('on')}));['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('on')}));
@@ -667,6 +690,8 @@ async function aiRead(bytes){const r=await fetch('https://api.anthropic.com/v1/m
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j?.error?.message||'errore '+r.status);
   const t=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');const m=t.match(/\{[\s\S]*\}/);if(!m)throw new Error('risposta non leggibile');return JSON.parse(m[0])}
 
+$('#wipe').onclick=()=>{const b=$('#wipe');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tocca di nuovo per cancellare tutto';setTimeout(()=>{b.dataset.sure='';b.textContent='Cancella tutti i dati'},5000);return}
+  const old=S;S={acc:[],tx:[],bud:[],rule:old.rule,doc:[]};mode='local';for(const k of ['acc','tx','bud','doc'])save(k);renderAll();b.dataset.sure='';b.textContent='Cancella tutti i dati';toast('Dati cancellati (le categorie imparate restano)',()=>{S=old;for(const k of ['acc','tx','bud','doc'])save(k);renderAll()})};
 /* ---------- tema ---------- */
 {let t='auto';try{t=localStorage.getItem('conti.tema')||'auto'}catch(e){}const r=document.querySelector(`[name=tema][value=${t}]`);if(r)r.checked=true;
  const mq=matchMedia('(prefers-color-scheme: dark)');const metaFix=()=>{const th=document.documentElement.dataset.theme;const dark=th?th==='dark':mq.matches;for(const m of document.querySelectorAll('meta[name=theme-color]')){m.content=dark?'#15141d':'#ffffff';m.removeAttribute('media')}};
