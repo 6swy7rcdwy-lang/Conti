@@ -80,6 +80,7 @@ svg text.sel{fill:var(--ink);font-weight:600}
 svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
 .dgrp{margin-bottom:14px}.dgh{display:flex;align-items:center;gap:8px;margin:6px 0 2px}.dgh small{color:var(--mute);font-size:13px;margin-left:auto}.pill.kind{background:var(--field);color:var(--ink);font-size:12px;padding:3px 10px;min-height:0}.acc.doc{gap:10px}
+.imp.done .dh{display:flex;gap:10px;align-items:center}.imp.done .dh small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.imp.done .ok{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#1d8a63;color:#fff;font-weight:700;flex:none}.chk{font-size:14px;margin:4px 0;color:var(--mute)}.chk.ok{color:#1d8a63}.chk.ko{color:var(--warn)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
 .kpi{background:var(--panel);box-shadow:var(--sh);border-radius:18px;padding:14px 16px}.kpi small{color:var(--mute);font-size:13px}.kpi b{display:block;font-family:Poppins,sans-serif;font-size:22px;margin-top:2px}
 .agrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}.agrid .full{grid-column:1/-1}.agrid h3{margin:0 0 12px}
@@ -214,10 +215,10 @@ tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
     <div class="wrap grid2">
       <div class="panel" id="importa">
         <h2>Importa un estratto conto</h2>
-        <p class="note" style="margin:-6px 0 14px">L'app legge il PDF, crea il conto e smista ogni movimento nella sua categoria. Tu controlli e premi Salva.</p>
+        <p class="note" style="margin:-6px 0 14px">L'app legge i PDF, crea i conti, smista ogni movimento nella sua categoria e controlla che i totali tornino con quelli del PDF.</p>
         <div class="drop" id="drop">
-          <p>Estratti conto, carte, bollette, Telepass, abbonamenti</p>
-          <label for="pdfIn"><span class="pill gbtn">Scegli PDF</span></label>
+          <p>Estratti conto, carte, bollette, Telepass, abbonamenti.<br>Puoi sceglierne tanti insieme: li importo tutti io, senza controlli da fare.</p>
+          <label for="pdfIn"><span class="pill gbtn">Importa PDF</span></label>
           <input type="file" id="pdfIn" accept="application/pdf,.pdf,.csv" multiple hidden>
           <p id="aiNote" style="font-size:13px"></p>
         </div>
@@ -342,7 +343,7 @@ tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 10 dic 2026, 22:00. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 10 dic 2026, 22:20. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Annulla</button></div>
@@ -678,6 +679,22 @@ Testo del documento:
 ${text.slice(0,90000)}
 >>>`;
 let imports=[];
+async function commitJob(j){let acc=j.acc;if(acc==='new'){const a={id:nid(),nome:j.hint||j.issuer||j.name.replace(/\.pdf$/i,'').slice(0,40)||'Conto',tipo:/carta|card/i.test(j.kind+j.hint)?'carta':/telepass/i.test(j.kind+j.hint)?'telepass':'corrente',saldoIniziale:j.open||0};S.acc.push(a);acc=a.id;save('acc')}
+    let rel='';if(j.bytes&&dirH){const d=j.items[0]?.data||today();const base=j.name.replace(/[^\w.\- ]+/g,'_').replace(/\.pdf$/i,'');rel=`documenti/${d.slice(0,4)}/${base}.pdf`;let n=2;while(await exists(rel))rel=`documenti/${d.slice(0,4)}/${base} (${n++}).pdf`;
+      try{await writeBytes(rel,j.bytes)}catch(err){toast('PDF non salvato: '+err.message);rel=''}}
+    const kk=t=>[t.data,t.tipo,ct(t.importo),t.conto,t.descrizione].join('|');const have=new Set(S.tx.map(kk));const sel=j.items.filter(x=>x.on&&!have.has(kk({...x,conto:acc})));const dup=j.items.filter(x=>x.on).length-sel.length;for(const it of sel)S.tx.push(normTx({id:it.id,data:it.data,tipo:it.tipo,importo:it.importo,descrizione:it.descrizione,categoria:it.categoria,conto:acc,nota:'',documento:rel,origine:j.id}));
+    if(!sel.length&&j.items.length){j.done={n:0,dup,acc,inc:0,out:0,chk:{st:'na'},already:true};j.bytes=null;renderImports();return}
+    let inApp=false;if(j.bytes){try{await idb.set('pdf:'+j.id,j.bytes);inApp=true}catch(e){toast('PDF non tenuto nell\'app: '+e.message)}}
+    S.doc.push({id:j.id,file:rel,nome:j.name,tipo:j.kind,emittente:j.issuer,periodo:j.period,conto:acc,importato:today(),movimenti:sel.length,pdf:inApp,kb:j.bytes?Math.round(j.bytes.length/1024):0});
+    save('tx');save('doc');if(sel.length)cur=sel.map(x=>x.data).sort().at(-1).slice(0,7);
+    const on=j.items;j.done={n:sel.length,dup,acc,inc:on.filter(x=>x.tipo==='entrata').reduce((a,x)=>a+ct(x.importo),0),out:on.filter(x=>x.tipo==='uscita').reduce((a,x)=>a+ct(x.importo),0),chk:verify(j)};j.bytes=null;renderImports();renderAll()}
+function verify(j){const t=j.text||'';if(!t)return{st:'na'};const on=j.items;const I=on.filter(x=>x.tipo==='entrata').reduce((a,x)=>a+ct(x.importo),0),O=on.filter(x=>x.tipo==='uscita').reduce((a,x)=>a+ct(x.importo),0);const C=v=>ct(parseAmt(v));
+  const res=(exp,got,what)=>Math.abs(exp-got)<=1?{st:'ok',msg:`Quadra con ${what} del PDF`}:{st:'ko',msg:`Non quadra con ${what} del PDF: differenza di ${fm(Math.abs(exp-got))}`};
+  let m=t.match(/^\s*totale\s+(-?[\d.]+,\d{2})\s*€?\s+([\d.]+,\d{2})\s*€?\s+([\d.]+,\d{2})\s*€?\s+(-?[\d.]+,\d{2})/im);if(m){const r1=res(C(m[2]),O,'il totale uscite');const r2=res(C(m[3]),I,'il totale entrate');return r1.st==='ok'&&r2.st==='ok'?{st:'ok',msg:'Entrate e uscite quadrano con i totali del PDF'}:r1.st!=='ok'?r1:r2}
+  if(j.kind==='carta'){m=t.match(/saldo (?:finale|attuale)[^\d\n]{0,40}?([\d.]+,\d{2})/i);if(m)return res(-C(m[1]),ct(j.open)+I-O,'il saldo finale')}
+  if(j.kind==='telepass'){m=t.match(/importo totale[^\d\n]{0,40}?([\d.]+,\d{2})/i);if(m)return res(C(m[1]),O-I,'il totale')}
+  m=t.match(/saldo (?:finale|contabile finale|disponibile finale|al \d{1,2}[\/.]\d{1,2}[\/.]\d{2,4})[^\d\n-]{0,30}(-?[\d.]+,\d{2})/i);if(m&&j.open)return res(C(m[1]),ct(j.open)+I-O,'il saldo finale');
+  return{st:'na'}}
 async function handleFiles(files){for(const f of files){if(/\.csv$/i.test(f.name)){importCsv(f);continue}
   const job={id:nid(),file:f,name:f.name,status:'Leggo il PDF…',items:[],acc:''};imports.unshift(job);renderImports();
   try{const bytes=new Uint8Array(await f.arrayBuffer());job.bytes=bytes;
@@ -686,15 +703,18 @@ async function handleFiles(files){for(const f of files){if(/\.csv$/i.test(f.name
       try{res=await aiRead(bytes)}catch(e){job.warn='Lettura con la chiave API non riuscita ('+e.message+'): ho usato la lettura automatica, controlla le righe.'}}
     if(!res){job.status='Leggo il PDF…';renderImports();const pr=await pdfRead(bytes,0);text=pr.text;job.text=text;if(!text.replace(/---.*---/g,'').trim())throw new Error('Il PDF sembra una scansione senza testo: per leggerlo serve la lettura più precisa (Conti, poi Altre opzioni).');res=fallbackParse(text,pr.rows);job.simple=true}
     job.kind=String(res.kind||'');job.issuer=String(res.issuer||'');job.period=String(res.period||'');job.hint=String(res.account_hint||res.issuer||'').slice(0,60);const ob=typeof res.opening_balance==='number'?res.opening_balance:parseAmt(res.opening_balance);job.open=isFinite(ob)?ob:0;
-    const m=S.acc.find(a=>job.hint&&(a.nome.toLowerCase().includes(job.hint.toLowerCase())||job.hint.toLowerCase().includes(a.nome.toLowerCase())));job.acc=m?m.id:(S.acc.length&&!job.hint?S.acc[0].id:'new');
+    const m=S.acc.find(a=>job.hint&&(a.nome.toLowerCase().includes(job.hint.toLowerCase())||job.hint.toLowerCase().includes(a.nome.toLowerCase())));job.acc=m?m.id:'new';
     job.items=(Array.isArray(res.items)?res.items:[]).map(x=>{const tipo=x.type==='in'?'entrata':'uscita';const desc=String(x.desc||'').slice(0,120);const amt=Math.abs(+x.amount||parseAmt(x.amount)||0);let cat=String(x.category||'');const rule=S.rule.find(r=>r.chiave===mkey(desc));if(rule)cat=rule.categoria;else if(!cat)cat=guessCat(desc,tipo);return{id:nid(),data:toISO(x.date)||today(),tipo,importo:amt,descrizione:desc,categoria:cat,on:amt>0}}).filter(x=>x.importo>0);
     for(const it of job.items){const dup=S.tx.find(t=>t.tipo===it.tipo&&ct(t.importo)===ct(it.importo)&&t.data===it.data&&mkey(t.descrizione)===mkey(it.descrizione));if(dup){it.on=false;it.flag='Forse già presente: '+dup.descrizione}else if(it.categoria==='Giroconto')it.flag='Giroconto: non conta come spesa'}
-    job.status='';}
+    job.status='';if(job.items.length){needFolder();await commitJob(job)}}
   catch(e){job.status='';job.error=e.message||String(e)}
   renderImports()}}
 function renderImports(){const opts=j=>S.acc.map(a=>`<option value="${esc(a.id)}" ${j.acc===a.id?'selected':''}>${esc(a.nome)}</option>`).join('')+`<option value="new" ${j.acc==='new'?'selected':''}>Nuovo: ${esc(j.hint||j.issuer||j.name.replace(/\.pdf$/i,''))}</option>`;
   const cats=[...new Set([...CAT_OUT,...CAT_IN,'Giroconto',...S.tx.map(t=>t.categoria)])].filter(Boolean);
-  $('#imports').innerHTML=imports.map(j=>`<div class="imp" data-j="${j.id}"><h3>${esc(j.name)}</h3>`+(j.status?`<p class="meta">${esc(j.status)}</p>`:j.error?`<p class="msg">${esc(j.error)}</p><button data-x="1">Chiudi</button>`:
+  const A=accBy();const fin=imports.filter(j=>j.done||j.error).length;
+  $('#imports').innerHTML=(fin>1?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" data-clear="1" style="min-height:0">Pulisci elenco</button></div>`:'')+imports.map(j=>j.done?`<div class="imp done" data-j="${j.id}"><div class="dh"><span class="ok">✓</span><div style="min-width:0"><b>${esc(A[j.done.acc]?.nome||j.name)}</b><small>${esc(j.name)}</small></div></div>
+   <p class="meta" style="margin:8px 0 4px">${j.done.already?'Questo PDF era già stato importato: nessun movimento nuovo':`${j.done.n} moviment${j.done.n===1?'o':'i'} importat${j.done.n===1?'o':'i'}`}${j.done.dup&&!j.done.already?` · ${j.done.dup} già presenti, saltati`:''}${j.done.already?'':` · entrate ${fm(j.done.inc)} · uscite ${fm(j.done.out)}`}</p>${j.done.already?'':j.done.chk.st==='ok'?`<p class="chk ok">✓ ${esc(j.done.chk.msg)}</p>`:j.done.chk.st==='ko'?`<p class="chk ko">⚠ ${esc(j.done.chk.msg)}</p>`:`<p class="chk">Questo PDF non riporta totali da confrontare</p>`}
+   <div class="row" style="margin-top:8px"><button class="ghost" data-det="1">Vedi dettaglio</button>${j.done.already?'':'<button class="ghost" data-undo="1">Annulla import</button>'}</div></div>`:`<div class="imp" data-j="${j.id}"><h3>${esc(j.name)}</h3>`+(j.status?`<p class="meta">${esc(j.status)}</p>`:j.error?`<p class="msg">${esc(j.error)}</p><button data-x="1">Chiudi</button>`:
    `<p class="meta">${esc([j.kind,j.issuer,j.period].filter(Boolean).join(' · '))} · ${j.items.length} movimenti trovati${j.simple?' con la lettura semplice: controlla segni e categorie':''}</p>${j.warn?`<p class="msg">${esc(j.warn)}</p>`:''}${!j.items.length?`<p class="msg">Non ho riconosciuto movimenti in questo PDF. Premi "Copia il testo letto" e incollalo a chi ti aiuta con l'app, oppure attiva la lettura più precisa in Conti, poi Altre opzioni.</p><div class="row"><button data-copy="1">Copia il testo letto</button><button data-x="1">Scarta</button></div>`:`
    <label style="max-width:22em">Conto<select data-acc="1">${opts(j)}</select></label>
    <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th></th><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="n">Importo</th></tr></thead><tbody>${j.items.map((it,i)=>`<tr><td><input type="checkbox" data-on="${i}" ${it.on?'checked':''} aria-label="Importa" style="width:22px;min-height:22px"></td><td style="white-space:nowrap">${dLab(it.data)}</td><td>${esc(it.descrizione)}${it.flag?`<small class="flag">${esc(it.flag)}</small>`:''}</td><td><select data-cat="${i}">${[...new Set([it.categoria,...cats])].map(c=>`<option ${c===it.categoria?'selected':''}>${esc(c)}</option>`).join('')}</select></td><td class="n ${it.tipo==='entrata'?'i':'o'}">${it.tipo==='entrata'?'+':'−'}${fm(ct(it.importo))}</td></tr>`).join('')}</tbody></table></div>
@@ -704,13 +724,10 @@ $('#imports').addEventListener('change',e=>{const box=e.target.closest('.imp');i
 $('#imports').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const box=b.closest('.imp');const j=imports.find(x=>x.id===box.dataset.j);
   if(b.dataset.x){imports=imports.filter(x=>x!==j);renderImports()}
   if(b.dataset.copy){navigator.clipboard.writeText((j.text||'').slice(0,6000)).then(()=>toast('Testo copiato'),()=>{$('#out').hidden=false;$('#outTxt').value=(j.text||'').slice(0,6000);go('conti')})}
-  if(b.dataset.ok){if(needFolder())return;b.disabled=true;let acc=j.acc;if(acc==='new'){const a={id:nid(),nome:j.hint||j.issuer||j.name.replace(/\.pdf$/i,'').slice(0,40)||'Conto',tipo:/carta|card/i.test(j.kind+j.hint)?'carta':/telepass/i.test(j.kind+j.hint)?'telepass':'corrente',saldoIniziale:j.open||0};S.acc.push(a);acc=a.id;save('acc')}
-    let rel='';if(j.bytes&&dirH){const d=j.items[0]?.data||today();const base=j.name.replace(/[^\w.\- ]+/g,'_').replace(/\.pdf$/i,'');rel=`documenti/${d.slice(0,4)}/${base}.pdf`;let n=2;while(await exists(rel))rel=`documenti/${d.slice(0,4)}/${base} (${n++}).pdf`;
-      try{await writeBytes(rel,j.bytes)}catch(err){toast('PDF non salvato: '+err.message);rel=''}}
-    const kk=t=>[t.data,t.tipo,ct(t.importo),t.conto,t.descrizione].join('|');const have=new Set(S.tx.map(kk));const sel=j.items.filter(x=>x.on&&!have.has(kk({...x,conto:acc})));const dup=j.items.filter(x=>x.on).length-sel.length;for(const it of sel)S.tx.push(normTx({id:it.id,data:it.data,tipo:it.tipo,importo:it.importo,descrizione:it.descrizione,categoria:it.categoria,conto:acc,nota:'',documento:rel,origine:j.id}));
-    let inApp=false;if(j.bytes){try{await idb.set('pdf:'+j.id,j.bytes);inApp=true}catch(e){toast('PDF non tenuto nell\'app: '+e.message)}}
-    S.doc.push({id:j.id,file:rel,nome:j.name,tipo:j.kind,emittente:j.issuer,periodo:j.period,conto:acc,importato:today(),movimenti:sel.length,pdf:inApp,kb:j.bytes?Math.round(j.bytes.length/1024):0});
-    save('tx');save('doc');imports=imports.filter(x=>x!==j);if(sel.length)cur=sel.map(x=>x.data).sort().at(-1).slice(0,7);renderImports();renderAll();toast(`Salvati ${sel.length} movimenti${dup?` (${dup} già presenti, saltati)`:''}${rel?' e il PDF in '+rel:''}`)}});
+  if(b.dataset.ok){b.disabled=true;await commitJob(j)}
+  if(b.dataset.det){$('#fA').value=j.done.acc;$('#fPer').value='all';renderTable();go('movimenti')}
+  if(b.dataset.undo){const d=S.doc.find(x=>x.id===j.id);imports=imports.filter(x=>x!==j);renderImports();if(d){const rb=document.createElement('button');rb.dataset.rmdoc=d.id;rb.dataset.sure='1';$('#docs').append(rb);rb.click()}}
+  if(b.dataset.clear){imports=imports.filter(x=>!x.done&&!x.error);renderImports()}});
 const drop=$('#drop');['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('on')}));['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('on')}));
 drop.addEventListener('drop',e=>handleFiles([...e.dataTransfer.files]));$('#pdfIn').onchange=e=>{handleFiles([...e.target.files]);e.target.value=''};
 function aiNote(){$('#aiNote').textContent=getKey()?'Lettura intelligente attiva con la tua chiave API: il PDF va solo ad Anthropic per la lettura.':'Lettura automatica: riconosce le righe con data e importo. Per una lettura più precisa vedi Conti, poi Altre opzioni.'}
@@ -823,7 +840,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='10 dic 2026, 22:00';
+const APPV='10 dic 2026, 22:20';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
