@@ -84,6 +84,7 @@ svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .gear{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);color:var(--ink);flex:none}.gear svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.gear.on{background:var(--grad);color:#fff;border-color:transparent}
 @media(max-width:600px){.top .gear{order:2}.top .month{order:3;flex-basis:100%;justify-content:space-between}}
 body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--band);z-index:60;pointer-events:none}
+.saved{margin-top:14px}.saved .sk{margin-bottom:16px}.saved h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:15px}.saved .sp>small{display:block;color:var(--mute);font-size:13px;margin:8px 0 0;text-transform:capitalize}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
 .kpi{background:var(--panel);box-shadow:var(--sh);border-radius:18px;padding:14px 16px}.kpi small{color:var(--mute);font-size:13px}.kpi b{display:block;font-family:Poppins,sans-serif;font-size:22px;margin-top:2px}
 .agrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}.agrid .full{grid-column:1/-1}.agrid h3{margin:0 0 12px}
@@ -348,6 +349,7 @@ tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
         <h2>Dove sono i tuoi dati</h2>
         <p class="note" id="filesNote" style="margin:-6px 0 12px"></p>
         <div class="store" id="store"></div>
+        <div id="savedDocs" class="saved" hidden></div>
         <details class="more" style="margin-top:16px"><summary>Altre opzioni</summary>
           <div class="row" style="margin-top:10px"><button id="openDir">Collega una cartella</button><button id="reload">Rileggi i file</button><button id="dlJson">Salva i JSON</button><label><span class="pill obtn">Apri file JSON</span><input type="file" id="jsonIn2" accept=".json,application/json" multiple hidden></label><button id="dlCsv">Esporta per Excel (CSV)</button><button id="wipe" class="ghost" style="color:var(--warn)">Cancella tutti i dati</button></div>
           <h3 style="margin-top:18px">Lettura più precisa dei PDF</h3>
@@ -358,7 +360,7 @@ tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 10 dic 2026, 22:55. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 10 dic 2026, 23:10. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Annulla</button></div>
@@ -472,12 +474,13 @@ function range(){const last=[today().slice(0,7),cur].sort().at(-1);let first=add
 /* ---------- render ---------- */
 function storeUI(){const el=$('#store');const pc=!!window.showDirectoryPicker;let h='';
   if(mode==='demo')h=`<p class="note" style="margin:0">Ora stai guardando dati di esempio, che non vengono salvati.</p>`;
-  else if(dirH)h=`<p style="margin:0"><span class="pill ok">Collegata</span> Cartella <b>${esc(folder)}</b>. Ogni modifica viene salvata lì da sola.</p>`;
-  else if(pc)h=`<button class="pri" id="link">${savedDir?'Ricollega la cartella':'Scegli una cartella'}</button>`;
-  else h=`<div class="row"><button class="pri" id="saveJ">Salva i dati</button><label><span class="pill obtn">Apri dati salvati</span><input type="file" id="jsonIn" accept=".json,application/json" multiple hidden></label></div>${dirty?'<p class="note">Ci sono modifiche non ancora salvate nei file.</p>':''}`;
+  else if(dirH)h=`<p style="margin:0"><span class="pill ok">Collegata</span> Cartella <b>${esc(folder)}</b>. Ogni modifica viene salvata lì da sola.</p><div class="row" style="margin-top:10px"><button class="pri" id="showSaved">Dati salvati</button></div>`;
+  else if(pc)h=`<div class="row"><button class="pri" id="showSaved">Dati salvati</button><button id="link">${savedDir?'Ricollega la cartella':'Scegli una cartella'}</button></div>`;
+  else h=`<div class="row"><button class="pri" id="showSaved">Dati salvati</button><button id="saveJ">Salva una copia</button></div>${dirty?'<p class="note">Ci sono modifiche non ancora salvate nei file.</p>':''}`;
   el.innerHTML=h;
   $('#link')&&($('#link').onclick=savedDir?relinkDir:linkDir);
   $('#saveJ')&&($('#saveJ').onclick=()=>$('#dlJson').click());
+  $('#showSaved')&&($('#showSaved').onclick=()=>{const l=$('#savedDocs');l.hidden=!l.hidden;$('#showSaved').textContent=l.hidden?'Dati salvati':'Nascondi';renderSaved()});
   $('#jsonIn')&&($('#jsonIn').onchange=e=>openJson(e.target.files));
   $('#filesNote').textContent=dirH?'I dati sono file JSON nella cartella scelta: puoi anche aprirli e modificarli a mano, l\'app li rilegge.':pc?'Scegli una cartella del computer, anche dentro Google Drive: l\'app ci scrive i dati come file JSON e ci copia i PDF importati.':'Su iPhone i dati restano nell\'app. Con "Salva i dati" ne metti una copia in File, iCloud o Google Drive; con "Apri dati salvati" li riprendi, anche su un altro dispositivo.';
   $('#openDir').hidden=!pc;$('#openDir').textContent=dirH?'Cambia cartella':'Collega una cartella';$('#reload').hidden=!dirH;
@@ -566,7 +569,7 @@ function renderDocs(){if(!S.doc.length){$('#docs').innerHTML=`<p class="note">An
   $('#docs').innerHTML=gs.map(g=>`<div class="dgrp"><div class="dgh"><span class="pill kind">${g.kind}</span><b>${esc(g.nm)}</b><small>${g.d.length} ${g.d.length===1?'documento':'documenti'}</small></div>`+g.d.sort((a,b)=>(b.periodo||b.importato||'').localeCompare(a.periodo||a.importato||'')).map(x=>{const solo=!S.doc.some(d=>d!==x&&d.conto===x.conto);const n=S.tx.filter(t=>t.origine===x.id||(x.file&&t.documento===x.file)||(solo&&x.conto&&!t.origine&&(t.conto===x.conto||t.contoDest===x.conto))).length;
     const ds=S.tx.filter(t=>t.origine===x.id).map(t=>t.data).sort();const per=x.periodo||(ds.length?(ds[0].slice(0,7)===ds.at(-1).slice(0,7)?mLab(ds[0].slice(0,7)):dLab(ds[0])+' – '+dLab(ds.at(-1))):'');
     return`<div class="acc doc"><div style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.nome)}</b><small style="display:block;color:var(--mute);font-size:13px">${per?esc(per)+' · ':''}${n} moviment${n===1?'o':'i'} · importato il ${dLab(x.importato||today())}</small></div><div class="row" style="flex-wrap:nowrap;gap:6px">${x.pdf||x.file?`<button class="ghost" data-opendoc="${esc(x.id)}">Apri</button>`:''}<button class="ghost" data-rmdoc="${esc(x.id)}">Rimuovi</button></div></div>`}).join('')+`</div>`).join('')+`<p class="note">Rimuovi toglie il PDF e tutti i movimenti importati da lì.</p>`}
-$('#docs').addEventListener('click',async e=>{const ob=e.target.closest('[data-opendoc]');if(ob){const doc=S.doc.find(d=>d.id===ob.dataset.opendoc);let by=null;try{by=await idb.get('pdf:'+doc.id)}catch(_){}
+const docClick=async e=>{const ob=e.target.closest('[data-opendoc]');if(ob){const doc=S.doc.find(d=>d.id===ob.dataset.opendoc);let by=null;try{by=await idb.get('pdf:'+doc.id)}catch(_){}
     if(!by&&doc.file&&dirH){try{let h=dirH;const pp=doc.file.split('/');for(const d of pp.slice(0,-1))h=await h.getDirectoryHandle(d);by=new Uint8Array(await (await (await h.getFileHandle(pp.at(-1))).getFile()).arrayBuffer())}catch(_){}}
     if(!by)return toast('Il PDF non è salvato nell\'app: reimportalo per poterlo riaprire');const u=URL.createObjectURL(new Blob([by],{type:'application/pdf'}));const w=window.open(u,'_blank');if(!w)location.href=u;setTimeout(()=>URL.revokeObjectURL(u),60000);return}
   const b=e.target.closest('[data-rmdoc]');if(!b)return;const doc=S.doc.find(d=>d.id===b.dataset.rmdoc);if(!doc)return;
@@ -574,8 +577,14 @@ $('#docs').addEventListener('click',async e=>{const ob=e.target.closest('[data-o
   const solo=!S.doc.some(d=>d!==doc&&d.conto===doc.conto);const gone=S.tx.filter(t=>t.origine===doc.id||(doc.file&&t.documento===doc.file)||(solo&&doc.conto&&!t.origine&&(t.conto===doc.conto||t.contoDest===doc.conto)));S.tx=S.tx.filter(t=>!gone.includes(t));S.doc=S.doc.filter(d=>d!==doc);
   const accGone=S.acc.filter(a=>a.id===doc.conto&&!S.tx.some(t=>t.conto===a.id||t.contoDest===a.id));S.acc=S.acc.filter(a=>!accGone.includes(a));
   let keep=null;try{keep=await idb.get('pdf:'+doc.id);await idb.del('pdf:'+doc.id)}catch(_){}
-  save('tx');save('doc');if(accGone.length)save('acc');renderAll();toast(`Rimosso ${doc.nome}: ${gone.length} movimenti tolti`,()=>{if(keep)idb.set('pdf:'+doc.id,keep);S.tx.push(...gone);S.doc.push(doc);S.acc.push(...accGone);save('tx');save('doc');save('acc');renderAll()})});
-function renderAll(){renderDocs();renderSteps();$('#mLabel').textContent=mLab(cur);storeUI();renderFigs();drawChart();renderShare();renderRecur();renderAccounts();renderFlows();renderTable();catList();if(typeof renderAnalysis==='function')renderAnalysis()}
+  save('tx');save('doc');if(accGone.length)save('acc');renderAll();toast(`Rimosso ${doc.nome}: ${gone.length} movimenti tolti`,()=>{if(keep)idb.set('pdf:'+doc.id,keep);S.tx.push(...gone);S.doc.push(doc);S.acc.push(...accGone);save('tx');save('doc');save('acc');renderAll()})};
+$('#docs').addEventListener('click',docClick);$('#savedDocs').addEventListener('click',docClick);
+function docPer(x){const ds=S.tx.filter(t=>t.origine===x.id).map(t=>t.data).sort();const k=ds.length?ds.at(-1).slice(0,7):(x.importato||today()).slice(0,7);return{k,lab:mLab(k)}}
+function renderSaved(){const el=$('#savedDocs');if(!el||el.hidden)return;if(!S.doc.length){el.innerHTML='<p class="empty">Nessun PDF salvato. Importali dalla pagina Aggiungi.</p>';return}
+  const G={};for(const x of S.doc){const g=docGroup(x);(G[g.kind]||=[]).push({x,g,p:docPer(x)})}
+  el.innerHTML=KIND_ORD.filter(k=>G[k]).map(k=>{const P={};for(const d of G[k])(P[d.p.k]||=[]).push(d);
+    return`<div class="sk"><h3><span class="pill kind">${k}</span> ${G[k].length} ${G[k].length===1?'PDF':'PDF'}</h3>`+Object.keys(P).sort().reverse().map(m=>`<div class="sp"><small>${esc(mLab(m))}</small>`+P[m].map(({x,g})=>{const n=S.tx.filter(t=>t.origine===x.id).length;return`<div class="acc doc"><div style="min-width:0"><b style="display:block">${esc(g.nm)}</b><small style="display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.nome)} · ${n} moviment${n===1?'o':'i'}</small></div><div class="row" style="flex-wrap:nowrap;gap:6px">${x.pdf||x.file?`<button class="ghost" data-opendoc="${esc(x.id)}">Apri</button>`:''}<button class="ghost" data-rmdoc="${esc(x.id)}">Rimuovi</button></div></div>`}).join('')+`</div>`).join('')+`</div>`}).join('')}
+function renderAll(){renderDocs();renderSaved();renderSteps();$('#mLabel').textContent=mLab(cur);storeUI();renderFigs();drawChart();renderShare();renderRecur();renderAccounts();renderFlows();renderTable();catList();if(typeof renderAnalysis==='function')renderAnalysis()}
 
 /* ---------- schermate e primi passi ---------- */
 const VIEWS=['home','aggiungi','movimenti','spese','conti','impostazioni'];
@@ -882,7 +891,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='10 dic 2026, 22:55';
+const APPV='10 dic 2026, 23:10';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
