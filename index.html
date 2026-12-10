@@ -110,7 +110,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .tots{grid-template-columns:repeat(3,minmax(0,1fr))!important}.tots span{padding:7px 10px;font-size:15px}
 #movimenti .chips,[data-v=movimenti] .chips{margin-bottom:8px}
 body[data-v=spese] .top .month,body[data-v=impostazioni] .top .month,body[data-v=aggiungi] .top .month{display:none}
-.anav{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);box-shadow:var(--sh);border-radius:16px;padding:6px;margin-bottom:12px}.anav button{min-height:40px;width:44px;padding:0;border-radius:12px;background:transparent;border:0;font-size:20px;color:var(--ink)}.anav button:disabled{opacity:.25}.anav div{text-align:center}.anav b{display:block;font-family:Poppins,sans-serif;font-size:16px}.anav small{color:var(--mute);font-size:12px}
+.anav{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);box-shadow:var(--sh);border-radius:16px;padding:6px;margin-bottom:12px}.anav button{min-height:40px;width:44px;padding:0;border-radius:12px;background:transparent;border:0;font-size:20px;color:var(--ink)}.anav button:disabled{visibility:hidden}.anav button:not(:disabled):active{background:var(--line)}.anav div{text-align:center}.anav b{display:block;font-family:Poppins,sans-serif;font-size:16px}.anav small{color:var(--mute);font-size:12px}
 .asum{font-size:15px;line-height:1.45;margin:0 0 14px;color:var(--ink)}.asum b{color:var(--t-out)}
 .kpi small{text-transform:uppercase;letter-spacing:.06em;font-size:11px;font-weight:600}
 .pie .allbtn{margin:8px auto 0;display:block;min-height:34px;font-size:13px}
@@ -318,6 +318,7 @@ tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
         <label><input type="radio" name="aper" value="all"><span>Tutto</span></label>
       </div>
       <div class="anav"><button type="button" id="aPrev" aria-label="Periodo precedente">‹</button><div><b id="aPerLab"></b><small id="aPerSub"></small></div><button type="button" id="aNext" aria-label="Periodo successivo">›</button></div>
+      <p class="note" id="aWarn" hidden style="margin:-4px 2px 10px"></p>
       <p class="asum" id="aSum"></p>
       <div class="kpis" id="aKpi"></div>
       <div class="agrid">
@@ -395,7 +396,7 @@ tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 01:10. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 02:00. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -554,7 +555,7 @@ function drawChart(){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return
   if(!S.tx.length)h+=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Nessun movimento: importa un PDF o aggiungine uno</text>`;
   svg.innerHTML=`<defs><linearGradient id="gIn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C_IN}"/><stop offset="1" stop-color="${C_IN}" stop-opacity=".55"/></linearGradient><linearGradient id="gOut" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C_OUT}"/><stop offset="1" stop-color="${C_OUT}" stop-opacity=".55"/></linearGradient></defs>`+h;const s=st[si]||{out:0,inc:0};const MNm=MNL[+cur.slice(5)-1];
   $('#chartTitle').textContent=s.inc||s.out?(s.out<=s.inc?`A ${MNm} ti sono rimasti ${fm(s.inc-s.out)}`:`A ${MNm} hai speso ${fm(s.out-s.inc)} più di quanto è entrato`):'Entrate e uscite mese per mese';}
-svg.addEventListener('click',e=>{const m=e.target.dataset?.m;if(m){cur=m;renderAll()}});
+svg.addEventListener('click',e=>{const m=e.target.dataset?.m;if(m){cur=m;aEnd='';renderAll()}});
 const chartRO=new ResizeObserver(drawChart);chartRO.observe(svg);
 
 function fullMonth(m,ref){const a=new Set(S.tx.filter(t=>t.data.startsWith(m)).map(t=>t.conto));const r=[...new Set(S.tx.filter(t=>t.data.startsWith(ref)).map(t=>t.conto))];return a.size>0&&r.every(c=>a.has(c))}
@@ -633,7 +634,9 @@ function renderSaved(){const el=$('#savedDocs');if(!el||el.hidden)return;if(!S.d
   const row=({x,g})=>{const n=docTx(x).length;return`<div class="drow"><div style="min-width:0"><b>${esc(g.nm)}</b><small>${esc(x.nome)} · ${n} moviment${n===1?'o':'i'}</small></div>${x.pdf||x.file?`<button class="ghost ic" data-opendoc="${esc(x.id)}" aria-label="Apri ${esc(x.nome)}">${ICO_DL}</button>`:''}<button class="ghost" data-rmdoc="${esc(x.id)}">Rimuovi</button></div>`};
   el.innerHTML=`<div class="chips" style="margin-bottom:12px">${['Tutti',...kinds].map(k=>`<button type="button" class="chip ${k===savedKind?'on':''}" data-skind="${k}">${k}</button>`).join('')}</div>`+
     Object.keys(Y).sort().reverse().map(y=>`<h3 class="yr">${y}</h3><div class="mlist">`+Object.keys(Y[y]).sort().reverse().map(m=>{const ds=Y[y][m],op=openSec.has(m);return`<div class="mrow ${op?'open':''}"><button type="button" class="mh" data-mo="${m}">${ICO_DOC}<span><b>${esc(MNL[+m.slice(5)-1][0].toUpperCase()+MNL[+m.slice(5)-1].slice(1))}</b><small>${esc([...new Set(ds.map(d=>d.g.nm))].join(' · '))}</small></span><em>${ds.length}</em><i>›</i></button>${op?`<div class="mb">${ds.map(row).join('')}</div>`:''}</div>`}).join('')+`</div>`).join('')}
-function renderAll(){calcStart();if(mode!=='demo'&&S.doc.length){const ok=S.doc.filter(x=>docTx(x).length);if(ok.length!==S.doc.length){for(const d of S.doc)if(!ok.includes(d))idb.del('pdf:'+d.id).catch(()=>{});S.doc=ok;save('doc')}}renderDocs();renderSaved();renderSteps();$('#mLabel').textContent=mLab(cur);storeUI();renderFigs();drawChart();renderShare();renderRecur();renderAccounts();renderFlows();renderTable();catList();if(typeof renderAnalysis==='function')renderAnalysis();renderStart()}
+function renderAll(){calcStart();if(mode!=='demo'&&S.doc.length){const ok=S.doc.filter(x=>docTx(x).length);if(ok.length!==S.doc.length){for(const d of S.doc)if(!ok.includes(d))idb.del('pdf:'+d.id).catch(()=>{});S.doc=ok;save('doc')}}for(const f of [renderDocs,renderSaved,renderSteps,()=>{$('#mLabel').textContent=mLab(cur)},storeUI,renderFigs,drawChart,renderShare,renderRecur,renderAccounts,renderFlows,renderTable,catList,()=>{if(typeof renderAnalysis==='function')renderAnalysis()},renderStart])try{f()}catch(e){reportErr(e)}}
+function reportErr(e){console.error(e);try{toast('Errore: '+(e&&e.message||e)+' · mandami uno screenshot')}catch(_){}}
+window.addEventListener('error',e=>reportErr(e.error||e.message));
 
 /* ---------- schermate e primi passi ---------- */
 const VIEWS=['home','aggiungi','movimenti','spese','conti','impostazioni'];
@@ -850,8 +853,9 @@ function merch(d){let x=String(d||'').replace(/([a-z])(\d)/gi,'$1 $2').replace(/
   const w=x.split(' ').filter(t=>t&&!/\d/.test(t)&&!/^(ita?|italy|italia|genova|milano|roma|torino|napoli|sulmona|ge|mi|rm)$/i.test(t)).slice(0,2).join(' ');return w?w.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()):'Altro'}
 let aCat='';const curRef=()=>cur;
 let aEnd='';
-function aMonths(){const cur=aEnd||window.cur_||curRef();const v=(document.querySelector('[name=aper]:checked')||{}).value||'m';if(v==='m')return[cur];if(v==='all'){const ds=S.tx.filter(t=>t.data>=START_).map(t=>t.data.slice(0,7)).sort();if(!ds.length)return[cur];const o=[];for(let m=ds[0];m<=ds.at(-1);m=addM(m,1))o.push(m);return o}const n=+v,o=[];for(let k=n-1;k>=0;k--){const m=addM(cur,-k);if(m+'-31'>=START_)o.push(m)}if(!o.length)o.push(cur);return o}
-function spendTx(ms){const set=new Set(ms);return S.tx.filter(t=>t.data>=START_&&set.has(t.data.slice(0,7))&&t.tipo==='uscita'&&!internal(t))}
+function aRange(){const ds=S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)).sort();return ds.length?[ds[0],ds.at(-1)]:[curRef(),curRef()]}
+function aMonths(){const [lo,hi]=aRange();let cur=aEnd||curRef();if(cur>hi)cur=hi;if(cur<lo)cur=lo;const v=(document.querySelector('[name=aper]:checked')||{}).value||'m';if(v==='m')return[cur];if(v==='all'){const ds=S.tx.filter(t=>t.data>=START_).map(t=>t.data.slice(0,7)).sort();if(!ds.length)return[cur];const o=[];for(let m=ds[0];m<=ds.at(-1);m=addM(m,1))o.push(m);return o}const n=+v,o=[];for(let k=n-1;k>=0;k--){const m=addM(cur,-k);if(m>=lo)o.push(m)}if(!o.length)o.push(cur);return o}
+function spendTx(ms,all){const set=new Set(ms);return S.tx.filter(t=>(all||t.data>=START_)&&set.has(t.data.slice(0,7))&&t.tipo==='uscita'&&!internal(t))}
 const showTip=(e,t)=>{const b=$('#tipBox');if(!b)return;if(!t){b.style.display='none';return}b.textContent=t;b.style.display='block';b.style.left=e.clientX+'px';b.style.top=e.clientY+'px'};
 document.addEventListener('pointermove',e=>{const el=e.target.closest?.('[data-tip]');showTip(e,el?el.dataset.tip:'')});
 document.addEventListener('pointerdown',e=>{const el=e.target.closest?.('[data-tip]');showTip(e,el?el.dataset.tip:'')});
@@ -861,12 +865,12 @@ function pieSvg(parts,tot,center,sub){const R=80,r=54,C=95;let a=-Math.PI/2,o=''
     o+=`<path class="${aCat===p.n?'on':''}" data-pc="${esc(p.n)}" data-tip="${esc(p.n)}: ${fm(p.v)} (${Math.round(f*100)}%)" fill="${p.c}" d="M${pt(R,s1)} A${R} ${R} 0 ${L} 1 ${pt(R,s2)} L${pt(r,s2)} A${r} ${r} 0 ${L} 0 ${pt(r,s1)}Z"/>`;a=a2}
   return`<svg viewBox="0 0 190 190" role="img" aria-label="Torta delle spese">${o}<text x="95" y="93" text-anchor="middle" class="pc" font-size="17">${esc(center)}</text><text x="95" y="112" text-anchor="middle" class="ps">${esc(sub)}</text></svg>`}
 function hbars(list,max,col){return list.map(x=>`<div class="hb" data-tip="${esc(x.n)}: ${fm(x.v)}${x.k?` in ${x.k} ${x.k===1?'pagamento':'pagamenti'}`:''}"><span>${x.dot?`<i class="dot" style="background:${x.dot}"></i>`:''}${esc(x.n)}${x.k?` <small>· ${x.k}×</small>`:''}</span><span class="v">${fm(x.v)}</span><div class="bar"><i style="width:${Math.max(1.5,x.v/max*100)}%;background:${col||x.dot||'var(--grad)'}"></i></div></div>`).join('')}
-function renderAnalysis(){if(!$('#anaBox'))return;const ms=aMonths(),T=spendTx(ms),A=accBy();const tot=T.reduce((a,t)=>a+ct(t.importo),0);const nM=ms.length;
-  const per=(document.querySelector('[name=aper]:checked')||{}).value||'m';const cap=x=>x[0].toUpperCase()+x.slice(1);$('#aPerLab').textContent=nM===1?cap(mLab(ms[0])):`${cap(MN[+ms[0].slice(5)-1])} ${ms[0].slice(0,4)} – ${MN[+ms.at(-1).slice(5)-1]} ${ms.at(-1).slice(0,4)}`;$('#aPerSub').textContent=per==='m'?'Un mese':per==='all'?`Tutti i dati: ${nM} ${nM===1?'mese':'mesi'}`:`Ultimi ${per} mesi`;const _ld=S.tx.filter(t=>t.data>=START_).map(t=>t.data.slice(0,7)).sort();$('#aPrev').disabled=per==='all'||ms[0]<=START_.slice(0,7);$('#aNext').disabled=per==='all'||!_ld.length||ms.at(-1)>=_ld.at(-1);
+function renderAnalysis(){if(!$('#anaBox'))return;const ms=aMonths(),T=spendTx(ms,true),A=accBy();const tot=T.reduce((a,t)=>a+ct(t.importo),0);const nM=ms.length;
+  const per=(document.querySelector('[name=aper]:checked')||{}).value||'m';const cap=x=>x[0].toUpperCase()+x.slice(1);$('#aPerLab').textContent=nM===1?cap(mLab(ms[0])):`${cap(MN[+ms[0].slice(5)-1])} ${ms[0].slice(0,4)} – ${MN[+ms.at(-1).slice(5)-1]} ${ms.at(-1).slice(0,4)}`;$('#aPerSub').textContent=per==='m'?'Un mese':per==='all'?`Tutti i dati: ${nM} ${nM===1?'mese':'mesi'}`:(nM<+per?`${nM} ${nM===1?'mese':'mesi'} con dati (prima non ci sono movimenti)`:`${per} mesi`);const [_lo,_hi]=aRange();$('#aPrev').disabled=per==='all'||ms[0]<=_lo;$('#aNext').disabled=per==='all'||ms.at(-1)>=_hi;const _pre=ms[0]+'-01'<START_&&START_!=='0000-00-00';$('#aWarn').hidden=!_pre;if(_pre)$('#aWarn').textContent=`Attenzione: prima di ${mLab(START_.slice(0,7))} non hai importato tutti i conti, quindi questi numeri possono essere incompleti.`;
   const inc=S.tx.filter(t=>ms.includes(t.data.slice(0,7))&&t.tipo==='entrata'&&!internal(t)).reduce((a,t)=>a+ct(t.importo),0);
-  const days=nM===1?(cur===today().slice(0,7)?+today().slice(8,10):new Date(+cur.slice(0,4),+cur.slice(5,7),0).getDate()):nM*30.4;
+  const days=nM===1?(ms[0]===today().slice(0,7)?+today().slice(8,10):new Date(+ms[0].slice(0,4),+ms[0].slice(5,7),0).getDate()):nM*30.4;
   const big=T.reduce((m,t)=>!m||ct(t.importo)>ct(m.importo)?t:m,null);
-  const mvals=ms.map(m=>[m,spendTx([m]).reduce((a,t)=>a+ct(t.importo),0)]).filter(x=>x[1]);const mTop=mvals.reduce((a,x)=>!a||x[1]>a[1]?x:a,null);const nMd=Math.max(1,mvals.length);
+  const mvals=ms.map(m=>[m,spendTx([m],true).reduce((a,t)=>a+ct(t.importo),0)]).filter(x=>x[1]);const mTop=mvals.reduce((a,x)=>!a||x[1]>a[1]?x:a,null);const nMd=Math.max(1,mvals.length);
   $('#aSum').innerHTML=!T.length?'':nM===1?`A ${esc(mLab(ms[0]))} hai speso <b>${fm(tot)}</b> in ${T.length} pagamenti${inc?`, cioè il ${Math.round(tot/inc*100)}% di quello che è entrato`:''}.`:`In questi ${nMd} ${nMd===1?'mese':'mesi'} hai speso <b>${fm(tot)}</b>, in media <b>${fm(tot/nMd)}</b> al mese${mTop&&nMd>1?`. Il mese più caro è stato ${esc(mLab(mTop[0]))}`:''}.`;
   $('#aKpi').innerHTML=(nM>1?[['Totale speso',fm(tot)],['Media al mese',fm(tot/nMd)],['Mese più caro',mTop?cap(MNL[+mTop[0].slice(5)-1]):'—'],['Delle entrate',inc?Math.round(tot/inc*100)+'%':'—']]:[['Totale speso',fm(tot)],['Al giorno',fm(tot/days)],['Pagamenti',String(T.length)],['Delle entrate',inc?Math.round(tot/inc*100)+'%':'—']]).map(([a,b])=>`<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join('');
   if(!T.length){for(const id of ['#aPie','#aShop','#aAcc','#aDow'])$(id).innerHTML='<p class="empty">Nessuna spesa in questo periodo.</p>';$('#aIns').innerHTML='';renderTrend(ms);return}
@@ -899,10 +903,10 @@ function renderAnalysis(){if(!$('#anaBox'))return;const ms=aMonths(),T=spendTx(m
 function renderTrend(ms){const all=ms.length>1?ms:(()=>{const o=[];for(let k=5;k>=0;k--){const m=addM(ms[0],-k);if(m+'-31'>=START_)o.push(m)}return o})();const sel=new Set(ms);const vals=all.map(m=>spendTx([m]).filter(t=>!aCat||(t.categoria||'Altro')===aCat).reduce((a,t)=>a+ct(t.importo),0));const mx=Math.max(1,...vals);const nz=vals.filter(v=>v>0);const avg=nz.length?nz.reduce((a,v)=>a+v,0)/nz.length:0;const iMax=vals.indexOf(Math.max(...vals));
   $('#aTrendT').textContent=aCat?`Andamento di ${aCat}`:'Andamento mese per mese';
   $('#aTrend').innerHTML=`<div class="vb">${avg?`<span class="avg" style="bottom:${avg/mx*100}%"></span>`:''}${all.map((m,i)=>`<div class="${sel.has(m)?'':'dim'}" data-tip="${mLab(m)}: ${fm(vals[i])}">${i===iMax&&vals[i]?`<em>${fm(vals[i]).replace(/,\d\d/,'')}</em>`:''}<i style="height:${vals[i]/mx*100}%"></i></div>`).join('')}</div><div class="vbl">${all.map(m=>`<span>${MN[+m.slice(5,7)-1]}</span>`).join('')}</div><p class="note" style="margin:10px 0 0">${avg?`La linea tratteggiata è la media dei mesi con spese: ${fm(avg)}. `:''}I mesi più chiari sono fuori dal periodo scelto.</p>`}
-document.querySelectorAll('[name=aper]').forEach(i=>i.onchange=()=>{aEnd='';renderAnalysis()});
-$('#aPrev').onclick=()=>{const ms=aMonths();aEnd=addM(ms.at(-1),-ms.length);if(ms.length===1){cur=aEnd;aEnd='';renderAll()}else renderAnalysis()};
-$('#aNext').onclick=()=>{const ms=aMonths();aEnd=addM(ms.at(-1),ms.length);if(ms.length===1){cur=aEnd;aEnd='';renderAll()}else renderAnalysis()};
-document.querySelectorAll('[name=aper]').forEach(i=>i.addEventListener('change',()=>{aEnd=''}));
+document.querySelectorAll('[name=aper]').forEach(i=>i.onchange=()=>renderAnalysis());
+function aMove(d){const per=(document.querySelector('[name=aper]:checked')||{}).value||'m';if(per==='all')return;const ms=aMonths(),[lo,hi]=aRange(),n=per==='m'?1:+per;let e=addM(ms.at(-1),d*n);if(e>hi)e=hi;if(d<0&&addM(e,-(n-1))<lo)e=addM(lo,n-1)>hi?hi:addM(lo,n-1);if(e===ms.at(-1))return;aEnd=e;renderAnalysis();window.scrollTo({top:0,behavior:'smooth'})}
+$('#aPrev').onclick=()=>aMove(-1);$('#aNext').onclick=()=>aMove(1);
+{let sx=0,sy=0;const box=$('#anaBox');box.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});box.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5&&!e.target.closest('svg'))aMove(dx>0?-1:1)},{passive:true})}
 
 $('#aPie').addEventListener('click',e=>{const b=e.target.closest('[data-ac],[data-pc]');if(!b)return;const n=b.dataset.ac||b.dataset.pc;if(n==='Altre categorie')return;aCat=aCat===n?'':n;renderAnalysis()});
 
@@ -981,7 +985,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='11 dic 2026, 01:10';
+const APPV='11 dic 2026, 02:00';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
