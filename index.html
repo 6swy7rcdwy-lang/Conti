@@ -26,6 +26,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#f5f4fa,#1d1c27);--ink:light-dark(#1d1c27,#f4f2fb);--mute:light-dark(#686680,#a7a5be);--line:light-dark(#e2e0eb,#3a3850);--panel:light-dark(#ffffff,#272635);--field:light-dark(#f2f1f7,#201f2c);--band:light-dark(#ffffff,#15141d);--mag:light-dark(#c026b0,#ff4fd2);--warn:light-dark(#d9480f,#ff6b4a);--in:light-dark(#2f6bff,#4f9dff);--sh:light-dark(0 1px 3px #1d1c2714,none);--grad:linear-gradient(90deg,#ff8a1f,#e83ad6 55%,#7b3ff2)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,.big{font-family:Poppins,system-ui,sans-serif;letter-spacing:-.01em;line-height:1.08;margin:0}
 h1{font-size:clamp(32px,5vw,44px);font-weight:700}
@@ -148,6 +150,7 @@ body[data-v=aggiungi] .month,body[data-v=conti] .month{visibility:hidden}
 @media(max-width:600px){#catTable thead{display:none}#catTable tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"c s" "b b" "p u";gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}#catTable td{border:0;padding:0}#catTable td:nth-child(1){grid-area:c;font-weight:600}#catTable td:nth-child(2){grid-area:s;font-weight:600}#catTable td:nth-child(3){grid-area:p;text-align:left;font-size:13px;color:var(--mute)}#catTable td:nth-child(3)::after{content:" sulla media"}#catTable td:nth-child(3):empty::after{content:none}#catTable td:nth-child(4){grid-area:u;justify-self:end}#catTable td:nth-child(4) input{width:7.5em}#catTable td:nth-child(5){grid-area:b}#catTable td[colspan]{grid-column:1/-1}}
 @media(prefers-reduced-motion:no-preference){.fig rect.c{transition:opacity .2s}}
 </style>
+<script>try{const t=localStorage.getItem('conti.tema');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -277,6 +280,12 @@ body[data-v=aggiungi] .month,body[data-v=conti] .month{visibility:hidden}
         <p class="msg" id="aMsg"></p>
       </div>
       <div class="panel" id="dati">
+        <h2>Aspetto</h2>
+        <div class="seg" role="radiogroup" aria-label="Tema" style="margin-bottom:22px">
+          <label><input type="radio" name="tema" value="auto" checked><span>Automatico</span></label>
+          <label><input type="radio" name="tema" value="light"><span>Chiaro</span></label>
+          <label><input type="radio" name="tema" value="dark"><span>Scuro</span></label>
+        </div>
         <h2>Dove sono i tuoi dati</h2>
         <p class="note" id="filesNote" style="margin:-6px 0 12px"></p>
         <div class="store" id="store"></div>
@@ -621,6 +630,11 @@ async function aiRead(bytes){const r=await fetch('https://api.anthropic.com/v1/m
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j?.error?.message||'errore '+r.status);
   const t=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');const m=t.match(/\{[\s\S]*\}/);if(!m)throw new Error('risposta non leggibile');return JSON.parse(m[0])}
 
+/* ---------- tema ---------- */
+{let t='auto';try{t=localStorage.getItem('conti.tema')||'auto'}catch(e){}const r=document.querySelector(`[name=tema][value=${t}]`);if(r)r.checked=true;
+ const mq=matchMedia('(prefers-color-scheme: dark)');const metaFix=()=>{const th=document.documentElement.dataset.theme;const dark=th?th==='dark':mq.matches;for(const m of document.querySelectorAll('meta[name=theme-color]')){m.content=dark?'#15141d':'#ffffff';m.removeAttribute('media')}};
+ document.querySelectorAll('[name=tema]').forEach(i=>i.onchange=()=>{const v=i.value;if(v==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v;try{localStorage.setItem('conti.tema',v)}catch(e){}metaFix();drawChart()});
+ mq.addEventListener?.('change',metaFix);metaFix()}
 /* ---------- boot ---------- */
 $('#jsonIn2').onchange=e=>openJson(e.target.files);
 $('#dlJson').onclick=async()=>{const files=Object.keys(FILES).map(k=>new File([fileText(k)],FILES[k][0],{type:'application/json'}));
