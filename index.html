@@ -94,6 +94,21 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area
 .dico{width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .mb{padding:0 12px 10px 56px}.drow{display:flex;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line)}.drow>div{flex:1}.drow b{display:block;font-size:15px}.drow small{display:block;color:var(--mute);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ghost.ic{padding:6px;min-width:40px}.ghost.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tots{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:4px 0 12px}.tots span{border-radius:14px;padding:8px 12px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--panel);box-shadow:var(--sh)}.tots small{display:block;font-weight:500;font-size:12px;color:var(--mute)}.tots .tin{color:var(--t-in);border-left:4px solid var(--c-in)}.tots .tout{color:var(--t-out);border-left:4px solid var(--c-out)}.tots .tdif.p{color:var(--t-save);border-left:4px solid var(--c-save)}.tots .tdif.m{color:var(--t-out);border-left:4px solid var(--c-out)}.tots .tn{color:var(--mute);font-weight:500;font-size:13px;border-left:4px solid var(--line)}
+.xtw{background:var(--panel);border-radius:18px;box-shadow:var(--sh);overflow:hidden}
+.xt{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}.xt th{position:sticky;top:0;z-index:2;background:var(--field);color:var(--mute);font-size:12px;font-weight:600;text-align:left;padding:8px 10px;text-transform:uppercase;letter-spacing:.03em}
+.xt th:first-child,.xt td.dt{width:54px}.xt th.am,.xt td.am{width:104px;text-align:right}
+.xt td{padding:9px 10px;border-top:1px solid var(--line);vertical-align:top}.xt tr.r{cursor:pointer}.xt tr.r:nth-child(even) td{background:color-mix(in srgb,var(--field) 55%,transparent)}.xt tr.r:active td{background:var(--field)}
+.xt td.dt{color:var(--mute);font-size:12px;line-height:1.25;font-variant-numeric:tabular-nums;border-left:4px solid transparent}.xt tr.i td.dt{border-left-color:var(--c-in)}.xt tr.o td.dt{border-left-color:var(--c-out)}.xt tr.t td.dt{border-left-color:var(--line)}
+.xt td.ds b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xt .meta{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px;align-items:center}
+.cp{font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--cc) 18%,transparent);color:var(--ink);border:1px solid color-mix(in srgb,var(--cc) 45%,transparent)}
+.ac{font-size:11px;color:var(--mute)}.ac.x{color:var(--acc)}
+.xt td.am{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.xt tr.i td.am{color:var(--t-in)}.xt tr.o td.am{color:var(--t-out)}.xt tr.t td.am{color:var(--mute);font-weight:500}
+.xt tr.gh td{background:var(--field);padding:10px;border-top:2px solid var(--line)}.xt tr.gh b{font-family:Poppins,sans-serif;font-size:15px;margin-right:8px}.xt tr.gh span{display:inline-flex;gap:10px;font-size:12px;flex-wrap:wrap}.xt tr.gh em{font-style:normal;color:var(--mute)}.xt tr.gh em.ti{color:var(--t-in);font-weight:600}.xt tr.gh em.to{color:var(--t-out);font-weight:600}
+@media(min-width:700px){.xt{font-size:15px}.xt th:first-child,.xt td.dt{width:70px}.xt td.dt br{display:none}}
+.mf{grid-template-columns:minmax(0,1fr) auto!important;align-items:end}.mf .q{grid-column:auto!important}.mf label{font-size:0;gap:0}.mf input,.mf select{font-size:15px}
+.tots{grid-template-columns:repeat(3,minmax(0,1fr))!important}.tots span{padding:7px 10px;font-size:15px}
+#movimenti .chips,[data-v=movimenti] .chips{margin-bottom:8px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
 .kpi{background:var(--panel);box-shadow:var(--sh);border-radius:18px;padding:14px 16px}.kpi small{color:var(--mute);font-size:13px}.kpi b{display:block;font-family:Poppins,sans-serif;font-size:22px;margin-top:2px}
 .agrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}.agrid .full{grid-column:1/-1}.agrid h3{margin:0 0 12px}
@@ -271,7 +286,7 @@ tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
       <h2>Movimenti</h2>
       <div class="chips" id="accChips"></div>
       <div class="seg" role="radiogroup" aria-label="Ordina" style="max-width:24em;margin-bottom:12px"><label><input type="radio" name="grp" value="acc" checked><span>Per provenienza</span></label><label><input type="radio" name="grp" value="date"><span>Per data</span></label></div>
-      <div class="filters">
+      <div class="filters mf">
         <label class="q">Cerca<input id="q" type="search" placeholder="Negozio, importo, nota"></label>
         <label>Periodo<select id="fPer"><option value="m">Mese scelto</option><option value="3">Ultimi 3 mesi</option><option value="y">Tutto l'anno</option><option value="all">Sempre</option></select></label>
       </div>
@@ -280,8 +295,8 @@ tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
         <label>Categoria<select id="fC"></select></label>
         <label>Tipo<select id="fT"><option value="">Tutti</option><option value="uscita">Spese</option><option value="entrata">Entrate</option><option value="giroconto">Tra conti</option></select></label>
       </div></details>
-      <p class="note" id="resSum"></p>
-      <div class="scroll"><table class="stack" id="txTable"></table></div>
+      <div class="tots" id="resSum"></div><p class="note" id="resCnt" style="margin:-4px 0 10px;font-size:13px"></p>
+      <div class="xtw"><table class="xt" id="txTable"></table></div>
       <div class="row" style="margin-top:12px"><button id="more" hidden>Mostra altri</button></div>
     </div>
   </section>
@@ -374,7 +389,7 @@ tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 00:20. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 00:35. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -566,14 +581,15 @@ function renderTable(){const A=accBy(),L=filtered();let i=0,o=0;for(const t of L
   const cats=[...new Set(S.tx.map(t=>t.categoria||''))].filter(Boolean).sort();const fc=$('#fC').value;$('#fC').innerHTML='<option value="">Tutte</option>'+cats.map(c=>`<option ${c===fc?'selected':''}>${esc(c)}</option>`).join('');
   const fa=$('#fA').value,cnt={};for(const t of S.tx)cnt[t.conto]=(cnt[t.conto]||0)+1;
   $('#accChips').innerHTML=S.acc.length>1?`<button class="chip ${fa?'':'on'}" data-fa="">Tutti</button>`+S.acc.map(a=>`<button class="chip ${fa===a.id?'on':''}" data-fa="${esc(a.id)}">${esc(a.nome)} <span>${cnt[a.id]||0}</span></button>`).join(''):'';
-  $('#resSum').textContent=`${L.length} movimenti · entrate ${fm(i)} · uscite ${fm(o)}`;
+  const nx=L.filter(internal).length;$('#resSum').innerHTML=`<span class="tin"><small>Entrate</small>+${fm(i)}</span><span class="tout"><small>Uscite</small>−${fm(o)}</span><span class="tdif ${i-o>=0?'p':'m'}"><small>Differenza</small>${i-o>=0?'+':'−'}${fm(Math.abs(i-o))}</span>`;$('#resCnt').textContent=`${L.length} movimenti${nx?` · ${nx} tra i tuoi conti o non contati (in grigio)`:''}`;
   const grp=(document.querySelector('[name=grp]:checked')||{}).value||'acc';const ord=Object.fromEntries(S.acc.map((a,k)=>[a.id,k]));
   const LL=grp==='acc'?[...L].sort((a,b)=>(ord[a.conto]??99)-(ord[b.conto]??99)||b.data.localeCompare(a.data)):L;const vis=LL.slice(0,shown);
   const sums={};for(const t of LL){const g=sums[t.conto]||={n:0,i:0,o:0};g.n++;if(internal(t))continue;if(t.tipo==='entrata')g.i+=ct(t.importo);else g.o+=ct(t.importo)}
-  const PR=pairs();const row=t=>{const cls=t.tipo==='entrata'?'i':internal(t)?'t':'o';const sign=t.tipo==='entrata'?'+':t.tipo==='giroconto'?'':'−';const doc=t.origine?S.doc.find(d=>d.id===t.origine):null;const src=doc?doc.nome:t.documento?t.documento.split('/').pop():'';
-    return`<tr><td style="white-space:nowrap">${dLab(t.data)}</td><td>${esc(t.descrizione)}${t.nota?`<small>${esc(t.nota)}</small>`:''}${src?`<small>Da ${esc(src)}</small>`:''}${t.escluso||t.categoria==='Mutuo e prestiti'?'<small style="color:var(--acc)">Non conta in entrate e uscite</small>':''}</td><td>${t.categoria?`<i class="dot" style="background:${colOf(t.categoria)}"></i>${esc(t.categoria)}`:''}</td><td>${esc(A[t.conto]?.nome||'—')}${t.tipo==='giroconto'&&t.contoDest?' → '+esc(A[t.contoDest]?.nome||'—'):PR[t.id]?`<small>${PR[t.id].from===t.conto?'verso '+esc(A[PR[t.id].to]?.nome||'—'):'da '+esc(A[PR[t.id].from]?.nome||'—')}</small>`:''}</td><td class="n ${cls}">${sign}${fm(ct(t.importo))}</td><td style="white-space:nowrap;text-align:right"><button class="ghost" data-e="${esc(t.id)}">Modifica</button><button class="ghost" data-xc="${esc(t.id)}">${t.escluso?'Conta':'Non contare'}</button><button class="ghost" data-d="${esc(t.id)}">Elimina</button></td></tr>`};
-  let body='',lastG=null;for(const t of vis){if(grp==='acc'&&t.conto!==lastG){lastG=t.conto;const g=sums[t.conto];body+=`<tr class="gh"><td colspan="6" data-l=""><b>${esc(A[t.conto]?.nome||'Senza conto')}</b><span>${g.n} movimenti · entrate ${fm(g.i)} · uscite ${fm(g.o)}</span></td></tr>`}body+=row(t)}
-  $('#txTable').innerHTML=`<thead><tr><th>Data</th><th>Descrizione</th><th>Categoria</th><th>Provenienza</th><th class="n">Importo</th><th></th></tr></thead><tbody>`+(L.length?body:`<tr><td colspan="6" class="empty" data-l="">Nessun movimento con questi filtri.</td></tr>`)+'</tbody>';
+  const PR=pairs();const row=t=>{const cls=t.tipo==='entrata'&&!internal(t)?'i':internal(t)?'t':'o';const sign=t.tipo==='entrata'?'+':t.tipo==='giroconto'?'':'−';
+    const link=t.tipo==='giroconto'&&t.contoDest?'→ '+(A[t.contoDest]?.nome||'—'):PR[t.id]?(PR[t.id].from===t.conto?'→ '+(A[PR[t.id].to]?.nome||'—'):'← '+(A[PR[t.id].from]?.nome||'—')):'';const c=t.categoria||'Altro';
+    return`<tr class="r ${cls}" data-row="${esc(t.id)}"><td class="dt">${dLab(t.data).replace(' ','<br>')}</td><td class="ds"><b>${esc(t.descrizione)}</b><span class="meta"><span class="cp" style="--cc:${colOf(c)}">${esc(c)}</span>${grp==='acc'?'':`<span class="ac">${esc(A[t.conto]?.nome||'—')}</span>`}${link?`<span class="ac">${esc(link)}</span>`:''}${t.escluso?'<span class="ac x">non contato</span>':''}</span></td><td class="am">${sign}${fm(ct(t.importo))}</td></tr>`};
+  let body='',lastG=null;for(const t of vis){if(grp==='acc'&&t.conto!==lastG){lastG=t.conto;const g=sums[t.conto];body+=`<tr class="gh"><td colspan="3"><b>${esc(A[t.conto]?.nome||'Senza conto')}</b><span><em class="ti">+${fm(g.i)}</em><em class="to">−${fm(g.o)}</em><em>${g.n} mov.</em></span></td></tr>`}body+=row(t)}
+  $('#txTable').innerHTML=`<thead><tr><th>Data</th><th>Descrizione · categoria</th><th class="am">Importo</th></tr></thead><tbody>`+(L.length?body:`<tr><td colspan="3" class="empty">Nessun movimento con questi filtri.</td></tr>`)+'</tbody>';
   $('#more').hidden=LL.length<=shown;}
 
 function catList(){const t=document.querySelector('[name=tipo]:checked').value;const used=[...new Set(S.tx.filter(x=>x.tipo===t).map(x=>x.categoria))];$('#catList').innerHTML=[...new Set([...(t==='entrata'?CAT_IN:CAT_OUT),...used])].filter(Boolean).map(c=>`<option value="${esc(c)}">`).join('');$('#toWrap').hidden=t!=='giroconto';$('#catWrap').hidden=t==='giroconto'}
@@ -637,7 +653,14 @@ $('#txForm').onsubmit=e=>{e.preventDefault();if(needFolder())return;const tipo=d
 function resetForm(){editTx=null;$('#txForm').reset();$('#fDate').value=today();$('#formTitle').textContent='Aggiungi a mano';$('#fSave').textContent='Aggiungi movimento';$('#fCancel').hidden=true;catList()}
 $('#fCancel').onclick=resetForm;
 function learn(desc,cat){const k=mkey(desc);if(!k||!cat)return;S.rule=S.rule.filter(r=>r.chiave!==k);S.rule.push({chiave:k,categoria:cat});save('rule')}
-$('#txTable').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+function txSheet(id){const t=S.tx.find(x=>x.id===id);if(!t)return;const A=accBy(),P=pairs()[t.id];const doc=t.origine?S.doc.find(d=>d.id===t.origine):null;const cls=t.tipo==='entrata'&&!internal(t)?'var(--t-in)':internal(t)?'var(--mute)':'var(--t-out)';
+  const rows=[['Data',new Date(t.data+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})],['Tipo',internal(t)?(t.escluso?'Non contato':'Tra i tuoi conti'):t.tipo==='entrata'?'Entrata':'Uscita'],['Categoria',t.categoria||'Altro'],['Conto',A[t.conto]?.nome||'—'],...(t.tipo==='giroconto'&&t.contoDest?[['Verso',A[t.contoDest]?.nome||'—']]:P?[[P.from===t.conto?'Verso':'Da',A[P.from===t.conto?P.to:P.from]?.nome||'—']]:[]),...(doc?[['Dal PDF',doc.nome]]:[]),...(t.nota?[['Nota',t.nota]]:[])];
+  $('#shBody').innerHTML=`<p class="note" style="margin:0 0 4px">${esc(t.descrizione)}</p><div class="big" style="color:${cls};margin-bottom:10px">${t.tipo==='entrata'?'+':t.tipo==='giroconto'?'':'−'}${fm(ct(t.importo))}</div><div class="strows">${rows.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div><div class="row txact" style="margin-top:16px"><button class="pri" data-e="${esc(t.id)}">Modifica</button><button data-xc="${esc(t.id)}">${t.escluso?'Conta di nuovo':'Non contare'}</button><button data-d="${esc(t.id)}" style="color:var(--warn)">Elimina</button></div>`;
+  $('#sheet').hidden=false;document.body.style.overflow='hidden'}
+const closeSheet=()=>{$('#sheet').hidden=true;document.body.style.overflow=''};
+$('#shBody').addEventListener('click',e=>{const b=e.target.closest('.txact button');if(!b)return;closeSheet();txAction(b)});
+$('#txTable').onclick=e=>{const r=e.target.closest('[data-row]');if(r){txSheet(r.dataset.row);return}const b=e.target.closest('button');if(!b)return;txAction(b)};
+function txAction(b){
   if(b.dataset.xc){const t=S.tx.find(x=>x.id===b.dataset.xc);t.escluso=!t.escluso;save('tx');renderAll();toast(t.escluso?'Non lo conto più in entrate e uscite':'Lo conto di nuovo')}
   if(b.dataset.d){if(needFolder())return;const t=S.tx.find(x=>x.id===b.dataset.d);S.tx=S.tx.filter(x=>x!==t);save('tx');renderAll();toast('Movimento eliminato',()=>{S.tx.push(t);save('tx');renderAll()})}
   if(b.dataset.e){const t=S.tx.find(x=>x.id===b.dataset.e);editTx=t.id;document.querySelector(`[name=tipo][value=${t.tipo}]`).checked=true;catList();$('#fAmt').value=String(t.importo).replace('.',',');$('#fDate').value=t.data;$('#fDesc').value=t.descrizione;$('#fCat').value=t.categoria==='Giroconto'&&t.tipo!=='giroconto'?'Giroconto':t.categoria;$('#fAcc').value=t.conto;$('#fTo').value=t.contoDest;$('#fNote').value=t.nota;$('#fEx').checked=!!t.escluso;$('#formTitle').textContent='Modifica movimento';$('#fSave').textContent='Salva modifiche';$('#fCancel').hidden=false;go('aggiungi')}};
@@ -942,7 +965,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='11 dic 2026, 00:20';
+const APPV='11 dic 2026, 00:35';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
