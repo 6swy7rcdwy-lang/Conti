@@ -396,7 +396,7 @@ tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 02:30. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 03:00. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -509,11 +509,11 @@ let START_='0000-00-00';
 function autoStart(){const ms=[...new Set(S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)))].sort();if(!ms.length)return'0000-00-00';const last=ms.at(-1);const f=ms.find(m=>fullMonth(m,last))||ms[0];return f+'-01'}
 function calcStart(){let v='';try{v=localStorage.getItem('conti.inizio')||''}catch(e){}START_=/^\d{4}-\d{2}-\d{2}$/.test(v)?v:autoStart();return START_}
 function monthStats(m){const r={inc:0,out:0,cat:{},icat:{},toSave:0};const A=accBy(),P=pairs();
-  for(const t of S.tx){if(!t.data.startsWith(m)||t.data<START_)continue;const v=ct(t.importo);
+  for(const t of S.tx){if(!t.data.startsWith(m))continue;const v=ct(t.importo);
     if(internal(t)){const dest=t.tipo==='giroconto'?A[t.contoDest]:(t.tipo==='entrata'?A[t.conto]:null);if((dest&&(dest.tipo==='risparmio'||dest.tipo==='investimenti'))||(t.tipo==='uscita'&&!P[t.id]&&/\bpac\b|invest|risparmi|salvadanai|fondo pensione/i.test(t.descrizione)))r.toSave+=v;continue}
     if(t.tipo==='entrata'){r.inc+=v;r.icat[t.categoria||'Altre entrate']=(r.icat[t.categoria||'Altre entrate']||0)+v}else{r.out+=v;const c=t.categoria||'Altro';r.cat[c]=(r.cat[c]||0)+v}}
   return r}
-function range(){const last=[today().slice(0,7),cur].sort().at(-1);let first=addM(last,-11);const dates=S.tx.filter(t=>t.data>=START_).map(t=>t.data).sort();if(dates.length){const f=dates[0].slice(0,7);if(f>first)first=f<addM(last,-5)?f:addM(last,-5)}const out=[];for(let m=first;m<=last;m=addM(m,1))out.push(m);return out}
+function range(){const last=[today().slice(0,7),cur].sort().at(-1);let first=addM(last,-11);const dates=S.tx.map(t=>t.data).sort();if(dates.length){const f=dates[0].slice(0,7);if(f>first)first=f<addM(last,-5)?f:addM(last,-5)}const out=[];for(let m=first;m<=last;m=addM(m,1))out.push(m);return out}
 
 /* ---------- render ---------- */
 function storeUI(){const el=$('#store');const pc=!!window.showDirectoryPicker;let h='';
@@ -538,7 +538,7 @@ function renderFigs(){const unk=S.acc.filter(a=>a.noto===false&&S.tx.some(t=>t.c
   <div class="fg save" data-st="save"><div>${ring(rate,'rg2',rate==null?'—':Math.round(rate*100)+'%',C_SAVE)}</div><div><small>Messo da parte</small><div class="big ${saved<0?'neg':''}">${s.inc?fm(saved):'—'}</div><div class="d">${s.inc?'su '+fm(s.inc)+' di entrate':'Nessuna entrata nel mese'}${s.toSave?' · '+fm(s.toSave)+' in risparmi e investimenti':''}</div></div><span class="more">›</span></div>
   <div class="fg" data-st="in"><div class="ico" style="background:var(--c-in)"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div><div><small>Entrate</small><div class="big">${fm(s.inc)}</div><div class="d">${p[0].inc?dl_(s.inc,p[0].inc).replace(/class="(up|dn)"/,(m,c)=>`class="${c==='up'?'dn':'up'}"`)+' sul mese prima':'Tocca per le statistiche'}</div></div><span class="more">›</span></div>`;}
 const svg=$('#chart');
-function chartMonths(){const ds=S.tx.filter(t=>!internal(t)&&t.data>=START_).map(t=>t.data.slice(0,7)).sort();if(!ds.length)return[addM(cur,-2),addM(cur,-1),cur];let last=[ds.at(-1),cur].sort().at(-1),first=ds[0];if(first>cur)first=cur;
+function chartMonths(){const ds=S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)).sort();if(!ds.length)return[addM(cur,-2),addM(cur,-1),cur];let last=[ds.at(-1),cur].sort().at(-1),first=ds[0];if(first>cur)first=cur;
   if(first<addM(last,-11))first=addM(last,-11);const o=[];for(let m=first;m<=last;m=addM(m,1))o.push(m);while(o.length<3)o.unshift(addM(o[0],-1));return o}
 const C_IN='#3d7bff',C_OUT='#f0457f',C_SAVE='#17a673',C_WORTH='#8b5cf6';
 function drawChart(){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const ms=chartMonths(),st=ms.map(monthStats),n=ms.length;const ref=[...ms].reverse().find(m=>st[ms.indexOf(m)].out||st[ms.indexOf(m)].inc)||cur;const part=ms.map((m,i)=>(st[i].out||st[i].inc)&&!fullMonth(m,ref));
@@ -585,7 +585,7 @@ function renderAccounts(){const b=balances();const tot=S.acc.reduce((s,a)=>s+(b[
 
 function filtered(){const q=$('#q').value.trim().toLowerCase(),per=$('#fPer').value,fa=$('#fA').value,fc=$('#fC').value,ft=$('#fT').value;
   const lo=per==='m'?cur:per==='3'?addM(cur,-2):per==='y'?cur.slice(0,4)+'-01':'0000',hi=per==='y'?cur.slice(0,4)+'-12':per==='all'?'9999':cur;
-  return S.tx.filter(t=>{const m=t.data.slice(0,7);if(m<lo||m>hi||t.data<START_)return false;if(fa&&t.conto!==fa&&t.contoDest!==fa)return false;if(fc&&(t.categoria||'')!==fc)return false;if(ft&&t.tipo!==ft)return false;
+  return S.tx.filter(t=>{const m=t.data.slice(0,7);if(m<lo||m>hi)return false;if(fa&&t.conto!==fa&&t.contoDest!==fa)return false;if(fc&&(t.categoria||'')!==fc)return false;if(ft&&t.tipo!==ft)return false;
     if(q&&!(t.descrizione+' '+t.nota+' '+t.categoria+' '+String(t.importo).replace('.',',')).toLowerCase().includes(q))return false;return true}).sort((a,b)=>b.data.localeCompare(a.data)||b.id.localeCompare(a.id))}
 function renderTable(){const A=accBy(),L=filtered();let i=0,o=0;for(const t of L){if(internal(t))continue;if(t.tipo==='entrata')i+=ct(t.importo);else o+=ct(t.importo)}
   const cats=[...new Set(S.tx.map(t=>t.categoria||''))].filter(Boolean).sort();const fc=$('#fC').value;$('#fC').innerHTML='<option value="">Tutte</option>'+cats.map(c=>`<option ${c===fc?'selected':''}>${esc(c)}</option>`).join('');
@@ -944,7 +944,7 @@ function buildWorkbook(){const A=accBy(),P=pairs(),eu=c=>Math.round(c)/100,D=d=>
 $('#dlXlsx').onclick=async()=>{if(!S.tx.length)return toast('Non ci sono ancora movimenti da esportare');const data=buildWorkbook();await offer(`Conti ${today()}.xlsx`,data,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')};
 
 function renderStart(){const el=$('#startM');if(!el)return;let man='';try{man=localStorage.getItem('conti.inizio')||''}catch(e){}el.value=START_.slice(0,7)==='0000-00'?'':START_.slice(0,7);
-  const n=S.tx.filter(t=>t.data<START_).length;$('#startNote').textContent=(man?'Scelto da te. ':'Scelto in automatico: il primo mese in cui hai importato tutti i conti. ')+(n?`${n} movimenti prima di questa data non vengono contati.`:'')}
+  const n=S.tx.filter(t=>t.data<START_).length;$('#startNote').textContent=(man?'Scelto da te. ':'Scelto in automatico: il primo mese in cui hai importato tutti i conti. ')+(n?`Prima di questa data i mesi si vedono lo stesso, ma sono segnati come parziali e non entrano nelle medie e nei confronti.`:'')}
 $('#startM').onchange=e=>{const v=e.target.value;try{if(v)localStorage.setItem('conti.inizio',v+'-01');else localStorage.removeItem('conti.inizio')}catch(_){}renderAll();toast(v?'Punto di partenza: '+mLab(v):'Punto di partenza automatico')};
 $('#startAuto').onclick=()=>{try{localStorage.removeItem('conti.inizio')}catch(_){}renderAll();toast('Punto di partenza automatico')};
 /* ---------- statistiche entrate/uscite ---------- */
@@ -986,7 +986,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='11 dic 2026, 02:30';
+const APPV='11 dic 2026, 03:00';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
