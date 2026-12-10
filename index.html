@@ -193,8 +193,8 @@ body[data-v=aggiungi] .month,body[data-v=conti] .month{visibility:hidden}
   <section class="band">
     <div class="wrap grid2">
       <div class="panel" id="importa">
-        <h2>Importa un documento</h2>
-        <p class="note" style="margin:-6px 0 14px">Il modo più veloce: l'app legge il PDF e ti mostra i movimenti prima di salvarli.</p>
+        <h2>Importa un estratto conto</h2>
+        <p class="note" style="margin:-6px 0 14px">L'app legge il PDF, crea il conto e smista ogni movimento nella sua categoria. Tu controlli e premi Salva.</p>
         <div class="drop" id="drop">
           <p>Estratti conto, carte, bollette, Telepass, abbonamenti</p>
           <label for="pdfIn"><span class="pill gbtn">Scegli PDF</span></label>
@@ -499,8 +499,8 @@ function showView(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v='home';
 window.addEventListener('hashchange',showView);
 function go(v){if(location.hash==='#'+v)showView();else location.hash=v}
 function renderSteps(){const el=$('#steps');let saved=false;try{saved=!!localStorage.getItem('conti.salvato')}catch(e){}
-  if(mode==='demo'){el.hidden=false;el.innerHTML=`<div><h3>Questo è un esempio</h3><p class="note" style="margin:0">Guardati intorno: i numeri sono inventati. Quando vuoi, parti con i tuoi dati in tre passi.</p></div><button class="pri" id="goStart">Inizia</button>`;$('#goStart').onclick=()=>{S={acc:[],tx:[],bud:[],rule:[],doc:[]};cur=today().slice(0,7);mode='local';persist();renderAll();go('conti');setTimeout(()=>$('#aName').focus(),300)};return}
-  const st=[[S.acc.length>0,'Crea il tuo primo conto','conti','Per esempio il conto corrente, con il saldo di oggi'],[S.tx.length>0,'Aggiungi i movimenti','aggiungi','Importa il PDF dell\'estratto conto o scrivi una spesa'],[!!dirH||saved,'Scegli dove tenere i dati','conti','Una cartella sul computer, o i file su iCloud o Drive']];
+  if(mode==='demo'){el.hidden=false;el.innerHTML=`<div><h3>Questo è un esempio</h3><p class="note" style="margin:0">Guardati intorno: i numeri sono inventati. Quando vuoi, parti con i tuoi dati: basta importare un estratto conto.</p></div><button class="pri" id="goStart">Inizia</button>`;$('#goStart').onclick=()=>{S={acc:[],tx:[],bud:[],rule:[],doc:[]};cur=today().slice(0,7);mode='local';persist();renderAll();go('aggiungi')};return}
+  const st=[[S.tx.length>0,'Importa il tuo primo estratto conto','aggiungi','Basta il PDF della banca o della carta: conto e categorie li crea l\'app'],[!!dirH||saved,'Scegli dove tenere i dati','conti','Una cartella sul computer, o i file su iCloud o Drive']];
   if(st.every(s=>s[0])){el.hidden=true;return}const next=st.findIndex(s=>!s[0]);el.hidden=false;
   el.innerHTML=`<h3 style="margin:0 0 4px">Primi passi</h3><ol class="stepl">${st.map((s,i)=>`<li class="${s[0]?'done':i===next?'now':''}"><span class="n">${s[0]?'✓':i+1}</span><div><b>${s[1]}</b><small>${s[3]}</small></div>${i===next?`<a class="pill gbtn" href="#${s[2]}">Vai</a>`:''}</li>`).join('')}</ol>`}
 /* ---------- toast ---------- */
@@ -511,7 +511,7 @@ const needFolder=()=>{if(mode==='demo'){S={acc:[],tx:[],bud:[],rule:[],doc:[]};m
 document.querySelectorAll('[name=tipo]').forEach(r=>r.onchange=catList);
 $('#fDate').value=today();
 $('#txForm').onsubmit=e=>{e.preventDefault();if(needFolder())return;const tipo=document.querySelector('[name=tipo]:checked').value,v=parseAmt($('#fAmt').value),msg=$('#fMsg');
-  if(!(v>0))return msg.textContent='Scrivi un importo maggiore di zero.';if(!S.acc.length)return msg.textContent='Crea prima un conto nella sezione Conti.';if(tipo==='giroconto'&&$('#fTo').value===$('#fAcc').value)return msg.textContent='Scegli due conti diversi.';
+  if(!(v>0))return msg.textContent='Scrivi un importo maggiore di zero.';if(!S.acc.length){S.acc.push({id:'principale',nome:'Conto principale',tipo:'corrente',saldoIniziale:0});save('acc');renderAccounts()}if(tipo==='giroconto'&&$('#fTo').value===$('#fAcc').value)return msg.textContent='Scegli due conti diversi.';
   const desc=$('#fDesc').value.trim();let cat=tipo==='giroconto'?'Giroconto':($('#fCat').value.trim()||guessCat(desc,tipo));
   const o=normTx({id:editTx||nid(),data:$('#fDate').value,tipo,importo:v,descrizione:desc,categoria:cat,conto:$('#fAcc').value,contoDest:tipo==='giroconto'?$('#fTo').value:'',nota:$('#fNote').value.trim(),documento:editTx?S.tx.find(t=>t.id===editTx)?.documento||'':''});
   if(editTx){const old=S.tx.find(t=>t.id===editTx);if(old&&old.categoria!==cat)learn(desc,cat);S.tx=S.tx.map(t=>t.id===editTx?o:t)}else S.tx.push(o);
@@ -553,7 +553,7 @@ Estrai i movimenti di denaro.
 - category: una tra ${[...CAT_OUT,...CAT_IN].join(', ')}, oppure "Giroconto" per spostamenti tra conti propri, ricariche e saldo della carta di credito.
 - desc: breve e leggibile, con il nome dell'esercente o del fornitore.
 Conti già presenti dell'utente: ${accs||'nessuno'}.
-Rispondi solo con JSON: {"kind":"estratto conto|carta|bolletta|telepass|abbonamento|altro","issuer":"banca o fornitore","account_hint":"nome breve del conto o della carta a cui si riferisce, es. Intesa conto corrente","period":"periodo coperto","items":[{"date":"2026-11-03","desc":"Esselunga","amount":54.2,"type":"out","category":"Spesa"}]}
+Rispondi solo con JSON: {"kind":"estratto conto|carta|bolletta|telepass|abbonamento|altro","issuer":"banca o fornitore","account_hint":"nome breve del conto o della carta a cui si riferisce, es. Intesa conto corrente","period":"periodo coperto","opening_balance":"saldo iniziale del periodo come numero (solo estratti conto e carte, altrimenti null)","items":[{"date":"2026-11-03","desc":"Esselunga","amount":54.2,"type":"out","category":"Spesa"}]}
 Testo del documento:
 <<<
 ${text.slice(0,90000)}
@@ -561,7 +561,8 @@ ${text.slice(0,90000)}
 function fallbackParse(text){const items=[];for(const line of text.split('\n')){const m=line.match(/^\s*(\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4})\s+(?:\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\s+)?(.+?)\s+([-+]?\s?[\d.]+,\d{2})(?:\s+([-+]?[\d.]+,\d{2}))?\s*€?\s*$/);if(!m)continue;
   const desc=m[2].replace(/\s{2,}/g,' ').trim();let v=parseAmt(m[3].replace(/\s/g,''));const inc=/accredit|stipend|a vostro favore|bonifico a favore|rimborso|interessi creditori/i.test(desc);if(!isFinite(v)||!v)continue;
   items.push({date:toISO(m[1]),desc,amount:Math.abs(v),type:v>0&&inc||m[3].trim().startsWith('+')?'in':'out'})}
-  return{kind:'altro',issuer:'',account_hint:'',period:'',items}}
+  const ob=text.match(/saldo\s+(?:iniziale|precedente|contabile iniziale)?\s*(?:al\s+\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4})?[^\d\n-]{0,40}(-?[\d.]+,\d{2})/i);
+  return{kind:'altro',issuer:'',account_hint:'',period:'',opening_balance:ob?parseAmt(ob[1]):null,items}}
 let imports=[];
 async function handleFiles(files){for(const f of files){if(/\.csv$/i.test(f.name)){importCsv(f);continue}
   const job={id:nid(),file:f,name:f.name,status:'Leggo il PDF…',items:[],acc:''};imports.unshift(job);renderImports();
@@ -570,25 +571,25 @@ async function handleFiles(files){for(const f of files){if(/\.csv$/i.test(f.name
     if(getKey()){job.status='Lettura intelligente in corso… (può servire un minuto)';renderImports();
       try{res=await aiRead(bytes)}catch(e){job.warn='Lettura con la chiave API non riuscita ('+e.message+'): ho usato la lettura automatica, controlla le righe.'}}
     if(!res){job.status='Leggo il PDF…';renderImports();text=(await pdfRead(bytes,0)).text;if(!text.replace(/---.*---/g,'').trim())throw new Error('Il PDF sembra una scansione senza testo: per leggerlo serve la lettura più precisa (Conti, poi Altre opzioni).');res=fallbackParse(text);job.simple=true}
-    job.kind=String(res.kind||'');job.issuer=String(res.issuer||'');job.period=String(res.period||'');job.hint=String(res.account_hint||res.issuer||'').slice(0,60);
+    job.kind=String(res.kind||'');job.issuer=String(res.issuer||'');job.period=String(res.period||'');job.hint=String(res.account_hint||res.issuer||'').slice(0,60);const ob=typeof res.opening_balance==='number'?res.opening_balance:parseAmt(res.opening_balance);job.open=isFinite(ob)?ob:0;
     const m=S.acc.find(a=>job.hint&&(a.nome.toLowerCase().includes(job.hint.toLowerCase())||job.hint.toLowerCase().includes(a.nome.toLowerCase())));job.acc=m?m.id:(S.acc.length&&!job.hint?S.acc[0].id:'new');
     job.items=(Array.isArray(res.items)?res.items:[]).map(x=>{const tipo=x.type==='in'?'entrata':'uscita';const desc=String(x.desc||'').slice(0,120);const amt=Math.abs(+x.amount||parseAmt(x.amount)||0);let cat=String(x.category||'');const rule=S.rule.find(r=>r.chiave===mkey(desc));if(rule)cat=rule.categoria;else if(!cat||job.simple)cat=guessCat(desc,tipo);return{id:nid(),data:toISO(x.date)||today(),tipo,importo:amt,descrizione:desc,categoria:cat,on:amt>0}}).filter(x=>x.importo>0);
     for(const it of job.items){const dup=S.tx.find(t=>t.tipo===it.tipo&&ct(t.importo)===ct(it.importo)&&Math.abs(new Date(t.data)-new Date(it.data))<=4*864e5);if(dup){it.on=false;it.flag='Forse già presente: '+dup.descrizione}else if(it.categoria==='Giroconto')it.flag='Giroconto: non conta come spesa'}
     job.status='';}
   catch(e){job.status='';job.error=e.message||String(e)}
   renderImports()}}
-function renderImports(){const opts=j=>S.acc.map(a=>`<option value="${esc(a.id)}" ${j.acc===a.id?'selected':''}>${esc(a.nome)}</option>`).join('')+`<option value="new" ${j.acc==='new'?'selected':''}>Nuovo conto: ${esc(j.hint||'da documento')}</option>`;
+function renderImports(){const opts=j=>S.acc.map(a=>`<option value="${esc(a.id)}" ${j.acc===a.id?'selected':''}>${esc(a.nome)}</option>`).join('')+`<option value="new" ${j.acc==='new'?'selected':''}>Nuovo: ${esc(j.hint||j.issuer||j.name.replace(/\.pdf$/i,''))}</option>`;
   const cats=[...new Set([...CAT_OUT,...CAT_IN,'Giroconto',...S.tx.map(t=>t.categoria)])].filter(Boolean);
   $('#imports').innerHTML=imports.map(j=>`<div class="imp" data-j="${j.id}"><h3>${esc(j.name)}</h3>`+(j.status?`<p class="meta">${esc(j.status)}</p>`:j.error?`<p class="msg">${esc(j.error)}</p><button data-x="1">Chiudi</button>`:
    `<p class="meta">${esc([j.kind,j.issuer,j.period].filter(Boolean).join(' · '))} · ${j.items.length} movimenti trovati${j.simple?' con la lettura semplice: controlla segni e categorie':''}</p>${j.warn?`<p class="msg">${esc(j.warn)}</p>`:''}
-   <label style="max-width:22em">Conto a cui appartengono<select data-acc="1">${opts(j)}</select></label>
+   <label style="max-width:22em">Conto<select data-acc="1">${opts(j)}</select></label>
    <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th></th><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="n">Importo</th></tr></thead><tbody>${j.items.map((it,i)=>`<tr><td><input type="checkbox" data-on="${i}" ${it.on?'checked':''} aria-label="Importa" style="width:22px;min-height:22px"></td><td style="white-space:nowrap">${dLab(it.data)}</td><td>${esc(it.descrizione)}${it.flag?`<small class="flag">${esc(it.flag)}</small>`:''}</td><td><select data-cat="${i}">${[...new Set([it.categoria,...cats])].map(c=>`<option ${c===it.categoria?'selected':''}>${esc(c)}</option>`).join('')}</select></td><td class="n ${it.tipo==='entrata'?'i':'o'}">${it.tipo==='entrata'?'+':'−'}${fm(ct(it.importo))}</td></tr>`).join('')}</tbody></table></div>
    <div class="row" style="margin-top:12px"><button class="pri" data-ok="1">Salva ${j.items.filter(x=>x.on).length} movimenti${dirH?' e il PDF':''}</button><button data-x="1">Scarta</button></div>`)+`</div>`).join('');}
 $('#imports').addEventListener('change',e=>{const box=e.target.closest('.imp');if(!box)return;const j=imports.find(x=>x.id===box.dataset.j);const t=e.target;
   if(t.dataset.acc)j.acc=t.value;if(t.dataset.on!=null){j.items[+t.dataset.on].on=t.checked;renderImports()}if(t.dataset.cat!=null){const it=j.items[+t.dataset.cat];it.categoria=t.value;learn(it.descrizione,t.value)}});
 $('#imports').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const box=b.closest('.imp');const j=imports.find(x=>x.id===box.dataset.j);
   if(b.dataset.x){imports=imports.filter(x=>x!==j);renderImports()}
-  if(b.dataset.ok){if(needFolder())return;b.disabled=true;let acc=j.acc;if(acc==='new'){const a={id:nid(),nome:j.hint||j.issuer||'Nuovo conto',tipo:/carta|card/i.test(j.kind+j.hint)?'carta':/telepass/i.test(j.kind+j.hint)?'telepass':'corrente',saldoIniziale:0};S.acc.push(a);acc=a.id;save('acc')}
+  if(b.dataset.ok){if(needFolder())return;b.disabled=true;let acc=j.acc;if(acc==='new'){const a={id:nid(),nome:j.hint||j.issuer||j.name.replace(/\.pdf$/i,'').slice(0,40)||'Conto',tipo:/carta|card/i.test(j.kind+j.hint)?'carta':/telepass/i.test(j.kind+j.hint)?'telepass':'corrente',saldoIniziale:j.open||0};S.acc.push(a);acc=a.id;save('acc')}
     let rel='';if(j.bytes&&dirH){const d=j.items[0]?.data||today();const base=j.name.replace(/[^\w.\- ]+/g,'_').replace(/\.pdf$/i,'');rel=`documenti/${d.slice(0,4)}/${base}.pdf`;let n=2;while(await exists(rel))rel=`documenti/${d.slice(0,4)}/${base} (${n++}).pdf`;
       try{await writeBytes(rel,j.bytes)}catch(err){toast('PDF non salvato: '+err.message);rel=''}}
     const sel=j.items.filter(x=>x.on);for(const it of sel)S.tx.push(normTx({id:it.id,data:it.data,tipo:it.tipo,importo:it.importo,descrizione:it.descrizione,categoria:it.categoria,conto:acc,nota:'',documento:rel}));
