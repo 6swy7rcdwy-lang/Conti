@@ -474,6 +474,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
           <label><input type="radio" name="afm" value="local"><span>Cartella del PC</span></label>
         </div>
         <div id="afBox" style="margin-bottom:22px"></div>
+        <div id="instBox" hidden><h2>Installa sul computer</h2><p class="note" style="margin:-6px 0 12px">Diventa un programma vero su Windows: icona nel menu Start, finestra sua, si apre anche senza browser e si aggiorna da solo. I dati restano su questo computer.</p><div class="row" style="margin-bottom:22px"><button type="button" class="pri" id="instBtn">Installa Conti</button></div></div>
         <h2>Aspetto</h2>
         <div class="seg" role="radiogroup" aria-label="Tema" style="margin-bottom:22px">
           <label><input type="radio" name="tema" value="auto" checked><span>Automatico</span></label>
@@ -494,7 +495,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 13:40. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 13:50. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -1123,7 +1124,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='11 dic 2026, 13:40';
+const APPV='11 dic 2026, 13:50';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1166,6 +1167,7 @@ function renderAF(){const box=$('#afBox');if(!box)return;const c=AF.get(),m=c.mo
   $('#afG').onclick=async()=>{try{AF.set({cid:$('#afCid').value.trim()});const t=gToken()||await gLogin();AF.set({gok:true});const L=await gFolders(t);$('#afFold').innerHTML=L.length?`<label style="display:block;margin-top:10px">Cartella con gli estratti<select id="afSel" style="width:100%"><option value="">Scegli…</option>${L.map(f=>`<option value="${esc(f.id)}"${f.id===c.fid?' selected':''}>${esc(f.name)}</option>`).join('')}</select></label>`:'<p class="note">Nel tuo Drive non ci sono cartelle: creane una e mettici i PDF.</p>';const sel=$('#afSel');if(sel)sel.onchange=()=>{const o=sel.selectedOptions[0];if(!o.value)return;AF.set({fid:o.value,fname:o.textContent});renderAF();afRun(true)}}catch(e){toast('Google Drive: '+e.message)}};
   if($('#afNow'))$('#afNow').onclick=()=>afRun(true)}
 document.querySelectorAll('[name=afm]').forEach(i=>i.onchange=()=>{AF.set({mode:i.value});renderAF();afBanner(false);if(i.value!=='off')afRun(false)});
+let instEv=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('#instBox').hidden=false});window.addEventListener('appinstalled',()=>{$('#instBox').hidden=true;toast('Conti installato: lo trovi nel menu Start')});$('#instBtn').onclick=async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice.catch(()=>{});instEv=null;$('#instBox').hidden=true};
 window.afRun=afRun;window.afScanLocal=afScanLocal;renderAF();setTimeout(()=>afRun(false),2500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')afRun(false)});
 checkVer();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVer()});
 if(location.search.includes('v='))history.replaceState(null,'',location.pathname+location.hash);
