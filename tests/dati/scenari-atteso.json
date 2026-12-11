@@ -1,0 +1,52 @@
+{
+ "cats": {
+  "t1": "Giroconto",
+  "t2": "Giroconto",
+  "t3": "Regali",
+  "t4": "Giroconto",
+  "t5": "Giroconto",
+  "t6": "Altro",
+  "t7": "Stipendio",
+  "t8": "Shopping",
+  "t9": "Rimborsi/rc=Shopping",
+  "t10": "Investimenti",
+  "t11": "Interessi",
+  "t12": "Ristoranti",
+  "t13": "Rimborsi/rc=Ristoranti",
+  "t14": "Regali",
+  "t15": "Altro",
+  "t16": "Rimborsi/rc=Altro",
+  "t17": "Rate e prestiti",
+  "t18": "Altro",
+  "t19": "Stipendio",
+  "t20": "Altro",
+  "t21": "Spesa",
+  "t22": "Altro",
+  "t23": "Stipendio",
+  "t24": "Altro",
+  "t25": "Spesa",
+  "t26": "Altro",
+  "t27": "Stipendio",
+  "t28": "Spesa"
+ },
+ "ms": {
+  "inc": 1985,
+  "out": 965,
+  "toSave": 200,
+  "inv": 200,
+  "rimb": 160,
+  "cat": {
+   "Regali": 90,
+   "Altro": 770,
+   "Ristoranti": 30,
+   "Rate e prestiti": 40,
+   "Spesa": 35
+  }
+ },
+ "ric": [
+  "Stipendio (1800,00 €) entrata 1800",
+  "Neri Paolo uscita 650",
+  "Stipendio (120,00 €) entrata 120",
+  "Rata prestito uscita 40"
+ ]
+}

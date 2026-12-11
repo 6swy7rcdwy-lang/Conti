@@ -1,0 +1,11 @@
+{
+  "name": "conti",
+  "private": true,
+  "description": "Conti: app per tenere sotto controllo entrate, spese e risparmi",
+  "scripts": {
+    "test": "node tests/run.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

@@ -1,0 +1,105 @@
+{
+ "conti": [
+  "Fineco",
+  "N26"
+ ],
+ "tx": [
+  "2026-09-01 | uscita | 750 | Casa | Fineco | Bonifico SEPA a favore di Rossi Immobiliare canone",
+  "2026-09-03 | uscita | 300 | Giroconto | Fineco | Bonifico a favore di Laura Bianchi giro su N26",
+  "2026-09-04 | entrata | 300 | Giroconto | N26 | Laura Bianchi Credit Transfer",
+  "2026-09-05 | uscita | 150 | Investimenti | Fineco | Addebito PAC Fineco AM Global",
+  "2026-09-06 | uscita | 12.99 | Abbonamenti | N26 | Netflix.com",
+  "2026-09-09 | uscita | 4.5 | Ristoranti | N26 | Bar Sport",
+  "2026-09-12 | uscita | 68.4 | Bollette | Fineco | Addebito SDD Enel Energia bolletta",
+  "2026-09-15 | uscita | 82.1 | Spesa | Fineco | Pagamento POS Esselunga",
+  "2026-09-18 | uscita | 35.2 | Spesa | N26 | Conad",
+  "2026-09-20 | uscita | 60 | Altro | Fineco | Bonifico a favore di Marco Verdi cena",
+  "2026-09-27 | entrata | 1900 | Stipendio | Fineco | Accredito stipendio ACME SRL",
+  "2026-10-01 | uscita | 750 | Casa | Fineco | Bonifico SEPA a favore di Rossi Immobiliare canone",
+  "2026-10-03 | uscita | 300 | Giroconto | Fineco | Bonifico a favore di Laura Bianchi giro su N26",
+  "2026-10-04 | entrata | 300 | Giroconto | N26 | Laura Bianchi Credit Transfer",
+  "2026-10-05 | uscita | 150 | Investimenti | Fineco | Addebito PAC Fineco AM Global",
+  "2026-10-06 | uscita | 12.99 | Abbonamenti | N26 | Netflix.com",
+  "2026-10-09 | uscita | 4.5 | Ristoranti | N26 | Bar Sport",
+  "2026-10-10 | uscita | 59.9 | Shopping | N26 | AMAZON EU SARL",
+  "2026-10-12 | uscita | 68.4 | Bollette | Fineco | Addebito SDD Enel Energia bolletta",
+  "2026-10-15 | uscita | 82.1 | Spesa | Fineco | Pagamento POS Esselunga",
+  "2026-10-18 | uscita | 35.2 | Spesa | N26 | Conad",
+  "2026-10-20 | entrata | 59.9 | Rimborsi(Shopping) | N26 | AMAZON EU SARL refund · MasterCard Refund",
+  "2026-10-20 | uscita | 60 | Altro | Fineco | Bonifico a favore di Marco Verdi",
+  "2026-10-27 | entrata | 1900 | Stipendio | Fineco | Accredito stipendio ACME SRL",
+  "2026-10-30 | entrata | 12.4 | Interessi | Fineco | Accredito dividendi ENI SPA",
+  "2026-10-31 | uscita | 500 | Giroconto | Fineco | Bonifico a favore di Laura Bianchi spese mese nove",
+  "2026-10-31 | entrata | 500 | Giroconto | N26 | Laura Bianchi Credit Transfer",
+  "2026-11-01 | uscita | 750 | Casa | Fineco | Bonifico SEPA a favore di Rossi Immobiliare canone",
+  "2026-11-03 | uscita | 300 | Giroconto | Fineco | Bonifico a favore di Laura Bianchi giro su N26",
+  "2026-11-04 | entrata | 300 | Giroconto | N26 | Laura Bianchi Credit Transfer",
+  "2026-11-05 | uscita | 150 | Investimenti | Fineco | Addebito PAC Fineco AM Global",
+  "2026-11-06 | uscita | 12.99 | Abbonamenti | N26 | Netflix.com",
+  "2026-11-08 | entrata | 15 | Rimborsi(Ristoranti) | N26 | Giulia Rossi quota pizza",
+  "2026-11-09 | uscita | 4.5 | Ristoranti | N26 | Bar Sport",
+  "2026-11-12 | uscita | 68.4 | Bollette | Fineco | Addebito SDD Enel Energia bolletta",
+  "2026-11-12 | uscita | 50 | Investimenti | N26 | Trade Republic Sparplan · Outgoing Transfer",
+  "2026-11-14 | entrata | 320 | Altre entrate | Fineco | Rimborso 730 Agenzia Entrate",
+  "2026-11-15 | uscita | 82.1 | Spesa | Fineco | Pagamento POS Esselunga",
+  "2026-11-18 | uscita | 35.2 | Spesa | N26 | Conad",
+  "2026-11-19 | uscita | 79 | Shopping | N26 | Zara",
+  "2026-11-22 | uscita | 100 | Contanti | Fineco | Prelievo contanti ATM",
+  "2026-11-25 | entrata | 29 | Rimborsi(Shopping) | N26 | Zara · MasterCard Refund",
+  "2026-11-27 | entrata | 1900 | Stipendio | Fineco | Accredito stipendio ACME SRL"
+ ],
+ "ms": {
+  "2026-09": {
+   "inc": 1900,
+   "out": 1013.19,
+   "save": 150,
+   "rimb": 0,
+   "cat": {
+    "Casa": 750,
+    "Bollette": 68.4,
+    "Spesa": 117.3,
+    "Altro": 60,
+    "Abbonamenti": 12.99,
+    "Ristoranti": 4.5
+   }
+  },
+  "2026-10": {
+   "inc": 1912.4,
+   "out": 1013.19,
+   "save": 150,
+   "rimb": 59.9,
+   "cat": {
+    "Casa": 750,
+    "Bollette": 68.4,
+    "Spesa": 117.3,
+    "Altro": 60,
+    "Abbonamenti": 12.99,
+    "Ristoranti": 4.5
+   }
+  },
+  "2026-11": {
+   "inc": 2230.5,
+   "out": 1098.69,
+   "save": 200,
+   "rimb": 33.5,
+   "cat": {
+    "Casa": 750,
+    "Bollette": 68.4,
+    "Spesa": 117.3,
+    "Contanti": 100,
+    "Abbonamenti": 12.99,
+    "Shopping": 50
+   }
+  }
+ },
+ "fisse": [
+  "Stipendio entrata 1900",
+  "Rossi Immobiliare uscita 750",
+  "Enel Energia uscita 68.4",
+  "Netflix.com uscita 12.99"
+ ],
+ "msg": [
+  "✓ | Fineco | fineco_movimenti.csv",
+  "✓ | N26 | n26-csv-transactions.csv"
+ ]
+}
