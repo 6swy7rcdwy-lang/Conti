@@ -484,7 +484,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 12:50. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 13:00. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -969,7 +969,7 @@ $('#wipe').onclick=()=>{const b=$('#wipe');if(b.dataset.sure!=='1'){b.dataset.su
 const MERCH_RX=/^(pagamento (pos|tramite pos|con carta|utenze|a favore di)|acquisto (pos|carta)|effetti ritirati \(pagati\)|addebito diretto|sdd|vostra disposizione|vs disposizione a favore di|rimborso finanziamenti|bonifico( a favore di| tramite internet banking)?|commissioni|pos|carta|op\.?|operazione)\s*/i;
 function merch(d){let x=String(d||'').replace(/([a-z])(\d)/gi,'$1 $2').replace(/\d{6,}\S*/g,' ').replace(/\b(s\.?p\.?a\.?|s\.?r\.?l\.?|sas|snc|s\.?b\.?|spa|srl)\b.*$/i,'').replace(/[*#:]/g,' ').replace(/\s+/g,' ').trim();for(let i=0;i<4;i++)x=x.replace(MERCH_RX,'').trim();
   if(/rata mutuo|finanziament/i.test(d))return'Rata mutuo';if(/commission/i.test(d))return'Commissioni bancarie';if(/telepass/i.test(d))return'Telepass';
-  const w=x.split(' ').filter(t=>t&&!/\d/.test(t)&&!/^(ita?|italy|italia|genova|milano|roma|torino|napoli|sulmona|ge|mi|rm)$/i.test(t)).slice(0,2).join(' ');return w?w.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()):'Altro'}
+  const w=x.split(' ').filter(t=>t&&!/\d/.test(t)&&!/^(ita?|italy|italia|genova|milano|roma|torino|napoli|ge|mi|rm)$/i.test(t)).slice(0,2).join(' ');return w?w.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()):'Altro'}
 let aCat='';const curRef=()=>cur;
 let aEnd='';
 function getRng(){let r={};try{r=JSON.parse(localStorage.getItem('conti.rng')||'{}')}catch(e){}const ms=[...new Set(S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)))].sort();const lo=ms[0]||cur,hi=ms.at(-1)||cur;let a=r.a||addM(hi,-2),b=r.b||hi;if(a<lo)a=lo;if(b>hi)b=hi;if(a>b)[a,b]=[b,a];return{a,b}}
@@ -1113,7 +1113,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='11 dic 2026, 12:50';
+const APPV='11 dic 2026, 13:00';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
