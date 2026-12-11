@@ -210,6 +210,35 @@ tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
 @media(max-width:600px){.figs{grid-template-columns:minmax(0,1fr)}.ring{width:68px;height:68px}.fg{padding:14px 16px}.ico{width:46px;height:46px;margin:0 11px}.fig{min-height:250px}.form{grid-template-columns:minmax(0,1fr)}table{font-size:14px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px;text-align:left}.stack td:empty{display:none}.stack tr.gh{padding:0;border:0;margin-top:14px}.stack tr.gh td{display:block;text-align:left;padding:10px 12px;border-radius:12px}.stack tr.gh td::before{content:none}.stack tr.gh td span{display:block;white-space:normal;margin-top:2px}}
 @media(max-width:600px){#catTable thead{display:none}#catTable tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"c s" "b b" "p u";gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--line)}#catTable td{border:0;padding:0}#catTable td:nth-child(1){grid-area:c;font-weight:600}#catTable td:nth-child(2){grid-area:s;font-weight:600}#catTable td:nth-child(3){grid-area:p;text-align:left;font-size:13px;color:var(--mute)}#catTable td:nth-child(3)::after{content:" sulla media"}#catTable td:nth-child(3):empty::after{content:none}#catTable td:nth-child(4){grid-area:u;justify-self:end}#catTable td:nth-child(4) input{width:7.5em}#catTable td:nth-child(5){grid-area:b}#catTable td[colspan]{grid-column:1/-1}}
 @media(prefers-reduced-motion:no-preference){.fig rect.c{transition:opacity .2s}}
+
+/* ---- stile iOS: vetro, forme rotonde ---- */
+:root{--glass:light-dark(rgba(255,255,255,.72),rgba(44,42,60,.62));--gline:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.08));--gsh:light-dark(0 10px 34px rgba(90,60,170,.12),0 10px 34px rgba(0,0,0,.35));--R:28px}
+body{background:var(--bg) fixed;background-image:radial-gradient(60vmax 40vmax at 100% -10%,light-dark(rgba(232,58,214,.13),rgba(232,58,214,.16)),transparent 70%),radial-gradient(60vmax 45vmax at -10% 30%,light-dark(rgba(61,123,255,.12),rgba(61,123,255,.14)),transparent 70%),radial-gradient(50vmax 40vmax at 90% 100%,light-dark(rgba(255,138,31,.10),rgba(123,63,242,.16)),transparent 70%);background-attachment:fixed}
+.top{background:transparent;border-top:0;padding-block:calc(env(safe-area-inset-top) + 10px) 8px}
+.top h1{font-size:34px;letter-spacing:-.02em}
+body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.gear{background:var(--glass);border:1px solid var(--gline);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6)}
+.month{background:var(--glass);border:1px solid var(--gline);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border-radius:999px;padding:5px;gap:0}
+.month button,.top .month button{width:42px;height:42px;min-height:0;padding:0;border:0;border-radius:50%;background:light-dark(rgba(0,0,0,.05),rgba(255,255,255,.08));font-size:22px;line-height:1}
+.month span{font-size:17px}
+.panel,.fg,.kpi,.xtw,.anav{border-radius:var(--R);background:var(--glass);border:1px solid var(--gline);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6)}
+.chartbox{background:var(--glass);border:1px solid var(--gline);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border-radius:34px;padding:22px 18px 16px}
+.chartbox h2{font-size:24px;line-height:1.2;letter-spacing:-.01em;margin:0 4px 4px}
+.legend{padding:0 4px}
+.legend .dot{border-radius:50%}
+.fg{padding:16px 18px;border-radius:26px}
+.ico{border-radius:16px}
+.hero{gap:16px}
+.seg{background:var(--glass);border:1px solid var(--gline);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);padding:4px;gap:2px}
+.seg span{border-radius:999px}
+.shin{border-radius:32px 32px 0 0}
+@media(max-width:700px){
+ .tabs{left:12px;right:12px;bottom:max(10px,env(safe-area-inset-bottom));border:1px solid var(--gline);border-radius:34px;background:var(--glass);box-shadow:0 12px 40px light-dark(rgba(60,40,120,.18),rgba(0,0,0,.5));-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);padding:6px}
+ .tabs a{border-radius:26px;padding:7px 2px;font-size:10.5px}
+ .tabs a.on{background:light-dark(rgba(106,46,224,.12),rgba(199,180,255,.16));color:var(--acc)}
+ body{padding-bottom:110px}#toast{bottom:104px}
+ .top h1{font-size:32px}
+}
 </style>
 <script>try{const t=localStorage.getItem('conti.tema');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -416,7 +445,7 @@ tr.gh td span{color:var(--mute);font-size:13px;white-space:nowrap}
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 10:50. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 11:20. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -566,9 +595,9 @@ function drawChart(){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return
   $('#legend').innerHTML=`<span><i class="dot" style="background:${C_IN}"></i>Entrate</span><span><i class="dot" style="background:${C_OUT}"></i>Uscite</span>`+(part.some(Boolean)?`<span>Barre chiare: mese con dati parziali (manca qualche estratto conto)</span>`:'');
   const mx=Math.max(1,...st.map(s=>Math.max(s.out,s.inc)));const nice=x=>{const e=10**Math.floor(Math.log10(x)),f=x/e;return(f<=1?1:f<=2?2:f<=5?5:10)*e};const step=nice(mx/4),top_=Math.ceil(mx*1.12/step)*step;
   const L=W<520?46:58,R=8,T=34,B=28,cw=(W-L-R)/n,X=i=>L+cw*(i+.5),Y=v=>T+(H-T-B)*(1-v/top_);const k_=v=>v>=100000?(v/100000).toLocaleString('it-IT',{maximumFractionDigits:1})+'k':String(Math.round(v/100));
-  const bw=Math.min(28,(cw-10)/2),rb=(x,v,c,op,tip)=>{const y=Y(v),h=Math.max(0,Y(0)-y);if(!v)return'';const r=Math.min(4,h,bw/2);return`<path d="M${x},${Y(0)} V${y+r} Q${x},${y} ${x+r},${y} H${x+bw-r} Q${x+bw},${y} ${x+bw},${y+r} V${Y(0)} Z" fill="${c}" fill-opacity="${op}" data-tip="${tip}"/>`};
+  const bw=Math.min(30,(cw-14)/2),rb=(x,v,c,op,tip)=>{const y=Y(v),h=Math.max(0,Y(0)-y);if(!v)return'';const r=Math.min(bw/2,h);return`<path d="M${x},${Y(0)} V${y+r} Q${x},${y} ${x+r},${y} H${x+bw-r} Q${x+bw},${y} ${x+bw},${y+r} V${Y(0)} Z" fill="${c}" fill-opacity="${op}" data-tip="${tip}"/>`};
   let h='';for(let v=0;v<=top_;v+=step)h+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="${v?'2 4':''}"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${k_(v)} €</text>`;
-  const si=ms.indexOf(cur);if(si>=0)h+=`<rect x="${X(si)-cw/2+2}" y="${T-30}" width="${cw-4}" height="${H-T-B+30}" rx="12" fill="var(--ink)" fill-opacity=".06"/>`;
+  const si=ms.indexOf(cur);if(si>=0)h+=`<rect x="${X(si)-cw/2+2}" y="${T-30}" width="${cw-4}" height="${H-T-B+30}" rx="${Math.min(22,(cw-4)/2)}" fill="var(--ink)" fill-opacity=".06"/>`;
   st.forEach((s,i)=>{const op=part[i]?.4:1,x0=X(i)-bw-1,ml=mLab(ms[i]);h+=rb(x0,s.inc,'url(#gIn)',op,`${ml}: entrate ${fm(s.inc)}`)+rb(X(i)+1,s.out,'url(#gOut)',op,`${ml}: uscite ${fm(s.out)}`)});
   if(si>=0){const s=st[si];if(s.inc||s.out){const d=s.inc-s.out;h+=`<text x="${X(si)}" y="${Math.max(14,Y(Math.max(s.inc,s.out))-10)}" text-anchor="middle" class="sel" style="fill:${d>=0?'var(--t-save)':'var(--t-out)'}">${d>=0?'+':'−'}${fm(Math.abs(d))}</text>`}}
   ms.forEach((m,i)=>{if(W>=520||n<=7||i%2===(n-1)%2)h+=`<text x="${X(i)}" y="${H-7}" text-anchor="middle" class="${m===cur?'sel':''}">${MN[+m.slice(5)-1]}</text>`;
@@ -1034,7 +1063,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='11 dic 2026, 10:50';
+const APPV='11 dic 2026, 11:20';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
