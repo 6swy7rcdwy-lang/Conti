@@ -285,6 +285,11 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .danger{color:var(--t-out)!important}
 .catrow{display:flex;justify-content:space-between;align-items:center;gap:10px}.catbtn{min-height:0;padding:6px 12px;font-weight:700}.catbtn em{font-style:normal;font-weight:500;font-size:12px;color:var(--mag);margin-left:6px}.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{min-height:0;padding:8px 14px;border-radius:99px}.chip.on{outline:2px solid var(--mag)}
 .edf{display:grid;gap:12px}.edf label{display:grid;gap:4px;font-size:13px;color:var(--mute)}.edf input,.edf select{width:100%}.edf .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#toast{width:min(calc(100% - 32px),420px);max-width:none;background:rgba(28,28,34,.88);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);color:#fff;border-radius:18px;padding:10px 8px 10px 16px;box-shadow:0 10px 30px rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);font-size:14px;line-height:1.35;box-sizing:border-box}
+#toastTxt{flex:1;min-width:0}
+#toast button{background:none!important;border:0!important;box-shadow:none!important;color:#ffb36b;font-weight:700;padding:6px 10px;min-height:0;white-space:nowrap;flex:none}
+[data-theme=dark] #toast{background:rgba(66,66,78,.9)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #toast{background:rgba(66,66,78,.9)}}
 </style>
 <script>try{const t=localStorage.getItem('conti.tema');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -511,7 +516,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 17:20. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 17:25. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -887,7 +892,7 @@ function txSheet(id){const t=S.tx.find(x=>x.id===id);if(!t)return;const A=accBy(
 const closeSheet=()=>{$('#sheet').hidden=true;document.body.style.overflow=''};
 $('#shBody').addEventListener('click',e=>{const pk=e.target.closest('[data-pick]');if(pk)return catPicker(pk.dataset.pick);const ch=e.target.closest('[data-setcat]');if(ch)return setCat(ch.dataset.id,ch.dataset.setcat);
   const al=e.target.closest('[data-all]');if(al){const ids=al.dataset.all.split(',');const cat=al.dataset.c;for(const t of S.tx)if(ids.includes(t.id)){t.categoria=cat;t.man=true}save('tx');renderAll();closeSheet();toast(`Cambiati ${ids.length+1} movimenti in ${cat}`);return}
-  const on=e.target.closest('[data-one]');if(on){closeSheet();return}const ed=e.target.closest('.txact [data-e]');if(ed)return txEdit(ed.dataset.e);const bk=e.target.closest('[data-back]');if(bk)return txSheet(bk.dataset.back);
+  const on=e.target.closest('[data-one]');if(on){closeSheet();const t=S.tx.find(x=>x.id===on.dataset.one);if(t)toast('Spostato in '+(t.categoria==='Giroconto'?'Tra i miei conti':t.categoria)+'. Vale anche per i prossimi import.');return}const ed=e.target.closest('.txact [data-e]');if(ed)return txEdit(ed.dataset.e);const bk=e.target.closest('[data-back]');if(bk)return txSheet(bk.dataset.back);
   const b=e.target.closest('.txact button');if(!b)return;closeSheet();txAction(b)});
 function txEdit(id){const t=S.tx.find(x=>x.id===id);if(!t)return;const A=S.acc.map(a=>`<option value="${esc(a.id)}">${esc(a.nome)}</option>`).join('');
   $('#shBody').innerHTML=`<h3 style="margin:4px 0 12px">Modifica movimento</h3><form id="edF" class="edf">
@@ -923,8 +928,8 @@ function setCat(id,cat){const t=S.tx.find(x=>x.id===id);if(!t)return;const old=t
   t.categoria=cat;t.man=true;learn(t.descrizione,cat);save('tx');renderAll();
   const name=merch(t.descrizione);const lab=cat==='Giroconto'?'Tra i miei conti':cat;
   if(sim.length){$('#shBody').innerHTML=`<h3 style="margin:4px 0 8px">Fatto: ${esc(lab)}</h3><p style="margin:0 0 14px">Ci sono altri <b>${sim.length}</b> movimenti simili${name&&name!=='Altro'?` (${esc(name)})`:''}. Li cambio tutti in <b>${esc(lab)}</b>?</p>
-      <div class="row"><button type="button" class="pri" data-all="${sim.map(x=>esc(x.id)).join(',')}" data-c="${esc(cat)}">Sì, cambia tutti</button><button type="button" data-one="1">Solo questo</button></div><p class="note" style="margin:12px 0 0">Dai prossimi estratti li metto da solo in ${esc(lab)}.</p>`;return}
-  closeSheet();toast(`Categoria: ${lab}. La userò anche per i prossimi import.`,()=>{t.categoria=old;save('tx');renderAll()})}
+      <div class="row"><button type="button" class="pri" data-all="${sim.map(x=>esc(x.id)).join(',')}" data-c="${esc(cat)}">Sì, cambia tutti</button><button type="button" data-one="${esc(id)}">Solo questo</button></div><p class="note" style="margin:12px 0 0">Dai prossimi estratti li metto da solo in ${esc(lab)}.</p>`;return}
+  closeSheet();toast(`Spostato in ${lab}. Vale anche per i prossimi import.`,()=>{t.categoria=old;save('tx');renderAll()})}
 $('#txTable').onclick=e=>{const r=e.target.closest('[data-row]');if(r){txSheet(r.dataset.row);return}const b=e.target.closest('button');if(!b)return;txAction(b)};
 function txAction(b){
   if(b.dataset.xc){const t=S.tx.find(x=>x.id===b.dataset.xc);t.escluso=!t.escluso;save('tx');renderAll();toast(t.escluso?'Non lo conto più in entrate e uscite':'Lo conto di nuovo')}
@@ -1276,7 +1281,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='11 dic 2026, 17:20';
+const APPV='11 dic 2026, 17:25';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
