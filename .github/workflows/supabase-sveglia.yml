@@ -14,9 +14,13 @@ jobs:
     steps:
       - name: Una richiesta al database
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "apikey: sb_publishable_CYiIQcyHfB9r9Bw5J5czbQ_EOrQcL4j" \
-            "https://kfivsetovvjeibretirn.supabase.co/rest/v1/vault?select=rev&limit=1")
-          echo "Risposta: $code"
-          # 200 = ok; 401/403 = permessi negati dal database, ma la richiesta è arrivata (vale come attività)
+          U=https://kfivsetovvjeibretirn.supabase.co
+          K=sb_publishable_CYiIQcyHfB9r9Bw5J5czbQ_EOrQcL4j
+          # funzione public.ping() (select 1), creata con lo SQL dell'app
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "apikey: $K" -H "Content-Type: application/json" -d '{}' "$U/rest/v1/rpc/ping")
+          echo "ping: $code"
+          if [ "$code" != "200" ]; then
+            code=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: $K" "$U/rest/v1/vault?select=rev&limit=1")
+            echo "lettura tabella: $code"
+          fi
           test "$code" -ge 200 -a "$code" -lt 500
