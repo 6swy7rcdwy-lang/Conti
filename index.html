@@ -497,7 +497,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 14:40. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 14:50. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -1126,7 +1126,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='11 dic 2026, 14:40';
+const APPV='11 dic 2026, 14:50';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1256,9 +1256,9 @@ function renderSB(){const w=$('#sbWrap'),b=$('#sbBox');if(!w)return;const c=SB.c
     $('#sbOut').onclick=async()=>{await sbLogout(false);toast('Sei uscito. I dati restano su questo dispositivo.')};
     $('#sbDel').onclick=async e=>{const bt=e.currentTarget;if(!bt.dataset.sure){bt.dataset.sure='1';bt.textContent='Sicuro? Tocca di nuovo per cancellare';return}try{await sbLogout(true);toast('Dati online cancellati. Su questo dispositivo restano.')}catch(er){toast('Non riesco a cancellare: '+er.message)}};return}
   b.innerHTML=`<p class="note" style="margin:-6px 0 12px">Facoltativo. Accedi con email e password per avere gli stessi dati su iPhone e PC. Prima di partire i dati vengono cifrati su questo dispositivo con la tua password: online restano illeggibili, anche per chi gestisce il server, e ognuno vede solo i suoi.</p>
-    <form id="sbForm" style="display:grid;gap:8px;max-width:24em"><input type="email" id="sbEmail" autocomplete="username" placeholder="Email" required aria-label="Email" value="${esc(s&&s.email||'')}">
-    <input type="password" id="sbPw" autocomplete="current-password" placeholder="Password (almeno 8 caratteri)" required minlength="8" aria-label="Password">
-    <input type="password" id="sbPw2" autocomplete="new-password" placeholder="Ripeti la password" aria-label="Ripeti la password" hidden>
+    <form id="sbForm" method="post" action="#" style="display:grid;gap:8px;max-width:24em"><input type="email" id="sbEmail" name="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Email" required aria-label="Email" value="${esc(s&&s.email||'')}">
+    <input type="password" id="sbPw" name="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Password (almeno 8 caratteri)" required minlength="8" aria-label="Password">
+    <input type="password" id="sbPw2" name="password2" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Ripeti la password" aria-label="Ripeti la password" hidden>
     <div class="row"><button type="submit" class="pri" id="sbIn">Accedi</button><button type="button" id="sbNew">Crea account</button></div><p class="note" id="sbMsg" style="margin:0"></p></form>
     <p class="note" style="margin:10px 0 0">Se dimentichi la password i dati online non si possono recuperare. Quelli su questo dispositivo restano.</p>`;
   let creating=false;const msg=$('#sbMsg');
@@ -1267,7 +1267,7 @@ function renderSB(){const w=$('#sbWrap'),b=$('#sbBox');if(!w)return;const c=SB.c
     try{await sbLogin(em,pw,create)}catch(e){msg.textContent=e.message}};
   $('#sbForm').onsubmit=e=>{e.preventDefault();go_(creating)};
   $('#sbNew').onclick=()=>{if(!creating){creating=true;$('#sbPw2').hidden=false;$('#sbPw').autocomplete='new-password';$('#sbIn').textContent='Crea account';$('#sbNew').textContent='Ho già un account';$('#sbPw2').focus();return}
-    creating=false;$('#sbPw2').hidden=true;$('#sbIn').textContent='Accedi';$('#sbNew').textContent='Crea account'}}
+    creating=false;$('#sbPw2').hidden=true;$('#sbPw').autocomplete='current-password';$('#sbIn').textContent='Accedi';$('#sbNew').textContent='Crea account'}}
 (async()=>{try{sbKey=await idb.get('synckey')||null}catch(e){}renderSB();setTimeout(()=>syncNow(false),1500)})();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-sbLast>20000)syncNow(false)});
 window.syncNow=syncNow;window.merge3=merge3;window.mergeFirst=mergeFirst;
