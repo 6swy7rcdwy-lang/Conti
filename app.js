@@ -309,7 +309,7 @@ function renderForecast(){const el=$('#prev');if(!el)return;if(mode==='demo'||!S
     rows=eout.slice(0,10).map(o=>`<div class="sc"><span class="sd">${dLab(o.d)}</span><span class="sn">${esc(o.it.name)}${o.it.sure?'':' <i>da confermare</i>'}${o.d<today()?' <i>non ancora negli estratti</i>':''}</span><b>${fm(o.it.amt)}</b></div>`).join('')+(eout.length>10?`<p class="note" style="margin:6px 0 0">e altre ${eout.length-10} scadenze</p>`:'');
     rows=rows?`<h4>Prossime scadenze</h4>${rows}`:''}
   el.innerHTML=`<div class="seg" role="radiogroup" aria-label="Periodo della previsione" style="margin-bottom:12px">${[['m','Questo mese'],['30','30 giorni'],['90','90 giorni']].map(([v,l])=>`<label><input type="radio" name="prevp" value="${v}"${v===per?' checked':''}><span>${l}</span></label>`).join('')}</div>
-    ${R.length?`<p class="pbl">${bigLab}</p><p class="pbig" style="color:var(${big>=0?'--t-pos':'--t-neg'})">${fm(Math.abs(big))}</p>${sub?`<p class="note" style="margin:2px 0 12px">${sub}</p>`:''}<div class="plist">${head}</div>${rows}
+    ${R.length?`<div class="pgrid"><div class="pmain"><p class="pbl">${bigLab}</p><p class="pbig" style="color:var(${big>=0?'--t-pos':'--t-neg'})">${fm(Math.abs(big))}</p>${sub?`<p class="note" style="margin:2px 0 12px">${sub}</p>`:''}<div class="plist">${head}</div></div><div class="prows">${rows}</div></div>
     <p class="note" style="margin:12px 0 0">Le voci con <i>stima</i> sono calcolate dalle entrate e dalle spese che si ripetono${VA.rough?', con pochi mesi completi di dati: più estratti importi, più è precisa':''}. ${stale?`Gli ultimi movimenti importati sono del ${dLab(last)}: importa gli estratti nuovi per un calcolo più preciso.`:''}</p>`
     :'<p class="empty">Servono almeno due mesi di estratti per riconoscere stipendio e spese fisse e fare una previsione.</p>'}`;
   el.querySelectorAll('[name=prevp]').forEach(i=>i.onchange=()=>{try{localStorage.setItem('conti.prev',i.value)}catch(e){}renderForecast()})}
@@ -858,7 +858,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='11 dic 2026, 23:25';
+const APPV='11 dic 2026, 23:40';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};

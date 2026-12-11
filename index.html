@@ -270,12 +270,16 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 @media(min-width:1024px){
  body{padding-left:248px}
  .tabs{position:fixed;left:16px;top:16px;bottom:16px;width:216px;flex-direction:column;justify-content:flex-start;gap:4px;border:1px solid var(--gline);border-radius:30px;background:var(--glass);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);padding:84px 12px 12px;z-index:20}
- .tabs::before{content:"Conti";position:absolute;top:24px;left:24px;font:700 26px Poppins,sans-serif;letter-spacing:-.02em;color:var(--ink)}
+ .tabs::before{content:"Conti";position:absolute;top:24px;left:24px;padding-left:34px;font:700 26px Poppins,sans-serif;letter-spacing:-.02em;color:var(--ink);background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201024%201024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ff8a1f%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23e83ad6%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237b3ff2%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d%3D%22M720%20330%20A%20270%20270%200%201%200%20720%20694%22%20fill%3D%22none%22%20stroke%3D%22url%28%23g%29%22%20stroke-width%3D%22130%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%22765%22%20cy%3D%22512%22%20r%3D%2264%22%20fill%3D%22%23f4f2fb%22/%3E%3C/svg%3E") no-repeat 0 55%/27px 27px}
+ [data-theme=light] .tabs::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201024%201024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ff8a1f%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23e83ad6%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237b3ff2%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d%3D%22M720%20330%20A%20270%20270%200%201%200%20720%20694%22%20fill%3D%22none%22%20stroke%3D%22url%28%23g%29%22%20stroke-width%3D%22130%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%22765%22%20cy%3D%22512%22%20r%3D%2264%22%20fill%3D%22%231d1c27%22/%3E%3C/svg%3E")}
  .tabs a{border-radius:18px;padding:12px 14px;font-size:15.5px}.tabs a.on{background:light-dark(rgba(106,46,224,.12),rgba(199,180,255,.16));color:var(--acc)}
  .top h1{visibility:hidden}
  .band{padding-inline:clamp(20px,3vw,44px)}
- .hero{grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr)!important;align-items:start}
- .hero>.chartbox{grid-column:1;grid-row:1/span 2}.hero>.figs{grid-column:2;grid-row:1}.hero>.panel:not(#steps){grid-column:2;grid-row:2}.hero>#steps{grid-column:1/-1}
+ .hero{grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr)!important;align-items:stretch}
+ .hero>#steps{grid-column:1/-1}.hero>.chartbox{grid-column:1}.hero>.figs{grid-column:2;grid-template-rows:auto 1fr;align-content:stretch}
+ .hero>.figs .tile.wide{flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px}.hero>.figs .tile.wide>div:first-child svg{width:128px;height:128px}.hero>.figs .tile.wide b{font-size:40px}.hero>.figs .tile.wide .more{position:absolute;right:16px;top:50%}.hero>.figs .tile.wide{position:relative}
+ .tabs{top:calc(16px + env(safe-area-inset-top))!important}.tabs::before{top:calc(28px)}.top{padding-top:calc(env(safe-area-inset-top) + 26px)!important}.hero>.prevbox{grid-column:1/-1;order:2}.hero>.sharebox{grid-column:1/-1;order:3}
+ .pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 36px;align-items:start}.prows>:first-child{margin-top:0}
  .fig{min-height:420px}
  .risp{max-width:1180px!important;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 20px;align-items:start}
  .risp>h2,.risp>.seg,.risp>.rng{grid-column:1/-1}.risp>.rng{max-width:520px}.risp>#rHero,.risp>#rPlan{grid-column:1}.risp>#rMonths{grid-column:2;grid-row:span 4}.risp>#missBox,.risp>#accBox{grid-column:1}
@@ -308,8 +312,9 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .brand{display:flex;align-items:center;gap:.28em}.cmark{width:1em;height:1em;margin-right:.04em;flex:none;overflow:visible}.cdot{fill:var(--ink)}
 .tabs a.on svg{stroke:url(#tgrad)}
 .pie path{stroke:var(--panel);stroke-width:2.5;stroke-linejoin:round}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]) .tabs::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201024%201024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ff8a1f%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23e83ad6%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237b3ff2%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d%3D%22M720%20330%20A%20270%20270%200%201%200%20720%20694%22%20fill%3D%22none%22%20stroke%3D%22url%28%23g%29%22%20stroke-width%3D%22130%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%22765%22%20cy%3D%22512%22%20r%3D%2264%22%20fill%3D%22%231d1c27%22/%3E%3C/svg%3E")}}
 </style>
-<script src="head.js?v=conti-v63"></script>
+<script src="head.js?v=conti-v64"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="cgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient><linearGradient id="tgrad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs></svg>
@@ -340,7 +345,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
         <div class="legend" id="legend"></div>
       </div>
       <div class="figs" id="figs"></div>
-      <div class="panel">
+      <div class="panel sharebox">
         <h3 id="shareTitle">Dove vanno i soldi</h3>
         <div class="share" id="share"></div>
         <div class="legend" id="shareLeg"></div>
@@ -534,13 +539,13 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 23:25. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 23:40. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Annulla</button></div>
 
-<script src="app.js?v=conti-v63"></script>
+<script src="app.js?v=conti-v64"></script>
 <div id="tipBox"></div>
 </body>
 </html>
