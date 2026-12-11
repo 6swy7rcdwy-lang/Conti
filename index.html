@@ -282,6 +282,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .fvbar{display:flex;gap:2px;height:14px;border-radius:99px;overflow:hidden}.fvbar i{display:block;background:var(--c-out)}.fvbar i+i{opacity:.4}.fvleg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 4px;font-size:13px}
 .rc{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--gline,rgba(128,128,128,.18))}.rc>div{flex:1;min-width:0}.rc small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.rc .ra{font-weight:600;white-space:nowrap}.rc .rx{min-height:0;padding:4px 9px}.rq{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px;color:var(--mute)}.rq button{min-height:0;padding:3px 12px;font-size:13px}
 .bdg{font-size:11px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--c-out) 14%,transparent);font-weight:500}
+.danger{color:var(--t-out)!important}
 </style>
 <script>try{const t=localStorage.getItem('conti.tema');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -477,7 +478,8 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
         <p class="note" id="startNote" style="margin:0 0 22px"></p>
         <h2>Esporta</h2>
         <p class="note" style="margin:-6px 0 12px">Un file Excel con tutti i movimenti, il riepilogo di ogni mese, le spese per categoria e i conti.</p>
-        <div class="row" style="margin-bottom:22px"><button class="pri" id="dlXlsx">Esporta in Excel</button></div>
+        <div class="row" style="margin-bottom:8px"><button class="pri" id="dlXlsx">Esporta in Excel</button><button type="button" id="dlAll">Scarica tutti i miei dati</button><label><span class="pill obtn">Ripristina una copia</span><input type="file" id="bkIn" accept=".json,application/json" hidden></label></div>
+        <p class="note" style="margin:0 0 22px">"Scarica tutti i miei dati" crea un unico file con movimenti, conti, categorie, impostazioni e PDF: serve come copia di sicurezza o per portarli altrove.</p>
         <h2>Cartella automatica</h2>
         <p class="note" style="margin:-6px 0 12px">Facoltativa, in più a "Importa PDF". Metti gli estratti in una cartella e l'app importa da sola quelli nuovi, senza doppioni. I file vanno dalla cartella direttamente a questo dispositivo, senza passare da altri server.</p>
         <div class="seg" role="radiogroup" aria-label="Cartella automatica" style="margin-bottom:12px">
@@ -507,7 +509,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 16:55. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 17:15. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -586,7 +588,7 @@ function normTx0(t){return{id:String(t.id||nid()),data:toISO(t.data)||today(),ti
 function normAll(){S.tx=S.tx.map(normTx);S.acc=S.acc.map(a=>({id:String(a.id||nid()),nome:String(a.nome||'Conto'),tipo:ATYPES[a.tipo]?a.tipo:'corrente',saldoIniziale:+a.saldoIniziale||0,noto:a.noto!=null?!!a.noto:!(!+a.saldoIniziale&&(a.tipo==='corrente'||a.tipo==='risparmio')),...(a.anchor&&a.anchor.d?{anchor:{d:String(a.anchor.d),v:+a.anchor.v||0}}:{})}));S.bud=S.bud.filter(b=>b&&b.categoria).map(b=>({categoria:String(b.categoria),mensile:+b.mensile||0}));}
 const idb=(()=>{let p;const open=()=>p??=new Promise((ok,ko)=>{const r=indexedDB.open('conti',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
   const run=async(m,f)=>{const d=await open();return new Promise((ok,ko)=>{const t=d.transaction('kv',m);const q=f(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=()=>ko(t.error)})};
-  return{get:k=>run('readonly',s=>s.get(k)),set:(k,v)=>run('readwrite',s=>s.put(v,k)),del:k=>run('readwrite',s=>s.delete(k))}})();
+  return{get:k=>run('readonly',s=>s.get(k)),set:(k,v)=>run('readwrite',s=>s.put(v,k)),del:k=>run('readwrite',s=>s.delete(k)),clear:()=>run('readwrite',s=>s.clear())}})();
 let pT,savedDir=false;var dataLoaded=false;
 function persist(){if(mode==='demo')return;try{sbSchedule()}catch(e){}clearTimeout(pT);pT=setTimeout(()=>idb.set('dati',JSON.parse(JSON.stringify(S))).catch(e=>toast('Non riesco a salvare sul dispositivo: '+e.message)),200)}
 const timers={};
@@ -1229,7 +1231,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='11 dic 2026, 16:55';
+const APPV='11 dic 2026, 17:15';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1355,10 +1357,13 @@ async function sbLogout(wipe){const s=SB.get();
 function renderSB(){const w=$('#sbWrap'),b=$('#sbBox');if(!w)return;const c=SB.cfg();w.hidden=!(c.url&&c.key);if(w.hidden)return;const s=SB.get();
   if(sbOn()){b.innerHTML=`<p style="margin:0 0 6px">Connesso come <b>${esc(s.email||'')}</b>. I dati si sincronizzano da soli tra i dispositivi dove accedi.</p><p class="note" id="sbSt" style="margin:0 0 12px"></p>
     <div class="row"><button type="button" class="pri" id="sbNow">Sincronizza ora</button><button type="button" id="sbOut">Esci</button></div>
-    <details class="more" style="margin-top:12px"><summary>Cancella i dati online</summary><p class="note">Toglie i tuoi dati dal server ed esce. Su questo dispositivo restano tutti.</p><button type="button" class="ghost" id="sbDel">Cancella i dati online</button></details>`;
+    <details class="more" style="margin-top:12px"><summary>Cancella il mio account</summary><p class="note">Cancella l'account, i tuoi dati sul server e tutto quello che c'è su questo dispositivo: movimenti, conti, PDF e impostazioni. Non si può annullare: prima puoi scaricare una copia.</p>
+      <div class="row"><button type="button" class="ghost" id="sbCopy">Scarica una copia</button><button type="button" class="ghost danger" id="sbKill">Cancella account e dati</button></div>
+      <p class="note" style="margin:12px 0 0">Vuoi solo togliere i dati dal server? <button type="button" class="link" id="sbDel" style="background:none;border:0;padding:0;min-height:0">Cancella solo i dati online</button> (qui restano tutti).</p></details>`;
     sbStatus();$('#sbNow').onclick=()=>syncNow(true);
     $('#sbOut').onclick=async()=>{await sbLogout(false);toast('Sei uscito. I dati restano su questo dispositivo.')};
-    $('#sbDel').onclick=async e=>{const bt=e.currentTarget;if(!bt.dataset.sure){bt.dataset.sure='1';bt.textContent='Sicuro? Tocca di nuovo per cancellare';return}try{await sbLogout(true);toast('Dati online cancellati. Su questo dispositivo restano.')}catch(er){toast('Non riesco a cancellare: '+er.message)}};return}
+    $('#sbCopy').onclick=()=>fullBackup();$('#sbKill').onclick=async e=>{const bt=e.currentTarget;if(!bt.dataset.sure){bt.dataset.sure='1';bt.textContent='Sicuro? Tocca di nuovo per cancellare tutto';return}bt.disabled=true;try{await deleteEverything()}catch(er){bt.disabled=false;toast('Non riesco a cancellare: '+er.message)}};
+    $('#sbDel').onclick=async e=>{const bt=e.currentTarget;if(!bt.dataset.sure){bt.dataset.sure='1';bt.textContent='Sicuro? Tocca di nuovo';return}try{await sbLogout(true);toast('Dati online cancellati. Su questo dispositivo restano.')}catch(er){toast('Non riesco a cancellare: '+er.message)}};return}
   b.innerHTML=`<p class="note" style="margin:-6px 0 12px">Facoltativo. Accedi con email e password per avere gli stessi dati su iPhone e PC. Prima di partire i dati vengono cifrati su questo dispositivo con la tua password: online restano illeggibili, anche per chi gestisce il server, e ognuno vede solo i suoi.</p>
     <form id="sbForm" method="post" action="#" style="display:grid;gap:8px;max-width:24em"><input type="email" id="sbEmail" name="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Email" required aria-label="Email" value="${esc(s&&s.email||'')}">
     <input type="password" id="sbPw" name="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Password (almeno 8 caratteri)" required minlength="8" aria-label="Password">
@@ -1375,6 +1380,24 @@ function renderSB(){const w=$('#sbWrap'),b=$('#sbBox');if(!w)return;const c=SB.c
 (async()=>{try{sbKey=await idb.get('synckey')||null}catch(e){}renderSB();setTimeout(()=>syncNow(false),1500)})();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-sbLast>20000)syncNow(false)});
 window.syncNow=syncNow;window.merge3=merge3;window.mergeFirst=mergeFirst;
+
+/* ---- Copia completa dei dati e cancellazione dell'account ---- */
+async function fullBackup(){const pdf={};for(const d of S.doc){try{const b=await idb.get('pdf:'+d.id);if(b)pdf[d.id]=sb64(b)}catch(e){}}
+  const imp={};for(const k of ['conti.inizio','conti.tema','conti.rng','conti.prev'])try{const v=localStorage.getItem(k);if(v!=null)imp[k]=v}catch(e){}
+  const o={app:'Conti',formato:1,esportato:new Date().toISOString(),dati:snap(),pdf,impostazioni:imp};
+  return offer('conti-dati-'+today()+'.json',JSON.stringify(o),'application/json')}
+async function restoreBackup(o){const old=S;S={acc:[],tx:[],bud:[],rule:[],doc:[],ric:[],...o.dati};normAll();mode='local';
+  for(const [id,b] of Object.entries(o.pdf||{}))try{await idb.set('pdf:'+id,sunb64(b))}catch(e){}
+  for(const [k,v] of Object.entries(o.impostazioni||{}))if(/^conti\./.test(k))try{localStorage.setItem(k,v)}catch(e){}
+  persist();if(dirH)for(const k in FILES)writeFile(k);renderAll();toast(`Copia ripristinata: ${S.tx.length} movimenti`,()=>{S=old;persist();renderAll()})}
+$('#dlAll').onclick=()=>fullBackup().then(()=>toast('Copia dei dati pronta'),e=>toast('Non riesco a creare la copia: '+e.message));
+$('#bkIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(o.app!=='Conti'||!o.dati)throw new Error('non è una copia di Conti');await restoreBackup(o)}catch(er){toast('Non riesco a ripristinare: '+er.message)}};
+async function deleteEverything(){const s=SB.get();let note='';
+  if(sbOn()){try{await sbFetch('/rest/v1/rpc/delete_my_account',{method:'POST',body:'{}'})}catch(e){if(e.status===404||/delete_my_account|PGRST202/i.test(e.message+e.code)){await sbFetch('/rest/v1/vault?user_id=eq.'+encodeURIComponent(s.uid),{method:'DELETE'});note=' (sul server resta solo l\'email di accesso)'}else throw e}}
+  SB.set(null);sbKey=null;try{await idb.clear()}catch(e){}
+  try{for(const k of Object.keys(localStorage))if(/^conti\./.test(k))localStorage.removeItem(k)}catch(e){}
+  try{sessionStorage.setItem('conti.bye','Account e dati cancellati'+note)}catch(e){}location.replace(location.pathname+'#home');location.reload()}
+try{const bye=sessionStorage.getItem('conti.bye');if(bye){sessionStorage.removeItem('conti.bye');setTimeout(()=>toast(bye),600)}}catch(e){}
 
 checkVer();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVer()});
 if(location.search.includes('v='))history.replaceState(null,'',location.pathname+location.hash);
