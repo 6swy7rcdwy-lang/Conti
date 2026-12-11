@@ -460,6 +460,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
     <div class="wrap" style="max-width:760px">
       <h1 style="margin:0 0 16px">Impostazioni</h1>
       <div class="panel" id="dati">
+        <div id="sbWrap" hidden><h2>Account</h2><div id="sbBox" style="margin-bottom:22px"></div></div>
         <h2>Punto di partenza</h2>
         <p class="note" style="margin:-6px 0 12px">Da questa data l'app conta entrate, uscite e statistiche. I movimenti precedenti restano salvati e servono solo per i saldi.</p>
         <div class="row" style="margin-bottom:6px;align-items:center"><input type="month" id="startM" style="max-width:12em" aria-label="Mese di partenza"><button class="ghost" id="startAuto">Automatico</button></div>
@@ -496,7 +497,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 14:15. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 14:35. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -576,8 +577,8 @@ function normAll(){S.tx=S.tx.map(normTx);S.acc=S.acc.map(a=>({id:String(a.id||ni
 const idb=(()=>{let p;const open=()=>p??=new Promise((ok,ko)=>{const r=indexedDB.open('conti',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
   const run=async(m,f)=>{const d=await open();return new Promise((ok,ko)=>{const t=d.transaction('kv',m);const q=f(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=()=>ko(t.error)})};
   return{get:k=>run('readonly',s=>s.get(k)),set:(k,v)=>run('readwrite',s=>s.put(v,k)),del:k=>run('readwrite',s=>s.delete(k))}})();
-let pT,savedDir=false;
-function persist(){if(mode==='demo')return;clearTimeout(pT);pT=setTimeout(()=>idb.set('dati',JSON.parse(JSON.stringify(S))).catch(e=>toast('Non riesco a salvare sul dispositivo: '+e.message)),200)}
+let pT,savedDir=false;var dataLoaded=false;
+function persist(){if(mode==='demo')return;try{sbSchedule()}catch(e){}clearTimeout(pT);pT=setTimeout(()=>idb.set('dati',JSON.parse(JSON.stringify(S))).catch(e=>toast('Non riesco a salvare sul dispositivo: '+e.message)),200)}
 const timers={};
 function save(k){if(mode==='demo')return;persist();if(dirH){clearTimeout(timers[k]);timers[k]=setTimeout(()=>writeFile(k),350)}else dirty=true;storeUI()}
 async function writeFile(k){if(!dirH)return;const name=FILES[k][0];
@@ -1124,8 +1125,8 @@ $('#apiKey').value=getKey()?MASK:'';
 S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
-  navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='11 dic 2026, 14:15';
+  navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
+const APPV='11 dic 2026, 14:35';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1172,6 +1173,105 @@ function renderAF(){const box=$('#afBox');if(!box)return;const c=AF.get(),m=c.mo
 document.querySelectorAll('[name=afm]').forEach(i=>i.onchange=()=>{AF.set({mode:i.value});renderAF();afBanner(false);if(i.value!=='off')afRun(false)});
 let instEv=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('#instBox').hidden=false});window.addEventListener('appinstalled',()=>{$('#instBox').hidden=true;toast('Conti installato: lo trovi nel menu Start')});$('#instBtn').onclick=async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice.catch(()=>{});instEv=null;$('#instBox').hidden=true};
 window.afRun=afRun;window.afScanLocal=afScanLocal;renderAF();setTimeout(()=>afRun(false),2500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')afRun(false)});
+/* ---- Account e sincronizzazione cifrata (Supabase) ---- */
+const SB_URL='',SB_KEY='';
+const SB={cfg(){let o={};try{o=JSON.parse(localStorage.getItem('conti.sbcfg')||'{}')}catch(e){}return{url:String(o.url||SB_URL).replace(/\/+$/,''),key:o.key||SB_KEY}},
+  get(){try{return JSON.parse(localStorage.getItem('conti.sb')||'null')}catch(e){return null}},
+  set(o){try{o?localStorage.setItem('conti.sb',JSON.stringify(o)):localStorage.removeItem('conti.sb')}catch(e){}}};
+let sbKey=null,syncing=false,syncAgain=false,sbT=null,sbLast=0,sbErr='';
+const te_=new TextEncoder(),td_=new TextDecoder();
+const sb64=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s)};
+const sunb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function pbk(pw,salt,it,bits){const k=await crypto.subtle.importKey('raw',te_.encode(pw),'PBKDF2',false,['deriveBits','deriveKey']);const p={name:'PBKDF2',salt:te_.encode(salt),iterations:it,hash:'SHA-256'};
+  if(bits)return sb64(await crypto.subtle.deriveBits(p,k,256));return crypto.subtle.deriveKey(p,k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function gz(bytes,inv){const s=new Blob([bytes]).stream().pipeThrough(inv?new DecompressionStream('gzip'):new CompressionStream('gzip'));return new Uint8Array(await new Response(s).arrayBuffer())}
+async function seal(obj){const iv=crypto.getRandomValues(new Uint8Array(12));const raw=te_.encode(JSON.stringify(obj));const z=!!window.CompressionStream;const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},sbKey,z?await gz(raw):raw);return JSON.stringify({v:1,z,iv:sb64(iv),ct:sb64(ct)})}
+async function unseal(txt){const o=JSON.parse(txt);let pt;try{pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:sunb64(o.iv)},sbKey,sunb64(o.ct)))}catch(e){throw new Error('non riesco a leggere i dati online: la password non corrisponde. Esci e accedi di nuovo.')}return JSON.parse(td_.decode(o.z?await gz(pt,true):pt))}
+const SBMSG={invalid_credentials:'Email o password sbagliate.',user_already_exists:'Esiste già un account con questa email: usa "Accedi".',email_exists:'Esiste già un account con questa email: usa "Accedi".',email_not_confirmed:'Prima conferma l\'email dal link che ti è arrivato, poi accedi.',over_request_rate_limit:'Troppi tentativi: riprova tra qualche minuto.',over_email_send_rate_limit:'Troppi tentativi: riprova tra qualche minuto.',validation_failed:'Controlla che l\'email sia scritta bene.',email_address_invalid:'Controlla che l\'email sia scritta bene.',signup_disabled:'Le nuove registrazioni sono chiuse.'};
+async function sbFetch(path,opt={},auth=true){const c=SB.cfg();const h={apikey:c.key,'Content-Type':'application/json',...(opt.headers||{})};if(auth)h.Authorization='Bearer '+await sbToken();
+  let r;try{r=await fetch(c.url+path,{...opt,headers:h})}catch(e){const er=new Error('connessione assente');er.net=true;throw er}
+  const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
+  if(!r.ok){const code=j&&(j.error_code||j.code||j.error);const e=new Error(SBMSG[code]||(/invalid login/i.test(j&&(j.msg||j.error_description)||'')?SBMSG.invalid_credentials:(j&&(j.msg||j.message||j.error_description||j.error))||('errore '+r.status)));e.status=r.status;e.code=code;throw e}return j}
+function sbSess(j){const o={...(SB.get()||{}),at:j.access_token,rt:j.refresh_token,exp:Date.now()+((+j.expires_in||3600)-60)*1000};if(j.user){o.uid=j.user.id;o.email=j.user.email||o.email}SB.set(o);return o}
+async function sbToken(){const s=SB.get();if(!s||!s.rt)throw new Error('non sei connesso');if(s.at&&Date.now()<s.exp)return s.at;
+  try{return sbSess(await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:s.rt})},false)).at}
+  catch(e){if(!e.net&&e.status>=400&&e.status<500){SB.set(null);sbKey=null;idb.del('synckey').catch(()=>{});renderSB();const er=new Error('accesso scaduto: accedi di nuovo');throw er}throw e}}
+const EMPTY=()=>({acc:[],tx:[],bud:[],rule:[],doc:[]});
+const snap=()=>mode==='demo'?EMPTY():JSON.parse(JSON.stringify({acc:S.acc,tx:S.tx,bud:S.bud,rule:S.rule,doc:S.doc}));
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const SKEYS={acc:x=>x.id,tx:x=>x.id,doc:x=>x.id,rule:x=>x.chiave,bud:x=>x.categoria};
+function merge3(B,L,R){const out={};for(const k in SKEYS){const f=SKEYS[k],m=a=>new Map((a||[]).map(x=>[f(x),x]));const b=m(B[k]),l=m(L[k]),r=m(R[k]);const res=[];
+  for(const id of new Set([...l.keys(),...r.keys()])){const x=l.get(id),y=r.get(id),z=b.get(id);
+    if(x&&y)res.push(z&&same(x,z)?y:x);                    // modificato su entrambi: vince questo dispositivo
+    else if(x){if(!z||!same(x,z))res.push(x)}               // tolto sull'altro dispositivo: resta solo se cambiato qui
+    else if(!z||!same(y,z))res.push(y)}                     // tolto qui: resta solo se cambiato sull'altro
+  out[k]=res}return out}
+function mergeFirst(L,R){const map={};const acc=[...R.acc];for(const a of L.acc){const m=acc.find(b=>b.id===a.id||b.nome.toLowerCase()===a.nome.toLowerCase());if(m)map[a.id]=m.id;else acc.push(a)}
+  const fx=id=>map[id]||id,kk=t=>[t.data,t.tipo,(+t.importo).toFixed(2),t.conto,t.descrizione].join('|');
+  const tx=[...R.tx],have=new Set(tx.map(kk)),ids=new Set(tx.map(t=>t.id));
+  for(const t0 of L.tx){const t={...t0,conto:fx(t0.conto),contoDest:t0.contoDest?fx(t0.contoDest):''};if(ids.has(t.id)||have.has(kk(t)))continue;tx.push(t);have.add(kk(t))}
+  const doc=[...R.doc];for(const d of L.doc)if(!doc.some(x=>x.id===d.id||(x.nome===d.nome&&x.periodo===d.periodo)))doc.push({...d,conto:fx(d.conto)});
+  const rule=[...R.rule];for(const r of L.rule)if(!rule.some(x=>x.chiave===r.chiave))rule.push(r);
+  const bud=[...R.bud];for(const b of L.bud)if(!bud.some(x=>x.categoria===b.categoria))bud.push(b);
+  return{acc,tx,bud,rule,doc}}
+function sbOn(){return !!(SB.cfg().url&&SB.get()?.rt&&sbKey)}
+function sbSchedule(){if(!sbOn()||syncing||!dataLoaded)return;clearTimeout(sbT);sbT=setTimeout(()=>syncNow(false),3000)}
+async function syncNow(user){if(!sbOn()||!dataLoaded)return;if(syncing){syncAgain=true;return}syncing=true;sbErr='';sbStatus();
+  try{const uid=SB.get().uid;let done=false;
+    for(let tries=0;tries<5&&!done;tries++){
+      const rows=await sbFetch('/rest/v1/vault?select=rev,data');const row=rows&&rows[0];
+      let base=null;try{base=await idb.get('syncbase')}catch(e){}if(!base||base.uid!==uid)base=null;
+      const local=snap(),localTxt=JSON.stringify(local);let next=local,remote=null;
+      if(row){remote=base&&row.rev===base.rev?base.snap:await unseal(row.data);
+        if(!(base&&row.rev===base.rev))next=base?merge3(base.snap,local,remote):mergeFirst(local,remote)}
+      if(!same(next,local)){if(JSON.stringify(snap())!==localTxt)continue;S={...S,...JSON.parse(JSON.stringify(next))};normAll();if(mode==='demo'){cur=today().slice(0,7)}mode='local';persist();renderAll();next=snap()}
+      if(row&&same(next,remote)){await idb.set('syncbase',{uid,rev:row.rev,snap:next});done=true;break}
+      if(!row&&!next.tx.length&&!next.acc.length&&!next.doc.length){done=true;break}
+      const data=await seal(next);
+      if(!row){try{await sbFetch('/rest/v1/vault',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({rev:1,data})})}catch(e){if(e.status===409)continue;throw e}
+        await idb.set('syncbase',{uid,rev:1,snap:next});done=true;break}
+      const r=await sbFetch('/rest/v1/vault?rev=eq.'+row.rev,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({rev:row.rev+1,data,updated_at:new Date().toISOString()})});
+      if(!r||!r.length)continue;await idb.set('syncbase',{uid,rev:row.rev+1,snap:next});done=true}
+    if(done){sbLast=Date.now();try{localStorage.setItem('conti.sblast',sbLast)}catch(e){}if(user)toast('Dati sincronizzati')}}
+  catch(e){sbErr=e.message;if(user)toast('Sincronizzazione: '+e.message)}
+  finally{syncing=false;sbStatus();if(syncAgain){syncAgain=false;sbSchedule()}}}
+function sbStatus(){const el=$('#sbSt');if(!el)return;if(syncing){el.textContent='Sincronizzo…';return}
+  const t=+(localStorage.getItem('conti.sblast')||0);const hm=d=>new Date(d).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  el.textContent=sbErr?'Non sincronizzato: '+sbErr:t?'Ultima sincronizzazione: '+hm(t):'Non ancora sincronizzato'}
+async function sbLogin(email,pw,create){email=email.trim().toLowerCase();
+  const apw=await pbk(pw,'conti-auth|'+email,200000,true);
+  const j=create?await sbFetch('/auth/v1/signup',{method:'POST',body:JSON.stringify({email,password:apw})},false):await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:apw})},false);
+  if(!j||!j.access_token)throw new Error('Account creato: apri la mail di conferma, poi torna qui e premi "Accedi".');
+  const key=await pbk(pw,'conti-enc|'+email,310000);SB.set(null);sbSess(j);SB.set({...SB.get(),email});sbKey=key;await idb.set('synckey',key).catch(()=>{});
+  try{localStorage.removeItem('conti.sblast')}catch(e){}renderSB();await syncNow(true)}
+async function sbLogout(wipe){const s=SB.get();
+  if(wipe){await sbFetch('/rest/v1/vault?user_id=eq.'+encodeURIComponent(s.uid),{method:'DELETE'})}
+  try{await sbFetch('/auth/v1/logout',{method:'POST'})}catch(e){}
+  SB.set(null);sbKey=null;await idb.del('synckey').catch(()=>{});await idb.del('syncbase').catch(()=>{});try{localStorage.removeItem('conti.sblast')}catch(e){}renderSB()}
+function renderSB(){const w=$('#sbWrap'),b=$('#sbBox');if(!w)return;const c=SB.cfg();w.hidden=!c.url;if(!c.url)return;const s=SB.get();
+  if(sbOn()){b.innerHTML=`<p style="margin:0 0 6px">Connesso come <b>${esc(s.email||'')}</b>. I dati si sincronizzano da soli tra i dispositivi dove accedi.</p><p class="note" id="sbSt" style="margin:0 0 12px"></p>
+    <div class="row"><button type="button" class="pri" id="sbNow">Sincronizza ora</button><button type="button" id="sbOut">Esci</button></div>
+    <details class="more" style="margin-top:12px"><summary>Cancella i dati online</summary><p class="note">Toglie i tuoi dati dal server ed esce. Su questo dispositivo restano tutti.</p><button type="button" class="ghost" id="sbDel">Cancella i dati online</button></details>`;
+    sbStatus();$('#sbNow').onclick=()=>syncNow(true);
+    $('#sbOut').onclick=async()=>{await sbLogout(false);toast('Sei uscito. I dati restano su questo dispositivo.')};
+    $('#sbDel').onclick=async e=>{const bt=e.currentTarget;if(!bt.dataset.sure){bt.dataset.sure='1';bt.textContent='Sicuro? Tocca di nuovo per cancellare';return}try{await sbLogout(true);toast('Dati online cancellati. Su questo dispositivo restano.')}catch(er){toast('Non riesco a cancellare: '+er.message)}};return}
+  b.innerHTML=`<p class="note" style="margin:-6px 0 12px">Facoltativo. Accedi con email e password per avere gli stessi dati su iPhone e PC. Prima di partire i dati vengono cifrati su questo dispositivo con la tua password: online restano illeggibili, anche per chi gestisce il server, e ognuno vede solo i suoi.</p>
+    <form id="sbForm" style="display:grid;gap:8px;max-width:24em"><input type="email" id="sbEmail" autocomplete="username" placeholder="Email" required aria-label="Email" value="${esc(s&&s.email||'')}">
+    <input type="password" id="sbPw" autocomplete="current-password" placeholder="Password (almeno 8 caratteri)" required minlength="8" aria-label="Password">
+    <input type="password" id="sbPw2" autocomplete="new-password" placeholder="Ripeti la password" aria-label="Ripeti la password" hidden>
+    <div class="row"><button type="submit" class="pri" id="sbIn">Accedi</button><button type="button" id="sbNew">Crea account</button></div><p class="note" id="sbMsg" style="margin:0"></p></form>
+    <p class="note" style="margin:10px 0 0">Se dimentichi la password i dati online non si possono recuperare. Quelli su questo dispositivo restano.</p>`;
+  let creating=false;const msg=$('#sbMsg');
+  const go_=async create=>{const em=$('#sbEmail').value,pw=$('#sbPw').value;if(!/^\S+@\S+\.\S+$/.test(em.trim()))return msg.textContent='Scrivi un\'email valida.';if(pw.length<8)return msg.textContent='La password deve avere almeno 8 caratteri.';
+    if(create&&pw!==$('#sbPw2').value)return msg.textContent='Le due password non sono uguali.';msg.textContent=create?'Creo l\'account…':'Accedo…';
+    try{await sbLogin(em,pw,create)}catch(e){msg.textContent=e.message}};
+  $('#sbForm').onsubmit=e=>{e.preventDefault();go_(creating)};
+  $('#sbNew').onclick=()=>{if(!creating){creating=true;$('#sbPw2').hidden=false;$('#sbPw').autocomplete='new-password';$('#sbIn').textContent='Crea account';$('#sbNew').textContent='Ho già un account';$('#sbPw2').focus();return}
+    creating=false;$('#sbPw2').hidden=true;$('#sbIn').textContent='Accedi';$('#sbNew').textContent='Crea account'}}
+(async()=>{try{sbKey=await idb.get('synckey')||null}catch(e){}renderSB();setTimeout(()=>syncNow(false),1500)})();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-sbLast>20000)syncNow(false)});
+window.syncNow=syncNow;window.merge3=merge3;window.mergeFirst=mergeFirst;
+
 checkVer();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVer()});
 if(location.search.includes('v='))history.replaceState(null,'',location.pathname+location.hash);
 if('serviceWorker' in navigator&&location.protocol==='https:'){const had=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});
