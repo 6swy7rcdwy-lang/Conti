@@ -1,0 +1,22 @@
+# Tiene sveglio il progetto Supabase gratuito, che si mette in pausa dopo 7 giorni senza richieste.
+# Fa una sola lettura due volte a settimana con la chiave pubblica (publishable) già presente nell'app.
+# Per le regole di sicurezza (RLS) la lettura non restituisce dati: serve solo a registrare attività.
+name: Supabase sveglia
+on:
+  schedule:
+    - cron: "17 6 * * 1,4"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Una richiesta al database
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: sb_publishable_CYiIQcyHfB9r9Bw5J5czbQ_EOrQcL4j" \
+            "https://kfivsetovvjeibretirn.supabase.co/rest/v1/vault?select=rev&limit=1")
+          echo "Risposta: $code"
+          # 200 = ok; 401/403 = permessi negati dal database, ma la richiesta è arrivata (vale come attività)
+          test "$code" -ge 200 -a "$code" -lt 500

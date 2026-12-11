@@ -1,4 +1,4 @@
-const C='conti-v69';
+const C='conti-v70';
 const SHELL=['./','index.html','app.js?v='+C,'head.js?v='+C,'manifest.webmanifest','icon.svg','icon-180.png','icon-192.png','icon-512.png',
   'fonts/poppins-latin-500-normal.woff2','fonts/poppins-latin-600-normal.woff2','fonts/poppins-latin-700-normal.woff2','fonts/inter-latin-400-normal.woff2','fonts/inter-latin-500-normal.woff2','fonts/inter-latin-600-normal.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)));self.skipWaiting()});
