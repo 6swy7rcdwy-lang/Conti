@@ -7,7 +7,8 @@
 <meta name="claude:search" content="App di finanza personale per tenere i conti: conti multipli, entrate e uscite per categoria, budget mensili, andamento dei costi mese per mese e percentuale messa da parte. Importa PDF di estratti conto, bollette, Telepass e abbonamenti e li cataloga. I dati restano in file JSON modificabili in una cartella scelta dall'utente. Simile a un gestionale spese o a un registro di contabilità domestica.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" sizes="192x192">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -304,13 +305,17 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .swf{position:relative;background:var(--panel);border-radius:18px;will-change:transform;transition:transform .38s cubic-bezier(.22,1,.36,1),box-shadow .3s;touch-action:pan-y;user-select:none;-webkit-user-select:none}.sw.gone{transition:opacity .2s;opacity:.3}
 .rxh{display:none;min-height:0;padding:4px 10px;font-size:13px}@media (hover:hover) and (pointer:fine){.sw:hover .rxh{display:inline-block}}
 .sw.drag .swf,.sw.drag .swa button{transition:none!important}
+.brand{display:flex;align-items:center;gap:.28em}.cmark{width:1em;height:1em;margin-right:.04em;flex:none;overflow:visible}.cdot{fill:var(--ink)}
+.tabs a.on svg{stroke:url(#tgrad)}
+.pie path{stroke:var(--panel);stroke-width:2.5;stroke-linejoin:round}
 </style>
-<script src="head.js?v=conti-v59"></script>
+<script src="head.js?v=conti-v60"></script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="cgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient><linearGradient id="tgrad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs></svg>
 <header class="band top" id="top">
   <div class="wrap">
-    <h1>Conti</h1>
+    <h1 class="brand"><svg class="cmark" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M720 330 A 270 270 0 1 0 720 694" fill="none" stroke="url(#cgrad)" stroke-width="130" stroke-linecap="round"/><circle cx="765" cy="512" r="64" class="cdot"/></svg>Conti</h1>
     <div class="month"><button id="mPrev" aria-label="Mese precedente">‹</button><span id="mLabel"></span><button id="mNext" aria-label="Mese successivo">›</button></div>
     <a href="#impostazioni" class="gear" id="gear" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
   </div>
@@ -529,13 +534,13 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 22:40. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 22:55. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Annulla</button></div>
 
-<script src="app.js?v=conti-v59"></script>
+<script src="app.js?v=conti-v60"></script>
 <div id="tipBox"></div>
 </body>
 </html>
