@@ -147,6 +147,9 @@ body[data-v=spese] .top .month,body[data-v=impostazioni] .top .month,body[data-v
 .drop{border:2px dashed var(--line);border-radius:18px;padding:26px 18px;text-align:center;display:grid;gap:10px;justify-items:center;background:var(--field)}
 .drop.on{border-color:var(--in);background:color-mix(in srgb,var(--in) 8%,var(--bg))}
 .drop p{margin:0;color:var(--mute);font-size:15px;max-width:34em}
+.drop{text-align:left;justify-items:stretch;padding:18px 16px;gap:14px}.drop p{max-width:none}.dropbtn{display:block}.dropbtn .gbtn{display:block;text-align:center;width:100%;box-sizing:border-box;padding:13px 22px}#aiNote:empty{display:none}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;box-sizing:border-box;text-align:left}input[type=date]::-webkit-date-and-time-value{text-align:left}
+.chk2 input{-webkit-appearance:none;appearance:none;width:22px;height:22px;min-height:22px;padding:0;border:1.5px solid var(--line);border-radius:7px;background:var(--field);display:grid;place-content:center;cursor:pointer}.chk2 input:checked{background:var(--grad);border-color:transparent}.chk2 input:checked::after{content:'';width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
 .note{font-size:14px;color:var(--mute);margin:6px 0 0}
 .imp{border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px;background:var(--bg)}
 .imp h3{margin-bottom:4px}
@@ -348,14 +351,13 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
         <h2>Importa un estratto conto</h2>
         <p class="note" style="margin:-6px 0 14px">L'app legge i PDF, crea i conti, smista ogni movimento nella sua categoria e controlla che i totali tornino con quelli del PDF.</p>
         <div class="drop" id="drop">
-          <p>Estratti conto, carte, bollette, Telepass, abbonamenti. Anche i file CSV scaricati da qualsiasi banca.<br>Puoi sceglierne tanti insieme: li importo tutti io, senza controlli da fare.</p>
-          <label for="pdfIn"><span class="pill gbtn">Importa PDF</span></label>
+          <p>Estratti conto, carte, bollette, Telepass, abbonamenti e file CSV di qualsiasi banca. Puoi sceglierne tanti insieme: li importo tutti io.</p>
+          <label for="pdfIn" class="dropbtn"><span class="pill gbtn">Importa PDF o CSV</span></label>
           <input type="file" id="pdfIn" accept="application/pdf,.pdf,.csv,text/csv" multiple hidden>
           <p id="aiNote" style="font-size:13px"></p>
         </div>
         <div id="imports"></div>
-        <h3 style="margin-top:18px">I tuoi PDF</h3>
-        <div id="docs"></div>
+        <div id="docs" hidden></div>
       </div>
       <form class="panel" id="txForm" autocomplete="off">
         <h2 id="formTitle">Oppure scrivila tu</h2>
@@ -522,7 +524,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 22:15. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 22:25. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -1174,7 +1176,7 @@ $('#imports').addEventListener('click',async e=>{const b=e.target.closest('butto
   if(b.dataset.clear){imports=imports.filter(x=>!x.done&&!x.error);renderImports()}});
 const drop=$('#drop');['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('on')}));['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('on')}));
 drop.addEventListener('drop',e=>handleFiles([...e.dataTransfer.files]));$('#pdfIn').onchange=e=>{handleFiles([...e.target.files]);e.target.value=''};
-function aiNote(){$('#aiNote').textContent=getKey()?'Lettura intelligente attiva con la tua chiave API: il PDF va solo ad Anthropic per la lettura.':'Lettura automatica: riconosce le righe con data e importo. Per una lettura più precisa vedi Conti, poi Altre opzioni.'}
+function aiNote(){$('#aiNote').textContent=getKey()?'Lettura intelligente attiva con la tua chiave API: il PDF va solo ad Anthropic per la lettura.':''}
 
 /* ---------- CSV / JSON ---------- */
 const CSV_BANKS=[['bper','BPER'],['revolut','Revolut'],['bcc','BCC'],['intesa','Intesa Sanpaolo'],['unicredit','UniCredit'],['fineco','Fineco'],['n26','N26'],['hype','Hype'],['poste','Poste'],['bancoposta','BancoPosta'],['bnl','BNL'],['mediolanum','Mediolanum'],['ing','ING'],['credem','Credem'],['mps','MPS'],['paypal','PayPal'],['satispay','Satispay'],['widiba','Widiba'],['bancobpm','Banco BPM'],['sella','Banca Sella'],['wise','Wise']];
@@ -1386,7 +1388,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='11 dic 2026, 22:15';
+const APPV='11 dic 2026, 22:25';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
