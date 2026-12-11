@@ -496,7 +496,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 14:10. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 14:15. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -1125,7 +1125,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='11 dic 2026, 14:10';
+const APPV='11 dic 2026, 14:15';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1134,7 +1134,7 @@ $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,30
 const AF={get(){try{return JSON.parse(localStorage.getItem('conti.af')||'{}')}catch(e){return{}}},set(o){try{localStorage.setItem('conti.af',JSON.stringify(Object.assign(AF.get(),o)))}catch(e){}},
   seen(){try{return new Set(JSON.parse(localStorage.getItem('conti.afseen')||'[]'))}catch(e){return new Set()}},addSeen(ks){const s=AF.seen();for(const k of ks)s.add(k);try{localStorage.setItem('conti.afseen',JSON.stringify([...s].slice(-3000)))}catch(e){}}};
 let afBusy=false,afLast=0,gTok=null;
-const GCID='';/* ID client OAuth pubblico dell'app (non è un segreto) */
+const GCID='142705361333-b4e6s6s6rkimgons3u45v8u9k60d6u2e.apps.googleusercontent.com';/* ID client OAuth pubblico dell'app (non è un segreto) */
 const GSCOPE='https://www.googleapis.com/auth/drive.readonly';
 function gToken(){if(gTok&&gTok.exp>Date.now()+60000)return gTok.t;try{const o=JSON.parse(localStorage.getItem('conti.gtok')||'null');if(o&&o.exp>Date.now()+60000){gTok=o;return o.t}}catch(e){}return''}
 function gLogin(){const cid=AF.get().cid||GCID;if(!cid)return Promise.reject(new Error('Manca l\'ID client Google'));return loadScript('https://accounts.google.com/gsi/client').then(()=>new Promise((ok,ko)=>{const c=google.accounts.oauth2.initTokenClient({client_id:cid,scope:GSCOPE,callback:r=>{if(r.error)return ko(new Error(r.error_description||r.error));gTok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};try{localStorage.setItem('conti.gtok',JSON.stringify(gTok))}catch(e){}ok(gTok.t)},error_callback:e=>ko(new Error(e.message||e.type||'accesso annullato'))});c.requestAccessToken({prompt:AF.get().gok?'':'consent'})}))}
