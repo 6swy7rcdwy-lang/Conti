@@ -236,7 +236,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
  .tabs{left:12px;right:12px;bottom:max(10px,env(safe-area-inset-bottom));border:1px solid var(--gline);border-radius:34px;background:var(--glass);box-shadow:0 12px 40px light-dark(rgba(60,40,120,.18),rgba(0,0,0,.5));-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);padding:6px}
  .tabs a{border-radius:26px;padding:7px 2px;font-size:10.5px}
  .tabs a.on{background:light-dark(rgba(106,46,224,.12),rgba(199,180,255,.16));color:var(--acc)}
- body{padding-bottom:110px}#toast{bottom:104px}
+ body{padding-bottom:calc(120px + env(safe-area-inset-bottom))}#toast{bottom:calc(96px + env(safe-area-inset-bottom))}
  .top h1{font-size:32px}
 }
 
@@ -291,8 +291,8 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 [data-theme=dark] #toast{background:rgba(66,66,78,.9)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) #toast{background:rgba(66,66,78,.9)}}
 .sw{position:relative;overflow:hidden;border-top:1px solid var(--gline,rgba(128,128,128,.18))}.sw .rc{border-top:0}
-.swa{position:absolute;inset:0 0 0 auto;width:100%;display:flex;justify-content:flex-end;background:#ffcc00;color:#1c1c1e;transition:background .1s}.swa button{width:92px;background:none!important;border:0!important;box-shadow:none!important;color:inherit;font-weight:700;min-height:0;border-radius:0;transition:width .15s}.sw.full .swa button{width:100%;text-align:right;padding-right:24px}
-.swf{position:relative;background:var(--panel);transition:transform .22s ease;touch-action:pan-y;user-select:none;-webkit-user-select:none}.sw.gone{transition:opacity .2s;opacity:.3}
+.swa{position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:center;padding:6px 4px}.sw.open .swf,.sw.full .swf{box-shadow:6px 0 18px rgba(0,0,0,.06)}.swa button{width:84px;height:100%;max-height:52px;border:0!important;box-shadow:0 4px 14px rgba(240,120,80,.18)!important;border-radius:99px;font-weight:600;font-size:14px;min-height:0;background:linear-gradient(90deg,hsl(48 92% 76%),hsl(46 88% 72%));color:#5b4300;transition:width .35s cubic-bezier(.22,1,.36,1)}.sw.full .swa button{width:calc(100% - 8px);text-align:right;padding-right:22px}
+.swf{position:relative;background:var(--panel);border-radius:18px;transition:transform .38s cubic-bezier(.22,1,.36,1),box-shadow .3s;touch-action:pan-y;user-select:none;-webkit-user-select:none}.sw.gone{transition:opacity .2s;opacity:.3}
 .rxh{display:none;min-height:0;padding:4px 10px;font-size:13px}@media (hover:hover) and (pointer:fine){.sw:hover .rxh{display:inline-block}}
 </style>
 <script>try{const t=localStorage.getItem('conti.tema');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -520,7 +520,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 19:00. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 20:20. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -758,7 +758,7 @@ function renderForecast(){const el=$('#prev');if(!el)return;if(mode==='demo'||!S
     :'<p class="empty">Servono almeno due mesi di estratti per riconoscere stipendio e spese fisse e fare una previsione.</p>'}`;
   el.querySelectorAll('[name=prevp]').forEach(i=>i.onchange=()=>{try{localStorage.setItem('conti.prev',i.value)}catch(e){}renderForecast()})}
 /* scorri verso sinistra per togliere, come in Mail */
-function swCol(r,p){p=Math.max(0,Math.min(1,p));const a=r.querySelector('.swa');const hue=Math.round(50-46*p);a.style.background=`linear-gradient(90deg,hsl(${Math.min(52,hue+22)} 100% 55%),hsl(${hue} 100% ${hue>25?52:55}%) 70%)`;a.style.color=hue>30?'#1c1c1e':'#fff'}
+function swCol(r,p){p=Math.max(0,Math.min(1,p));const b=r.querySelector('.swa button');const h=Math.round(46-40*p),l=Math.round(72-8*p);b.style.background=`linear-gradient(90deg,hsl(${Math.min(48,h+14)} 92% ${l+4}%),hsl(${h} 88% ${l}%))`;b.style.color=h>26?'#5b4300':'#fff'}
 function swipeList(root){if(!root||root._sw)return;root._sw=1;let st=null,justSw=0;const W=92;
   const closeAll=ex=>root.querySelectorAll('.sw.open').forEach(r=>{if(r!==ex){r.classList.remove('open');r.querySelector('.swf').style.transform=''}});
   root.addEventListener('pointerdown',e=>{const f=e.target.closest('.swf');if(!f||e.target.closest('button'))return;const r=f.parentElement;closeAll(r);st={f,r,x:e.clientX,y:e.clientY,base:r.classList.contains('open')?-W:0,dx:0,h:null}},{passive:true});
@@ -1298,7 +1298,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='11 dic 2026, 19:00';
+const APPV='11 dic 2026, 20:20';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
