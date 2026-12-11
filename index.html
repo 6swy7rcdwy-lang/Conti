@@ -497,7 +497,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 14:35. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 14:40. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -1126,7 +1126,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='11 dic 2026, 14:35';
+const APPV='11 dic 2026, 14:40';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1174,7 +1174,7 @@ document.querySelectorAll('[name=afm]').forEach(i=>i.onchange=()=>{AF.set({mode:
 let instEv=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('#instBox').hidden=false});window.addEventListener('appinstalled',()=>{$('#instBox').hidden=true;toast('Conti installato: lo trovi nel menu Start')});$('#instBtn').onclick=async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice.catch(()=>{});instEv=null;$('#instBox').hidden=true};
 window.afRun=afRun;window.afScanLocal=afScanLocal;renderAF();setTimeout(()=>afRun(false),2500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')afRun(false)});
 /* ---- Account e sincronizzazione cifrata (Supabase) ---- */
-const SB_URL='https://kfivsetovvjeibretirn.supabase.co',SB_KEY='';
+const SB_URL='https://kfivsetovvjeibretirn.supabase.co',SB_KEY='sb_publishable_CYiIQcyHfB9r9Bw5J5czbQ_EOrQcL4j';
 const SB={cfg(){let o={};try{o=JSON.parse(localStorage.getItem('conti.sbcfg')||'{}')}catch(e){}return{url:String(o.url||SB_URL).replace(/\/+$/,''),key:o.key||SB_KEY}},
   get(){try{return JSON.parse(localStorage.getItem('conti.sb')||'null')}catch(e){return null}},
   set(o){try{o?localStorage.setItem('conti.sb',JSON.stringify(o)):localStorage.removeItem('conti.sb')}catch(e){}}};
@@ -1187,7 +1187,7 @@ async function pbk(pw,salt,it,bits){const k=await crypto.subtle.importKey('raw',
 async function gz(bytes,inv){const s=new Blob([bytes]).stream().pipeThrough(inv?new DecompressionStream('gzip'):new CompressionStream('gzip'));return new Uint8Array(await new Response(s).arrayBuffer())}
 async function seal(obj){const iv=crypto.getRandomValues(new Uint8Array(12));const raw=te_.encode(JSON.stringify(obj));const z=!!window.CompressionStream;const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},sbKey,z?await gz(raw):raw);return JSON.stringify({v:1,z,iv:sb64(iv),ct:sb64(ct)})}
 async function unseal(txt){const o=JSON.parse(txt);let pt;try{pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:sunb64(o.iv)},sbKey,sunb64(o.ct)))}catch(e){throw new Error('non riesco a leggere i dati online: la password non corrisponde. Esci e accedi di nuovo.')}return JSON.parse(td_.decode(o.z?await gz(pt,true):pt))}
-const SBMSG={invalid_credentials:'Email o password sbagliate.',user_already_exists:'Esiste già un account con questa email: usa "Accedi".',email_exists:'Esiste già un account con questa email: usa "Accedi".',email_not_confirmed:'Prima conferma l\'email dal link che ti è arrivato, poi accedi.',over_request_rate_limit:'Troppi tentativi: riprova tra qualche minuto.',over_email_send_rate_limit:'Troppi tentativi: riprova tra qualche minuto.',validation_failed:'Controlla che l\'email sia scritta bene.',email_address_invalid:'Controlla che l\'email sia scritta bene.',signup_disabled:'Le nuove registrazioni sono chiuse.'};
+const SBMSG={invalid_credentials:'Email o password sbagliate.',user_already_exists:'Esiste già un account con questa email: usa "Accedi".',email_exists:'Esiste già un account con questa email: usa "Accedi".',email_not_confirmed:'Prima conferma l\'email dal link che ti è arrivato, poi accedi.',over_request_rate_limit:'Troppi tentativi: riprova tra qualche minuto.',over_email_send_rate_limit:'Troppi tentativi: riprova tra qualche minuto.',validation_failed:'Controlla che l\'email sia scritta bene.',email_address_invalid:'Controlla che l\'email sia scritta bene.',signup_disabled:'Le nuove registrazioni sono chiuse.',PGRST205:'sul server manca la tabella dei dati (lo SQL non è stato eseguito).','42P01':'sul server manca la tabella dei dati (lo SQL non è stato eseguito).','42501':'il server non dà i permessi sulla tabella (manca l\'ultima riga dello SQL).'};
 async function sbFetch(path,opt={},auth=true){const c=SB.cfg();const h={apikey:c.key,'Content-Type':'application/json',...(opt.headers||{})};if(auth)h.Authorization='Bearer '+await sbToken();
   let r;try{r=await fetch(c.url+path,{...opt,headers:h})}catch(e){const er=new Error('connessione assente');er.net=true;throw er}
   const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch(e){}
@@ -1241,7 +1241,7 @@ function sbStatus(){const el=$('#sbSt');if(!el)return;if(syncing){el.textContent
 async function sbLogin(email,pw,create){email=email.trim().toLowerCase();
   const apw=await pbk(pw,'conti-auth|'+email,200000,true);
   const j=create?await sbFetch('/auth/v1/signup',{method:'POST',body:JSON.stringify({email,password:apw})},false):await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:apw})},false);
-  if(!j||!j.access_token)throw new Error('Account creato: apri la mail di conferma, poi torna qui e premi "Accedi".');
+  if(!j||!j.access_token)throw new Error('Account creato, ma il server chiede la conferma via email (Confirm email è ancora acceso): apri la mail, poi torna qui e premi "Accedi".');
   const key=await pbk(pw,'conti-enc|'+email,310000);SB.set(null);sbSess(j);SB.set({...SB.get(),email});sbKey=key;await idb.set('synckey',key).catch(()=>{});
   try{localStorage.removeItem('conti.sblast')}catch(e){}renderSB();await syncNow(true)}
 async function sbLogout(wipe){const s=SB.get();
