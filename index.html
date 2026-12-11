@@ -274,6 +274,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
  #sheet .shin{border-radius:32px;margin-bottom:5vh}
 }
 @media(min-width:1440px){.hero{grid-template-columns:minmax(0,1.8fr) minmax(360px,1fr)!important}}
+.afban{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:24px;background:var(--glass);border:1px solid var(--gline);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);padding:12px 12px 12px 18px;font-size:15px}.afban button{min-height:40px;padding:6px 16px}
 </style>
 <script>try{const t=localStorage.getItem('conti.tema');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -297,6 +298,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 <main>
 <div class="view" data-v="home">
   <section class="band">
+    <div class="wrap"><div class="afban" id="afBan" hidden style="margin-bottom:16px"></div></div>
     <div class="wrap hero">
       <div class="panel steps" id="steps" hidden></div>
       <div class="chartbox">
@@ -464,6 +466,14 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
         <h2>Esporta</h2>
         <p class="note" style="margin:-6px 0 12px">Un file Excel con tutti i movimenti, il riepilogo di ogni mese, le spese per categoria e i conti.</p>
         <div class="row" style="margin-bottom:22px"><button class="pri" id="dlXlsx">Esporta in Excel</button></div>
+        <h2>Cartella automatica</h2>
+        <p class="note" style="margin:-6px 0 12px">Facoltativa, in più a "Importa PDF". Metti gli estratti in una cartella e l'app importa da sola quelli nuovi, senza doppioni. I file vanno dalla cartella direttamente a questo dispositivo, senza passare da altri server.</p>
+        <div class="seg" role="radiogroup" aria-label="Cartella automatica" style="margin-bottom:12px">
+          <label><input type="radio" name="afm" value="off"><span>Spenta</span></label>
+          <label><input type="radio" name="afm" value="drive"><span>Google Drive</span></label>
+          <label><input type="radio" name="afm" value="local"><span>Cartella del PC</span></label>
+        </div>
+        <div id="afBox" style="margin-bottom:22px"></div>
         <h2>Aspetto</h2>
         <div class="seg" role="radiogroup" aria-label="Tema" style="margin-bottom:22px">
           <label><input type="radio" name="tema" value="auto" checked><span>Automatico</span></label>
@@ -484,7 +494,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 13:00. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 13:40. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -1113,10 +1123,50 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='11 dic 2026, 13:00';
+const APPV='11 dic 2026, 13:40';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
+
+/* ---------- cartella automatica ---------- */
+const AF={get(){try{return JSON.parse(localStorage.getItem('conti.af')||'{}')}catch(e){return{}}},set(o){try{localStorage.setItem('conti.af',JSON.stringify(Object.assign(AF.get(),o)))}catch(e){}},
+  seen(){try{return new Set(JSON.parse(localStorage.getItem('conti.afseen')||'[]'))}catch(e){return new Set()}},addSeen(ks){const s=AF.seen();for(const k of ks)s.add(k);try{localStorage.setItem('conti.afseen',JSON.stringify([...s].slice(-3000)))}catch(e){}}};
+let afBusy=false,afLast=0,gTok=null;
+const GSCOPE='https://www.googleapis.com/auth/drive.readonly';
+function gToken(){if(gTok&&gTok.exp>Date.now()+60000)return gTok.t;try{const o=JSON.parse(localStorage.getItem('conti.gtok')||'null');if(o&&o.exp>Date.now()+60000){gTok=o;return o.t}}catch(e){}return''}
+function gLogin(){const cid=AF.get().cid;if(!cid)return Promise.reject(new Error('Manca l\'ID client Google'));return loadScript('https://accounts.google.com/gsi/client').then(()=>new Promise((ok,ko)=>{const c=google.accounts.oauth2.initTokenClient({client_id:cid,scope:GSCOPE,callback:r=>{if(r.error)return ko(new Error(r.error_description||r.error));gTok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};try{localStorage.setItem('conti.gtok',JSON.stringify(gTok))}catch(e){}ok(gTok.t)},error_callback:e=>ko(new Error(e.message||e.type||'accesso annullato'))});c.requestAccessToken({prompt:AF.get().gok?'':'consent'})}))}
+async function gApi(path,tok,raw){const r=await fetch('https://www.googleapis.com/drive/v3/'+path,{headers:{Authorization:'Bearer '+tok}});if(r.status===401){gTok=null;localStorage.removeItem('conti.gtok');throw new Error('accesso scaduto')}if(!r.ok)throw new Error('Google Drive ha risposto '+r.status);return raw?r.blob():r.json()}
+async function gFolders(tok){const q=encodeURIComponent("mimeType='application/vnd.google-apps.folder' and trashed=false");return(await gApi(`files?q=${q}&fields=files(id,name)&pageSize=300&orderBy=name`,tok)).files||[]}
+async function afScanDrive(tok){const c=AF.get();const q=encodeURIComponent(`'${c.fid}' in parents and mimeType='application/pdf' and trashed=false`);const fs=(await gApi(`files?q=${q}&fields=files(id,name,size,modifiedTime)&pageSize=1000`,tok)).files||[];const seen=AF.seen();const nw=fs.filter(f=>!seen.has('g:'+f.id+':'+f.modifiedTime));const out=[];
+  for(const f of nw){const b=await gApi(`files/${f.id}?alt=media`,tok,true);out.push([new File([b],f.name,{type:'application/pdf'}),'g:'+f.id+':'+f.modifiedTime])}return out}
+async function afScanLocal(h){const out=[],seen=AF.seen();const walk=async(d,depth)=>{for await(const [n,e] of d.entries()){if(e.kind==='file'&&/\.pdf$/i.test(n)){const f=await e.getFile();const k='l:'+n+':'+f.size+':'+f.lastModified;if(!seen.has(k))out.push([f,k])}else if(e.kind==='directory'&&depth<2)await walk(e,depth+1)}};await walk(h,0);return out}
+async function afRun(user){const c=AF.get();if(!c.mode||c.mode==='off'||afBusy)return;if(!user&&Date.now()-afLast<60000)return;afBusy=true;afLast=Date.now();let L=[];
+  try{if(c.mode==='drive'){if(!c.fid)throw new Error('scegli la cartella in Impostazioni');let t=gToken();if(!t){if(!user){afBanner(true);return}t=await gLogin()}L=await afScanDrive(t)}
+    else{const h=await idb.get('pdfdir');if(!h)throw new Error('scegli la cartella in Impostazioni');let ok=await h.queryPermission?.({mode:'read'})==='granted';if(!ok){if(!user){afBanner(true);return}ok=await h.requestPermission({mode:'read'})==='granted'}if(!ok)throw new Error('permesso negato');L=await afScanLocal(h)}
+    afBanner(false);AF.set({last:Date.now()});
+    if(!L.length){if(user)toast('Cartella controllata: nessun PDF nuovo');renderAF();return}
+    toast(`Cartella: importo ${L.length} ${L.length===1?'PDF nuovo':'PDF nuovi'}…`);await handleFiles(L.map(x=>x[0]));AF.addSeen(L.map(x=>x[1]));toast(`Cartella: ${L.length} ${L.length===1?'PDF importato':'PDF importati'}`);renderAF()}
+  catch(e){if(user)toast('Cartella: '+e.message);else afBanner(true)}finally{afBusy=false}}
+function afBanner(on){const b=$('#afBan');if(!b)return;const c=AF.get();b.hidden=!on||!c.mode||c.mode==='off';if(!b.hidden)b.innerHTML=`<span>📁 Nuovi estratti nella cartella <b>${esc(c.fname||'')}</b>?</span><button type="button" class="pri" id="afGo">Controlla</button>`;const g=$('#afGo');if(g)g.onclick=()=>afRun(true)}
+function renderAF(){const box=$('#afBox');if(!box)return;const c=AF.get(),m=c.mode||'off';const r=document.querySelector(`[name=afm][value=${m}]`);if(r)r.checked=true;const last=c.last?`Ultimo controllo: ${new Date(c.last).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}.`:'';
+  if(m==='off'){box.innerHTML='<p class="note">Spenta: importi i PDF solo con "Importa PDF".</p>';return}
+  if(m==='local'){if(!window.showDirectoryPicker){box.innerHTML='<p class="note">La cartella del PC funziona su computer con Chrome o Edge. Su iPhone usa Google Drive.</p>';return}
+    box.innerHTML=`<p class="note">${c.fname?`Cartella: <b>${esc(c.fname)}</b>. L'app la controlla ogni volta che la apri (anche le sottocartelle). ${last}`:'Scegli la cartella dove salvi gli estratti conto.'}</p><div class="row"><button type="button" class="pri" id="afPick">${c.fname?'Cambia cartella':'Scegli cartella'}</button>${c.fname?'<button type="button" id="afNow">Controlla adesso</button>':''}</div>`;
+    $('#afPick').onclick=async()=>{try{const h=await window.showDirectoryPicker({mode:'read',id:'pdf'});await idb.set('pdfdir',h);AF.set({fname:h.name});renderAF();afRun(true)}catch(e){if(e.name!=='AbortError')toast(e.message)}};if($('#afNow'))$('#afNow').onclick=()=>afRun(true);return}
+  box.innerHTML=`<label class="full" style="display:block;margin-bottom:8px">ID client Google<input id="afCid" value="${esc(c.cid||'')}" placeholder="123….apps.googleusercontent.com" autocomplete="off" style="width:100%"></label>
+   <details class="more"><summary>Come ottengo l'ID client (una volta sola, 5 minuti)</summary><ol class="note" style="padding-left:20px;margin:8px 0">
+   <li>Apri <b>console.cloud.google.com</b> con il tuo account Google e crea un progetto, per esempio "Conti".</li>
+   <li>Vai in <b>API e servizi → Libreria</b>, cerca <b>Google Drive API</b> e tocca <b>Abilita</b>.</li>
+   <li>Vai in <b>Google Auth Platform</b> (schermata di consenso OAuth): tipo <b>Esterno</b>, nome app "Conti", la tua email. In <b>Pubblico → Utenti di test</b> aggiungi la tua email.</li>
+   <li>Vai in <b>Client → Crea client</b>: tipo <b>Applicazione web</b>. In <b>Origini JavaScript autorizzate</b> scrivi <b>${esc(location.origin)}</b>. Tocca Crea.</li>
+   <li>Copia l'<b>ID client</b> e incollalo qui sopra.</li></ol><p class="note">Al primo accesso Google dirà che l'app non è verificata: è normale per un'app personale, tocca <b>Avanzate → Vai a Conti</b>. L'app chiede solo di leggere i file di Drive, non può modificarli né cancellarli.</p></details>
+   <div class="row" style="margin-top:10px"><button type="button" class="pri" id="afG">${gToken()?'Scegli la cartella':'Collega Google Drive'}</button>${c.fid?'<button type="button" id="afNow">Controlla adesso</button>':''}</div>
+   <div id="afFold"></div><p class="note" style="margin-top:8px">${c.fid?`Cartella: <b>${esc(c.fname)}</b>. L'app la controlla quando la apri; se l'accesso a Google è scaduto ti chiede un tocco su "Controlla" nella Home. ${last}`:''}</p>`;
+  $('#afCid').onchange=e=>{AF.set({cid:e.target.value.trim(),gok:false});gTok=null;localStorage.removeItem('conti.gtok')};
+  $('#afG').onclick=async()=>{try{AF.set({cid:$('#afCid').value.trim()});const t=gToken()||await gLogin();AF.set({gok:true});const L=await gFolders(t);$('#afFold').innerHTML=L.length?`<label style="display:block;margin-top:10px">Cartella con gli estratti<select id="afSel" style="width:100%"><option value="">Scegli…</option>${L.map(f=>`<option value="${esc(f.id)}"${f.id===c.fid?' selected':''}>${esc(f.name)}</option>`).join('')}</select></label>`:'<p class="note">Nel tuo Drive non ci sono cartelle: creane una e mettici i PDF.</p>';const sel=$('#afSel');if(sel)sel.onchange=()=>{const o=sel.selectedOptions[0];if(!o.value)return;AF.set({fid:o.value,fname:o.textContent});renderAF();afRun(true)}}catch(e){toast('Google Drive: '+e.message)}};
+  if($('#afNow'))$('#afNow').onclick=()=>afRun(true)}
+document.querySelectorAll('[name=afm]').forEach(i=>i.onchange=()=>{AF.set({mode:i.value});renderAF();afBanner(false);if(i.value!=='off')afRun(false)});
+window.afRun=afRun;window.afScanLocal=afScanLocal;renderAF();setTimeout(()=>afRun(false),2500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')afRun(false)});
 checkVer();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVer()});
 if(location.search.includes('v='))history.replaceState(null,'',location.pathname+location.hash);
 if('serviceWorker' in navigator&&location.protocol==='https:'){const had=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});
