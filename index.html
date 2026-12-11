@@ -280,7 +280,9 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
  .hero>.figs .tile.wide{flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px}.hero>.figs .tile.wide>div:first-child svg{width:128px;height:128px}.hero>.figs .tile.wide b{font-size:40px}.hero>.figs .tile.wide .more{position:absolute;right:16px;top:50%}.hero>.figs .tile.wide{position:relative}
  .tabs{top:calc(16px + env(safe-area-inset-top))!important}.view[data-v=home]>.band{padding-top:23px!important}
  body{padding-left:248px!important;padding-right:16px!important}.band{padding-left:0!important;padding-right:0!important}.wrap:not([style*=max-width]){max-width:none!important}
- .hero,.hero>.figs,.grid2,.kpis,.tots,.risp,.agrid{gap:16px!important}.kpis{margin-bottom:16px!important}#anaBox .seg{margin-bottom:16px!important}.tabs::before{top:calc(28px)}.top{padding-top:calc(env(safe-area-inset-top) + 16px)!important}.top .wrap{column-gap:16px!important}.hero>.prevbox{grid-column:1/-1;order:2}.hero>.sharebox{grid-column:1/-1;order:3}
+ .hero,.hero>.figs,.grid2,.kpis,.tots,.risp,.agrid{gap:16px!important}.kpis{margin-bottom:16px!important}#anaBox .seg{margin-bottom:16px!important}
+ .top .wrap{display:grid!important;grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);column-gap:16px;align-items:start}.top h1{display:none!important}.top .month{grid-column:1;width:100%;box-sizing:border-box;justify-content:space-between}.top .gear{grid-column:2;justify-self:end;grid-row:1}
+ body[data-v=home] .top{padding-top:calc(env(safe-area-inset-top) + 101px)!important;padding-bottom:0!important}body[data-v=home] .view[data-v=home]>.band{padding-top:16px!important}body[data-v=home] .top{position:relative}body[data-v=home] .top .gear{position:absolute;right:0;top:calc(env(safe-area-inset-top) + 16px)}.tabs::before{top:calc(28px)}.top{padding-top:calc(env(safe-area-inset-top) + 16px)!important}.top .wrap{column-gap:16px!important}.hero>.prevbox{grid-column:1/-1;order:2}.hero>.sharebox{grid-column:1/-1;order:3}
  .pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 36px;align-items:start}.prows>:first-child{margin-top:0}
  .fig{min-height:420px}
  .risp{max-width:1180px!important;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 20px;align-items:start}
@@ -289,7 +291,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
  .rhero .big{font-size:52px}
  #sheet .shin{border-radius:32px;margin-bottom:5vh}
 }
-@media(min-width:1440px){.hero{grid-template-columns:minmax(0,1.8fr) minmax(360px,1fr)!important}}
+@media(min-width:1440px){.hero,.top .wrap{grid-template-columns:minmax(0,1.8fr) minmax(360px,1fr)!important}}
 .afban{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:24px;background:var(--glass);border:1px solid var(--gline);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);padding:12px 12px 12px 18px;font-size:15px}.afban button{min-height:40px;padding:6px 16px}
 .gbtn2{display:inline-flex;align-items:center;gap:10px;background:#fff!important;color:#1f1f1f!important;border:1px solid #dadce0!important;font-weight:600}.gbtn2 svg{flex:none}
 .prevbox h3{margin-bottom:10px}.pbl{margin:0;color:var(--mute);font-size:14px}.pbig{margin:0;font:700 34px/1.15 Poppins,system-ui,sans-serif;letter-spacing:-.5px}
@@ -316,7 +318,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .pie path{stroke:var(--panel);stroke-width:2.5;stroke-linejoin:round}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .tabs::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201024%201024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ff8a1f%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23e83ad6%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237b3ff2%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d%3D%22M720%20330%20A%20270%20270%200%201%200%20720%20694%22%20fill%3D%22none%22%20stroke%3D%22url%28%23g%29%22%20stroke-width%3D%22130%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%22765%22%20cy%3D%22512%22%20r%3D%2264%22%20fill%3D%22%231d1c27%22/%3E%3C/svg%3E")}}
 </style>
-<script src="head.js?v=conti-v66"></script>
+<script src="head.js?v=conti-v67"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="cgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient><linearGradient id="tgrad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs></svg>
@@ -541,13 +543,13 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 12 dic 2026, 00:05. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 12 dic 2026, 00:15. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Annulla</button></div>
 
-<script src="app.js?v=conti-v66"></script>
+<script src="app.js?v=conti-v67"></script>
 <div id="tipBox"></div>
 </body>
 </html>
