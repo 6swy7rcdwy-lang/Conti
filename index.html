@@ -250,6 +250,30 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .rng{display:flex;gap:10px;margin:-4px 0 14px}.rng label{flex:1;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);font-weight:600}.rng input{width:100%;border-radius:16px;border:1px solid var(--gline);background:var(--glass);padding:10px 12px;min-height:44px}
 @media(max-width:600px){.seg span{font-size:13.5px;padding:0 2px}}
 .rrow.outr{opacity:.35}
+
+/* ---- schermi larghi ---- */
+@media(min-width:701px) and (max-width:1023px){
+ .tabs{position:sticky;top:10px;margin:0 auto;width:max-content;border:1px solid var(--gline);border-radius:999px;background:var(--glass);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);padding:6px}
+ .tabs a{border-radius:999px}.tabs a.on{background:light-dark(rgba(106,46,224,.12),rgba(199,180,255,.16));color:var(--acc)}
+ .figs{grid-template-columns:repeat(3,minmax(0,1fr))!important}.tile.wide{grid-column:auto;flex-direction:column;align-items:flex-start}.tile.wide .more{display:none}
+}
+@media(min-width:1024px){
+ body{padding-left:248px}
+ .tabs{position:fixed;left:16px;top:16px;bottom:16px;width:216px;flex-direction:column;justify-content:flex-start;gap:4px;border:1px solid var(--gline);border-radius:30px;background:var(--glass);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);padding:84px 12px 12px;z-index:20}
+ .tabs::before{content:"Conti";position:absolute;top:24px;left:24px;font:700 26px Poppins,sans-serif;letter-spacing:-.02em;color:var(--ink)}
+ .tabs a{border-radius:18px;padding:12px 14px;font-size:15.5px}.tabs a.on{background:light-dark(rgba(106,46,224,.12),rgba(199,180,255,.16));color:var(--acc)}
+ .top h1{visibility:hidden}
+ .band{padding-inline:clamp(20px,3vw,44px)}
+ .hero{grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr)!important;align-items:start}
+ .hero>.chartbox{grid-column:1;grid-row:1/span 2}.hero>.figs{grid-column:2;grid-row:1}.hero>.panel:not(#steps){grid-column:2;grid-row:2}.hero>#steps{grid-column:1/-1}
+ .fig{min-height:420px}
+ .risp{max-width:1180px!important;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 20px;align-items:start}
+ .risp>h2,.risp>.seg,.risp>.rng{grid-column:1/-1}.risp>.rng{max-width:520px}.risp>#rHero{grid-column:1}.risp>#rMonths{grid-column:2;grid-row:span 3}.risp>#missBox,.risp>#accBox{grid-column:1}
+ .risp>.panel,.risp>details{margin:0!important}
+ .rhero .big{font-size:52px}
+ #sheet .shin{border-radius:32px;margin-bottom:5vh}
+}
+@media(min-width:1440px){.hero{grid-template-columns:minmax(0,1.8fr) minmax(360px,1fr)!important}}
 </style>
 <script>try{const t=localStorage.getItem('conti.tema');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -396,7 +420,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 
 <div class="view" data-v="conti" hidden>
   <section class="band">
-    <div class="wrap" style="max-width:760px">
+    <div class="wrap risp" style="max-width:760px">
       <h2 style="margin:0 0 12px">Quanto hai messo da parte</h2>
       <div class="seg" role="radiogroup" aria-label="Periodo" style="margin-bottom:14px" id="rpSeg">
         <label><input type="radio" name="rper" value="1"><span>1 mese</span></label>
@@ -460,7 +484,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 12:30. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 12:50. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -1089,7 +1113,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='11 dic 2026, 12:30';
+const APPV='11 dic 2026, 12:50';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
