@@ -84,7 +84,7 @@ svg text.sel{fill:var(--ink);font-weight:600}
 .chartbox{display:flex;flex-direction:column;gap:8px}
 .fig{position:relative;min-height:330px;flex:1}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
-svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);font-variant-numeric:tabular-nums}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
 .dgrp{margin-bottom:14px}.dgh{display:flex;align-items:center;gap:8px;margin:6px 0 2px}.dgh small{color:var(--mute);font-size:13px;margin-left:auto}.pill.kind{background:var(--field);color:var(--ink);font-size:12px;padding:3px 10px;min-height:0}.acc.doc{gap:10px}
 .imp.done .dh{display:flex;gap:10px;align-items:center}.imp.done .dh small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.imp.done .dh .ok{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#1d8a63;color:#fff;font-weight:700;flex:none}.chk{font-size:14px;margin:4px 0;color:var(--mute)}.chk.ok{color:#1d8a63}.chk.ko{color:var(--warn)}
@@ -309,7 +309,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .tabs a.on svg{stroke:url(#tgrad)}
 .pie path{stroke:var(--panel);stroke-width:2.5;stroke-linejoin:round}
 </style>
-<script src="head.js?v=conti-v62"></script>
+<script src="head.js?v=conti-v63"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="cgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient><linearGradient id="tgrad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs></svg>
@@ -534,13 +534,13 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 23:15. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 23:25. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Annulla</button></div>
 
-<script src="app.js?v=conti-v62"></script>
+<script src="app.js?v=conti-v63"></script>
 <div id="tipBox"></div>
 </body>
 </html>
