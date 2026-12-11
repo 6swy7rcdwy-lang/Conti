@@ -30,7 +30,7 @@
    COLOUR deep anthracite ground, rounded cards, orange-magenta-violet gradients for what matters
    TYPE Poppins for titles and figures, Inter for everything else
    LAYOUT band with title and folder; figures + chart; import and manual entry side by side; analysis; ledger */
-:root{color-scheme:light dark;--bg:light-dark(#f6f3fb,#1d1c27);--ink:light-dark(#1d1c27,#f4f2fb);--mute:light-dark(#57556e,#a7a5be);--acc:light-dark(#6a2ee0,#c7b4ff);--line:light-dark(#e9e4f3,#3a3850);--panel:light-dark(#ffffff,#272635);--field:light-dark(#f2eefa,#201f2c);--band:light-dark(#ffffff,#15141d);--mag:light-dark(#c026b0,#ff4fd2);--warn:light-dark(#d9480f,#ff6b4a);--c-in:#3d7bff;--c-out:#f0457f;--c-save:#17a673;--c-worth:#8b5cf6;--t-in:light-dark(#2459d6,#6b9bff);--t-out:light-dark(#c92a62,#ff6b9a);--t-save:light-dark(#0f8058,#3fd39c);--in:light-dark(#2f6bff,#4f9dff);--sh:light-dark(0 6px 22px #7b55c81a,none);--grad:linear-gradient(90deg,#ff8a1f,#e83ad6 55%,#7b3ff2)}
+:root{color-scheme:light dark;--bg:light-dark(#f6f3fb,#1d1c27);--ink:light-dark(#1d1c27,#f4f2fb);--mute:light-dark(#57556e,#a7a5be);--acc:light-dark(#6a2ee0,#c7b4ff);--line:light-dark(#e9e4f3,#3a3850);--panel:light-dark(#ffffff,#272635);--field:light-dark(#f2eefa,#201f2c);--band:light-dark(#ffffff,#15141d);--mag:light-dark(#c026b0,#ff4fd2);--warn:light-dark(#d9480f,#ff6b4a);--c-in:#8a55ff;--g-in:linear-gradient(135deg,#a47bff,#6a2ee0);--g-out:linear-gradient(135deg,#ff8a1f,#e83ad6);--c-out:#ff8a1f;--c-save:#e83ad6;--c-worth:#5b6bff;--t-in:light-dark(#6a2ee0,#b392ff);--t-out:light-dark(#c2560a,#ffa24d);--t-save:light-dark(#b0169f,#ff6fe0);--in:light-dark(#6a2ee0,#9b6bff);--sh:light-dark(0 6px 22px #7b55c81a,none);--grad:linear-gradient(90deg,#ff8a1f,#e83ad6 55%,#7b3ff2)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 :root[data-theme=light]{color-scheme:light}
@@ -289,7 +289,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .prevbox h3{margin-bottom:10px}.pbl{margin:0;color:var(--mute);font-size:14px}.pbig{margin:0;font:700 34px/1.15 Poppins,system-ui,sans-serif;letter-spacing:-.5px}
 .plist{display:grid;gap:6px;margin:4px 0 6px}.pl{display:flex;justify-content:space-between;gap:10px;font-size:14px}.pl i,.sc i{white-space:nowrap;font-style:normal;font-size:11px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,currentColor 10%,transparent);margin-left:4px;opacity:.8}
 .pl.est{opacity:.85}.prevbox h4,#recur h4{margin:14px 0 6px;font-size:14px}.sc{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--gline,rgba(128,128,128,.18));font-size:14px}.sc .sd{min-width:3.6em;color:var(--mute)}.sc .sn{flex:1}.sc.ok{opacity:.6}
-.fvbar{display:flex;gap:2px;height:14px;border-radius:99px;overflow:hidden}.fvbar i{display:block;background:var(--c-out)}.fvbar i+i{opacity:.4}.fvleg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 4px;font-size:13px}
+.fvbar{display:flex;gap:2px;height:14px;border-radius:99px;overflow:hidden}.fvbar i{display:block;background:var(--g-out)}.fvbar i+i{opacity:.4}.fvleg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 4px;font-size:13px}
 .rc{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--gline,rgba(128,128,128,.18))}.rc>div{flex:1;min-width:0}.rc small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.rc .ra{font-weight:600;white-space:nowrap}.rc .rx{min-height:0;padding:4px 9px}.rq{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px;color:var(--mute)}.rq button{min-height:0;padding:3px 12px;font-size:13px}
 .bdg{font-size:11px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--c-out) 14%,transparent);font-weight:500}
 .danger{color:var(--t-out)!important}
@@ -309,7 +309,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .tabs a.on svg{stroke:url(#tgrad)}
 .pie path{stroke:var(--panel);stroke-width:2.5;stroke-linejoin:round}
 </style>
-<script src="head.js?v=conti-v60"></script>
+<script src="head.js?v=conti-v61"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="cgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient><linearGradient id="tgrad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs></svg>
@@ -534,13 +534,13 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 22:55. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 23:05. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Annulla</button></div>
 
-<script src="app.js?v=conti-v60"></script>
+<script src="app.js?v=conti-v61"></script>
 <div id="tipBox"></div>
 </body>
 </html>
