@@ -740,7 +740,8 @@ function renderAnalysis(){if(!$('#anaBox'))return;const ms=aMonths(),T=spendTx(m
   const big=T.reduce((m,t)=>!m||ct(t.importo)>ct(m.importo)?t:m,null);
   const mvals=ms.map(m=>[m,spendTx([m],true).reduce((a,t)=>a+ct(t.importo),0)]).filter(x=>x[1]);const mTop=mvals.reduce((a,x)=>!a||x[1]>a[1]?x:a,null);const nMd=Math.max(1,mvals.length);
   $('#aSum').innerHTML=!T.length?'':nM===1?`A ${esc(mLab(ms[0]))} hai speso <b>${fm(tot)}</b> in ${T.length} pagamenti${inc?`, cioè il ${Math.round(Math.max(0,tot-rfT)/inc*100)}% di quello che è entrato`:''}.${rfNote}`:`In questi ${nMd} ${nMd===1?'mese':'mesi'} hai speso <b>${fm(tot)}</b>, in media <b>${fm(tot/nMd)}</b> al mese${mTop&&nMd>1?`. Il mese più caro è stato ${esc(mLab(mTop[0]))}`:''}.${rfNote}`;
-  $('#aKpi').innerHTML=(nM>1?[['Totale speso',fm(tot)],['Media al mese',fm(tot/nMd)],['Mese più caro',mTop?cap(MNL[+mTop[0].slice(5)-1]):'—'],['Delle entrate',inc?Math.round(tot/inc*100)+'%':'—']]:[['Totale speso',fm(tot)],['Al giorno',fm(tot/days)],['Pagamenti',String(T.length)],['Delle entrate',inc?Math.round(tot/inc*100)+'%':'—']]).map(([a,b])=>`<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join('');
+  const pIn=inc?Math.round(tot/inc*100)+'%':'<span class="na">nessuna entrata</span>';
+  $('#aKpi').innerHTML=(nM>1?[['Totale speso',fm(tot)],['Media al mese',fm(tot/nMd)],['Delle entrate',pIn]]:[['Totale speso',fm(tot)],['Al giorno',fm(tot/days)],['Delle entrate',pIn]]).map(([a,b])=>`<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join('');
   if(!T.length){for(const id of ['#aPie','#aShop','#aAcc','#aDow'])$(id).innerHTML='<p class="empty">Nessuna spesa in questo periodo.</p>';$('#aIns').innerHTML='';renderTrend(ms);return}
   // categorie
   const bc={};for(const t of T){const c=t.categoria||'Altro';bc[c]=(bc[c]||0)+ct(t.importo)}let cats=Object.entries(bc).sort((a,b)=>b[1]-a[1]).map(([n,v])=>({n,v,c:colOf(n)}));
@@ -858,7 +859,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='12 dic 2026, 00:25';
+const APPV='12 dic 2026, 00:45';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};

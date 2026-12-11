@@ -322,8 +322,35 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .tabs a.on svg{stroke:url(#tgrad)}
 .pie path{stroke:var(--panel);stroke-width:2.5;stroke-linejoin:round}
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .tabs::before{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201024%201024%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ff8a1f%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23e83ad6%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237b3ff2%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d%3D%22M720%20330%20A%20270%20270%200%201%200%20720%20694%22%20fill%3D%22none%22%20stroke%3D%22url%28%23g%29%22%20stroke-width%3D%22130%22%20stroke-linecap%3D%22round%22/%3E%3Ccircle%20cx%3D%22765%22%20cy%3D%22512%22%20r%3D%2264%22%20fill%3D%22%231d1c27%22/%3E%3C/svg%3E")}}
+
+/* iPhone e iPad: stessa griglia del desktop, 16 px ovunque */
+@media(max-width:1023px){
+ .band{padding-left:16px!important;padding-right:16px!important}
+ .top{padding-bottom:0!important}.top .wrap{row-gap:16px!important}
+ .view>.band{padding-top:16px!important;padding-bottom:0!important}
+ .view>.band>.wrap>h1:first-child,.view>.band>.wrap>h2:first-child{margin-top:0!important}
+ .hero,.hero>.figs,.figs,.grid2,.kpis,.agrid,.tots{gap:16px!important}
+ .kpis{margin-bottom:16px!important}.kpis>.kpi:first-child:nth-last-child(3){grid-column:1/-1}
+ .view .wrap>.seg,.view .wrap>.anav,.view .wrap>.chips,.view .wrap>.filters,.view .wrap>.asum,.view .wrap>.rng{margin-bottom:16px!important}
+ .view .wrap>h2{margin-bottom:16px!important}
+ .tots{margin:0 0 8px!important}#resCnt{margin:0 0 16px!important}
+ .risp>.panel+.panel,.risp>.panel+details,.risp>details+.panel{margin-top:16px!important}
+}
+@media(max-width:700px){
+ .tabs{left:16px!important;right:16px!important;bottom:max(16px,env(safe-area-inset-bottom))!important}
+ body{padding-bottom:calc(66px + 16px + max(16px,env(safe-area-inset-bottom)))!important}
+ .top{padding-top:calc(env(safe-area-inset-top) + 16px)!important}.view .wrap>.row:last-child{margin-bottom:0}
+}
+/* Spese: torta più grande, riquadri in alto allineati alle colonne sotto */
+.pie svg{width:min(100%,250px);height:auto;aspect-ratio:1}
+#aSum{display:none!important}.row:has(>#more[hidden]){display:none}
+.kpi .na{font-size:16px;font-weight:600;color:var(--mute)}
+@media(min-width:1024px){
+ .kpis,.agrid{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))!important}
+ .pie svg{width:min(100%,280px)}
+}
 </style>
-<script src="head.js?v=conti-v68"></script>
+<script src="head.js?v=conti-v69"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="cgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient><linearGradient id="tgrad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs></svg>
@@ -548,13 +575,13 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 12 dic 2026, 00:25. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 12 dic 2026, 00:45. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Annulla</button></div>
 
-<script src="app.js?v=conti-v68"></script>
+<script src="app.js?v=conti-v69"></script>
 <div id="tipBox"></div>
 </body>
 </html>
