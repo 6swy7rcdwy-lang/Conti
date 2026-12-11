@@ -335,9 +335,9 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
         <h2>Importa un estratto conto</h2>
         <p class="note" style="margin:-6px 0 14px">L'app legge i PDF, crea i conti, smista ogni movimento nella sua categoria e controlla che i totali tornino con quelli del PDF.</p>
         <div class="drop" id="drop">
-          <p>Estratti conto, carte, bollette, Telepass, abbonamenti.<br>Puoi sceglierne tanti insieme: li importo tutti io, senza controlli da fare.</p>
+          <p>Estratti conto, carte, bollette, Telepass, abbonamenti. Anche i file CSV scaricati da qualsiasi banca.<br>Puoi sceglierne tanti insieme: li importo tutti io, senza controlli da fare.</p>
           <label for="pdfIn"><span class="pill gbtn">Importa PDF</span></label>
-          <input type="file" id="pdfIn" accept="application/pdf,.pdf,.csv" multiple hidden>
+          <input type="file" id="pdfIn" accept="application/pdf,.pdf,.csv,text/csv" multiple hidden>
           <p id="aiNote" style="font-size:13px"></p>
         </div>
         <div id="imports"></div>
@@ -507,7 +507,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 16:35. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 16:55. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -986,13 +986,13 @@ function verify(j){const t=j.text||'';if(!t)return{st:'na'};const on=j.items;con
   if(j.kind==='telepass'){m=t.match(/importo totale[^\d\n]{0,40}?([\d.]+,\d{2})/i);if(m)return res(C(m[1]),O-I,'il totale')}
   m=t.match(/saldo (?:finale|contabile finale|disponibile finale|al \d{1,2}[\/.]\d{1,2}[\/.]\d{2,4})[^\d\n-]{0,30}(-?[\d.]+,\d{2})/i);if(m&&j.open)return res(C(m[1]),ct(j.open)+I-O,'il saldo finale');
   return{st:'na'}}
-async function handleFiles(files){for(const f of files){if(/\.csv$/i.test(f.name)){importCsv(f);continue}
-  const job={id:nid(),file:f,name:f.name,status:'Leggo il PDF…',items:[],acc:''};imports.unshift(job);renderImports();
-  try{const bytes=new Uint8Array(await f.arrayBuffer());job.bytes=bytes;
-    let res=null,text='';
+async function handleFiles(files){for(const f of files){const isCsv=/\.(csv|txt)$/i.test(f.name)||/csv/i.test(f.type);
+  const job={id:nid(),file:f,name:f.name,status:isCsv?'Leggo il CSV…':'Leggo il PDF…',items:[],acc:''};imports.unshift(job);renderImports();
+  try{let res=null,text='';
+    if(isCsv)res=csvParse(await f.text(),f.name);else{const bytes=new Uint8Array(await f.arrayBuffer());job.bytes=bytes;
     if(getKey()){job.status='Lettura intelligente in corso… (può servire un minuto)';renderImports();
       try{res=await aiRead(bytes)}catch(e){job.warn='Lettura con la chiave API non riuscita ('+e.message+'): ho usato la lettura automatica, controlla le righe.'}}
-    if(!res){job.status='Leggo il PDF…';renderImports();const pr=await pdfRead(bytes,0);text=pr.text;job.text=text;if(!text.replace(/---.*---/g,'').trim())throw new Error('Il PDF sembra una scansione senza testo: per leggerlo serve la lettura più precisa (Conti, poi Altre opzioni).');res=fallbackParse(text,pr.rows);job.simple=true}
+    if(!res){job.status='Leggo il PDF…';renderImports();const pr=await pdfRead(bytes,0);text=pr.text;job.text=text;if(!text.replace(/---.*---/g,'').trim())throw new Error('Il PDF sembra una scansione senza testo: per leggerlo serve la lettura più precisa (Conti, poi Altre opzioni).');res=fallbackParse(text,pr.rows);job.simple=true}}
     job.kind=String(res.kind||'');job.issuer=String(res.issuer||'');job.period=String(res.period||'');job.hint=String(res.account_hint||res.issuer||'').slice(0,60);const ob=typeof res.opening_balance==='number'?res.opening_balance:parseAmt(res.opening_balance);job.open=isFinite(ob)?ob:0;job.openKnown=isFinite(ob)&&res.opening_balance!=null;
     const m=S.acc.find(a=>job.hint&&(a.nome.toLowerCase().includes(job.hint.toLowerCase())||job.hint.toLowerCase().includes(a.nome.toLowerCase())));job.acc=m?m.id:'new';
     job.items=(Array.isArray(res.items)?res.items:[]).map(x=>{const tipo=x.type==='in'?'entrata':'uscita';const desc=String(x.desc||'').slice(0,120);const amt=Math.abs(+x.amount||parseAmt(x.amount)||0);let cat=String(x.category||'');const rule=S.rule.find(r=>r.chiave===mkey(desc));if(rule)cat=rule.categoria;else if(!cat)cat=guessCat(desc,tipo);return{id:nid(),data:toISO(x.date)||today(),tipo,importo:amt,descrizione:desc,categoria:cat,on:amt>0}}).filter(x=>x.importo>0);
@@ -1004,7 +1004,7 @@ function renderImports(){const opts=j=>S.acc.map(a=>`<option value="${esc(a.id)}
   const cats=[...new Set([...CAT_OUT,...CAT_IN,'Giroconto',...S.tx.map(t=>t.categoria)])].filter(Boolean);
   const A=accBy();const fin=imports.filter(j=>j.done||j.error).length;
   $('#imports').innerHTML=(fin>1?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" data-clear="1" style="min-height:0">Pulisci elenco</button></div>`:'')+imports.map(j=>j.done?`<div class="imp done" data-j="${j.id}"><div class="dh"><span class="ok">✓</span><div style="min-width:0"><b>${esc(A[j.done.acc]?.nome||j.name)}</b><small>${esc(j.name)}</small></div></div>
-   <p class="meta" style="margin:8px 0 4px">${j.done.already?'Questo PDF era già stato importato: nessun movimento nuovo':`${j.done.n} moviment${j.done.n===1?'o':'i'} importat${j.done.n===1?'o':'i'}`}${j.done.dup&&!j.done.already?` · ${j.done.dup} già presenti, saltati`:''}${j.done.already?'':` · entrate ${fm(j.done.inc)} · uscite ${fm(j.done.out)}`}</p>${j.done.already?'':j.done.chk.st==='ok'?`<p class="chk ok">✓ ${esc(j.done.chk.msg)}</p>`:j.done.chk.st==='ko'?`<p class="chk ko">⚠ ${esc(j.done.chk.msg)}</p>`:`<p class="chk">Questo PDF non riporta totali da confrontare</p>`}
+   <p class="meta" style="margin:8px 0 4px">${j.done.already?(/\.(csv|txt)$/i.test(j.name)?'Questo CSV':'Questo PDF')+' era già stato importato: nessun movimento nuovo':`${j.done.n} moviment${j.done.n===1?'o':'i'} importat${j.done.n===1?'o':'i'}`}${j.done.dup&&!j.done.already?` · ${j.done.dup} già presenti, saltati`:''}${j.done.already?'':` · entrate ${fm(j.done.inc)} · uscite ${fm(j.done.out)}`}</p>${j.done.already?'':j.done.chk.st==='ok'?`<p class="chk ok">✓ ${esc(j.done.chk.msg)}</p>`:j.done.chk.st==='ko'?`<p class="chk ko">⚠ ${esc(j.done.chk.msg)}</p>`:`<p class="chk">${/\.(csv|txt)$/i.test(j.name)?'Il CSV non ha totali da confrontare':'Questo PDF non riporta totali da confrontare'}</p>`}
    <div class="row" style="margin-top:8px"><button class="ghost" data-det="1">Vedi dettaglio</button>${j.done.already?'':'<button class="ghost" data-undo="1">Annulla import</button>'}</div></div>`:`<div class="imp" data-j="${j.id}"><h3>${esc(j.name)}</h3>`+(j.status?`<p class="meta">${esc(j.status)}</p>`:j.error?`<p class="msg">${esc(j.error)}</p><button data-x="1">Chiudi</button>`:
    `<p class="meta">${esc([j.kind,j.issuer,j.period].filter(Boolean).join(' · '))} · ${j.items.length} movimenti trovati${j.simple?' con la lettura semplice: controlla segni e categorie':''}</p>${j.warn?`<p class="msg">${esc(j.warn)}</p>`:''}${!j.items.length?`<p class="msg">Non ho riconosciuto movimenti in questo PDF. Premi "Copia il testo letto" e incollalo a chi ti aiuta con l'app, oppure attiva la lettura più precisa in Conti, poi Altre opzioni.</p><div class="row"><button data-copy="1">Copia il testo letto</button><button data-x="1">Scarta</button></div>`:`
    <label style="max-width:22em">Conto<select data-acc="1">${opts(j)}</select></label>
@@ -1024,15 +1024,38 @@ drop.addEventListener('drop',e=>handleFiles([...e.dataTransfer.files]));$('#pdfI
 function aiNote(){$('#aiNote').textContent=getKey()?'Lettura intelligente attiva con la tua chiave API: il PDF va solo ad Anthropic per la lettura.':'Lettura automatica: riconosce le righe con data e importo. Per una lettura più precisa vedi Conti, poi Altre opzioni.'}
 
 /* ---------- CSV / JSON ---------- */
-function csvRows(txt){const sep=(txt.split('\n')[0].match(/;/g)||[]).length>=(txt.split('\n')[0].match(/,/g)||[]).length?';':',';const rows=[];let row=[],f='',q=false;
-  for(let i=0;i<txt.length;i++){const c=txt[i];if(q){if(c==='"'&&txt[i+1]==='"'){f+='"';i++}else if(c==='"')q=false;else f+=c}else if(c==='"')q=true;else if(c===sep){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x.trim()))rows.push(row);row=[]}else f+=c}
-  row.push(f);if(row.some(x=>x.trim()))rows.push(row);return rows}
-async function importCsv(f){if(needFolder())return;const rows=csvRows(await f.text());if(rows.length<2)return toast('CSV vuoto');const h=rows[0].map(x=>x.trim().toLowerCase());const ix=n=>h.findIndex(x=>n.some(k=>x.includes(k)));
-  const iD=ix(['data']),iDe=ix(['descr','causale']),iA=ix(['importo','amount']),iC=ix(['categ']),iCo=ix(['conto']),iT=ix(['tipo']);if(iD<0||iA<0)return toast('Il CSV deve avere almeno le colonne data e importo');let n=0;
-  for(const r of rows.slice(1)){const v=parseAmt(r[iA]);if(!isFinite(v)||!v)continue;let tipo=iT>=0&&/entr|in/i.test(r[iT])?'entrata':iT>=0&&/giro/i.test(r[iT])?'giroconto':v>0&&iT<0?'entrata':'uscita';const desc=iDe>=0?r[iDe].trim():'';
-    let accName=iCo>=0?r[iCo].trim():'';let a=S.acc.find(x=>x.nome.toLowerCase()===accName.toLowerCase())||(!accName&&S.acc[0]);if(!a){a={id:nid(),nome:accName||'Conto importato',tipo:'corrente',saldoIniziale:0};S.acc.push(a)}
-    S.tx.push(normTx({data:toISO(r[iD]),tipo,importo:Math.abs(v),descrizione:desc,categoria:iC>=0&&r[iC].trim()?r[iC].trim():guessCat(desc,tipo),conto:a.id}));n++}
-  save('tx');save('acc');renderAll();toast(`Importati ${n} movimenti da ${f.name}`)}
+const CSV_BANKS=[['bper','BPER'],['revolut','Revolut'],['bcc','BCC'],['intesa','Intesa Sanpaolo'],['unicredit','UniCredit'],['fineco','Fineco'],['n26','N26'],['hype','Hype'],['poste','Poste'],['bancoposta','BancoPosta'],['bnl','BNL'],['mediolanum','Mediolanum'],['ing','ING'],['credem','Credem'],['mps','MPS'],['paypal','PayPal'],['satispay','Satispay'],['widiba','Widiba'],['bancobpm','Banco BPM'],['sella','Banca Sella'],['wise','Wise']];
+const csvAmt=s=>{s=String(s??'').replace(/[A-Za-z€$£\s]/g,'');const neg=/^\(.*\)$/.test(s);const v=parseAmt(s.replace(/[()]/g,''));return neg?-v:v};
+const csvDate=s=>{const d=toISO(s);if(d)return d;const m=String(s||'').toLowerCase().match(/(\d{1,2})\s+([a-zà-ù]{3})[a-zà-ù]*\.?\s+(\d{4})/);return m&&MONS[m[2]]?`${m[3]}-${p2(MONS[m[2]])}-${p2(m[1])}`:''};
+function csvParse(txt,fname){txt=txt.replace(/^﻿/,'');const first=txt.split(/\r?\n/).find(l=>/data|date/i.test(l))||txt.split('\n')[0];
+  const sep=[';',',','\t','|'].map(c=>[c,first.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[];let row=[],f='',q=false;for(let i=0;i<txt.length;i++){const c=txt[i];if(q){if(c==='"'&&txt[i+1]==='"'){f+='"';i++}else if(c==='"')q=false;else f+=c}else if(c==='"')q=true;else if(c===sep){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x.trim()))rows.push(row);row=[]}else f+=c}
+  row.push(f);if(row.some(x=>x.trim()))rows.push(row);
+  const low=r=>r.map(x=>String(x).trim().toLowerCase());
+  const hi=rows.findIndex(r=>{const h=low(r);return h.some(x=>/^(data|date|started date|completed date|data operazione|data contabile|data valuta|giorno)/.test(x))&&h.some(x=>/importo|amount|ammontare|entrate|uscite|dare|avere|addebit|accredit|debit|credit|movimento/.test(x))});
+  if(hi<0)throw new Error('Non trovo le colonne con data e importo. Servono almeno una colonna "Data" e una "Importo" (o "Entrate" e "Uscite").');
+  const h=low(rows[hi]);const col=(...re)=>{for(const r of re){const i=h.findIndex(x=>r.test(x));if(i>=0)return i}return -1};
+  const iD=col(/^data (operazione|contabile)/,/^started date/,/^completed date/,/^data$/,/^date$/,/^data/,/date/,/giorno/);
+  const iDe=col(/^descrizione( operazione)?$/,/^description$/,/causale|descr|dettagl|operazione|beneficiar|esercente|merchant|controparte|narrative|memo|note/);
+  const iIn=col(/^entrate$/,/^avere$/,/accredit/,/^credit/,/importo entrate/,/^in$/);
+  const iOut=col(/^uscite$/,/^dare$/,/addebit/,/^debit/,/importo uscite/,/^out$/);
+  const iA=col(/^importo$/,/^amount$/,/^ammontare$/,/importo/,/amount/,/movimento/);
+  const iFee=col(/^fee$/,/commission/);const iSt=col(/^state$/,/^stato$/);const iT=col(/^tipo$/,/^type$/,/segno/);const iCo=col(/^conto$/,/^account$/,/^product$/);const iCat=col(/^categoria$/,/^category$/);
+  if(iD<0||(iA<0&&iIn<0&&iOut<0))throw new Error('Non trovo le colonne con data e importo.');
+  const hay=(fname+' '+rows.slice(0,hi+1).flat().join(' ')).toLowerCase();
+  let issuer=(CSV_BANKS.find(([k])=>new RegExp('(^|[^a-z])'+k+'([^a-z]|$)').test(hay))||[])[1]||'';
+  if(!issuer&&h.includes('started date')&&h.includes('product'))issuer='Revolut';
+  const items=[];
+  for(const r of rows.slice(hi+1)){const data=csvDate(r[iD]);if(!data)continue;if(iSt>=0&&/revert|declin|pending|annullat|rifiutat/i.test(r[iSt]||''))continue;
+    let v;if(iIn>=0||iOut>=0){const a=iIn>=0?Math.abs(csvAmt(r[iIn])||0):0,b=iOut>=0?Math.abs(csvAmt(r[iOut])||0):0;v=a-b;if(!a&&!b&&iA>=0)v=csvAmt(r[iA])}else v=csvAmt(r[iA]);
+    if(!isFinite(v)||!v)continue;if(iT>=0&&/^(d|dare|addebito|uscita|debit|-)$/i.test(String(r[iT]).trim()))v=-Math.abs(v);if(iT>=0&&/^(a|avere|accredito|entrata|credit|\+)$/i.test(String(r[iT]).trim()))v=Math.abs(v);
+    const fee=iFee>=0?Math.abs(csvAmt(r[iFee])||0):0;const desc=(iDe>=0?String(r[iDe]):'').replace(/\s+/g,' ').trim().slice(0,120)||'Movimento';
+    items.push({date:data,desc,type:v>0?'in':'out',amount:Math.abs(v),category:iCat>=0?String(r[iCat]||'').trim():''});
+    if(fee)items.push({date:data,desc:'Commissione '+desc.slice(0,60),type:'out',amount:fee,category:'Tasse'})}
+  const accN=iCo>=0?[...new Set(rows.slice(hi+1).map(r=>String(r[iCo]||'').trim()).filter(Boolean))]:[];
+  const hint=issuer||(accN.length===1&&!/^current|^savings$/i.test(accN[0])?accN[0]:'')||fname.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ').replace(/\b\d[\d ]*\b/g,'').replace(/\b(movimenti|estratto|conto|export|lista|elenco|transazioni|transactions|statement)\b/gi,'').replace(/\s+/g,' ').trim().slice(0,40);
+  const ds=items.map(x=>x.date).sort();
+  return{kind:/carta|card/i.test(hay)?'carta':'csv',issuer,period:ds.length?dLab(ds[0])+' – '+dLab(ds.at(-1)):'',account_hint:hint||'Conto importato',items}}
 async function openJson(files){const N={acc:[],tx:[],bud:[],rule:[],doc:[]};let ok=0;for(const f of files){const k=Object.keys(FILES).find(k=>f.name.toLowerCase().startsWith(FILES[k][0].replace('.json','')));if(!k)continue;try{N[k]=readList(await f.text(),k);ok++}catch(e){toast(f.name+': '+e.message)}}
   if(!ok)return toast('Nessun file riconosciuto: usa conti.json, movimenti.json, budget.json, regole.json, documenti.json');S=N;normAll();mode='local';dirty=false;persist();if(dirH)for(const k in FILES)writeFile(k);renderAll();toast(`Aperti ${ok} file`)}
 const mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1206,7 +1229,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='11 dic 2026, 16:35';
+const APPV='11 dic 2026, 16:55';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
