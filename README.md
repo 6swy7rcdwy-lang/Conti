@@ -21,6 +21,7 @@ node tests/run.js causali csv # solo alcune
 - `causali`: 77 causali di banche diverse e la categoria attesa.
 - `scenari`: giroconti tra conti propri, rimborsi, investimenti, spese fisse.
 - `csv`: import di CSV in formato Fineco e N26.
+- `banche`: file CSV ed Excel nei formati di Intesa Sanpaolo, UniCredit, BancoPosta, BPER, Banco BPM, ING, Hype, Fineco, Credem e carte; PDF di banche non ancora tarate (colonne Dare/Avere, importi con segno, Entrate/Uscite).
 - `sicurezza`: codice nascosto nelle causali, file strani, Content-Security-Policy, nessun sito esterno.
 - `sync`: sincronizzazione cifrata, PDF nell'account, chiave di recupero e password dimenticata, con un finto Supabase.
 - `layout`: spaziature di 16 px su iPhone e PC.

@@ -23,7 +23,7 @@ const CAT_IN=['Stipendio','Rimborsi','Interessi','Affitti incassati','Altre entr
 const COL={Giroconto:'#8b8aa3',Casa:'#7b3ff2',Spesa:'#ff8a1f',Bollette:'#e83ad6',Trasporti:'#5b6bff',Ristoranti:'#ff5a6e',Abbonamenti:'#b14cff',Salute:'#8fa2ff',Svago:'#ffb020',Shopping:'#ff4fa3',Viaggi:'#a48bff',Regali:'#f07be0',Tasse:'#8b8aa3','Rate e prestiti':'#d9480f',Contanti:'#c9a0ff',Investimenti:'#c04de8',Rimborsi:'#8a55ff','Cura personale':'#ff7ab8',Interessi:'#9b6bff',Stipendio:'#8a55ff','Altre entrate':'#b392ff','Affitti incassati':'#6a2ee0',Altro:'#6f6e86'};
 const colOf=c=>COL[c]||(()=>{const h=[...String(c)].reduce((h,ch)=>(h*31+ch.charCodeAt(0))>>>0,7);return`hsl(${[18,32,345,325,300,280,262,245][h%8]} ${78+h%12}% ${58+(h>>4)%10}%)`})();
 const ATYPES={corrente:'Conto corrente',carta:'Carta di credito',contanti:'Contanti',risparmio:'Risparmio',investimenti:'Investimenti',telepass:'Telepass / prepagata'};
-const KW=[['Acquisto casa',/compravendita|rogito|saldo prezzo|estinzione anticipata/],['Mutuo e prestiti',/erogaz|netto ricavo|stipula (del )?mutuo|accensione (mutuo|finanziam|prestit)/],['Rate e prestiti',/rata (del )?(mutuo|finanziam|prestit)|rimborso (finanziament|prestit)|findomestic|\bagos\b|compass banca|cofidis|santander consumer|younited|klarna|scalapay|\bfloa\b|pagamento in 3 rate|rateizzaz|piano di rientro/],['Regali',/\bregal[oi]\b/],['Abbonamenti',/itunes|netflix|spotify|disney|prime video|amazon prime|dazn|now tv|\bsky\b|apple\.com|icloud|google one|youtube|abbonament|audible|chatgpt|claude\.ai/],['Bollette',/enel|acea|a2a|hera|iren|edison|plenitude|sorgenia|e\.on|\btim\b|telecom|vodafone|wind ?tre|iliad|fastweb|bollett|fornitura|\bluce\b|\bgas\b|acqua|tari\b/],['Trasporti',/\beni\d*\b|enilive|telepass|autostrad|pedagg|trenitalia|italo|\batm\b|atac|benzin|carbur|\bq8\b|tamoil|esso|\bip\b|parcheg|easypark|uber|taxi|free ?now|unipol ?move|autoripar|officina|gommist|carrozzer|meccanic|revisione auto/],['Spesa',/esselunga|coop|conad|carrefour|lidl|eurospin|\bpam\b|despar|aldi|penny|\biper\b|supermerc|tigros|famila|bennet|crai/],['Ristoranti',/birr|\bpub\b|gelat|pasticc|panific|focacc|ristor|pizzer|\bbar\b|caff|sushi|trattor|osteria|mcdonald|burger|deliveroo|glovo|just ?eat|maltus|birrific|enotec/],['Salute',/farmac|medic|ospedal|dentist|ticket sanit|analisi|palestra/],['Casa',/affitto|condomin|mutuo|ikea|leroy|brico|ferrament/],['Svago',/cinema|teatro|museo|concert|ticketone|vertical|arrampic|libreri|feltrinelli/],['Shopping',/amazon|zalando|decathlon|zara|mediaworld|unieuro|woopcase/],['Viaggi',/booking|airbnb|ryanair|easyjet|ita airways|hotel|ostello|hostel/],['Cura personale',/parrucch|barbier|hair|estetist|nail|profumer/],['Tasse',/f24|agenzia entrate|imposta|bollo|commission|canone (conto|carta)|spese (transazioni|tenuta)/],['Stipendio',/stipend|emolument|retribuz/],['Giroconto',/giroconto|saldo carta|addebito carta|ricarica|pagamento utilizzo carte|addebito in c\/c|pocket|salvadanaio|accredita settimana/]];
+const KW=[['Acquisto casa',/compravendita|rogito|saldo prezzo|estinzione anticipata/],['Mutuo e prestiti',/erogaz|netto ricavo|stipula (del )?mutuo|accensione (mutuo|finanziam|prestit)/],['Rate e prestiti',/rata (del )?(mutuo|finanziam|prestit)|rimborso (finanziament|prestit)|findomestic|\bagos\b|compass banca|cofidis|santander consumer|younited|klarna|scalapay|\bfloa\b|pagamento in 3 rate|rateizzaz|piano di rientro/],['Regali',/\bregal[oi]\b/],['Abbonamenti',/itunes|netflix|spotify|disney|prime video|amazon prime|dazn|now tv|\bsky\b|apple\.com|icloud|google one|youtube|abbonament|audible|chatgpt|claude\.ai/],['Bollette',/enel|acea|a2a|hera|iren|edison|plenitude|sorgenia|e\.on|\btim\b|telecom|vodafone|wind ?tre|iliad|fastweb|bollett|fornitura|\bluce\b|\bgas\b|acqua|tari\b/],['Trasporti',/\beni\d*\b|enilive|telepass|autostrad|pedagg|trenitalia|italo|\batm\b|atac|benzin|carbur|\bq8\b|tamoil|esso|\bip\b|parcheg|easypark|uber|taxi|free ?now|unipol ?move|autoripar|officina|gommist|carrozzer|meccanic|revisione auto/],['Spesa',/esselunga|coop|conad|carrefour|lidl|eurospin|\bpam\b|despar|aldi|penny|\biper\b|supermerc|tigros|famila|bennet|crai/],['Ristoranti',/autogrill|chef express|old wild west|roadhouse|starbucks|kfc|poke|kebab|tavola calda|rosticc|birr|\bpub\b|gelat|pasticc|panific|focacc|ristor|pizzer|\bbar\b|caff|sushi|trattor|osteria|mcdonald|burger|deliveroo|glovo|just ?eat|maltus|birrific|enotec/],['Salute',/farmac|medic|ospedal|dentist|ticket sanit|analisi|palestra/],['Casa',/affitto|condomin|mutuo|ikea|leroy|brico|ferrament/],['Svago',/cinema|teatro|museo|concert|ticketone|vertical|arrampic|libreri|feltrinelli/],['Shopping',/amazon|zalando|decathlon|zara|mediaworld|unieuro|woopcase/],['Viaggi',/booking|airbnb|ryanair|easyjet|ita airways|hotel|ostello|hostel/],['Cura personale',/parrucch|barbier|hair|estetist|nail|profumer/],['Tasse',/f24|agenzia entrate|imposta|bollo|commission|canone (conto|carta)|spese (transazioni|tenuta)/],['Stipendio',/stipend|emolument|retribuz/],['Giroconto',/giroconto|saldo carta|addebito carta|ricarica|pagamento utilizzo carte|addebito in c\/c|pocket|salvadanaio|accredita settimana/]];
 const STOP=new Set('pagamento pos carta addebito sdd bonifico favore del della presso per con data valuta operazione nr num rif sepa direct debit acquisto mastercard visa contactless'.split(' '));
 const mkey=d=>String(d||'').toLowerCase().replace(/[^a-zà-ù ]/g,' ').split(/\s+/).filter(w=>w.length>2&&!STOP.has(w)).slice(0,2).join(' ');
 const ruleKey=d=>{const m=merch(d);return m&&m!=='Altro'?'m:'+m.toLowerCase():mkey(d)};const ruleFor=d=>{const a=ruleKey(d),b=mkey(d);return S.rule.find(x=>x.chiave===a)||(b?S.rule.find(x=>x.chiave===b):null)};
@@ -614,10 +614,10 @@ function verify(j){const t=j.text||'';if(!t)return{st:'na'};const on=j.items;con
   if(j.kind==='telepass'){m=t.match(/importo totale[^\d\n]{0,40}?([\d.]+,\d{2})/i);if(m)return res(C(m[1]),O-I,'il totale')}
   m=t.match(/saldo (?:finale|contabile finale|disponibile finale|al \d{1,2}[\/.]\d{1,2}[\/.]\d{2,4})[^\d\n-]{0,30}(-?[\d.]+,\d{2})/i);if(m&&j.open)return res(C(m[1]),ct(j.open)+I-O,'il saldo finale');
   return{st:'na'}}
-async function handleFiles(files){for(const f of files){const isCsv=/\.(csv|txt)$/i.test(f.name)||/csv/i.test(f.type);
-  const job={id:nid(),file:f,name:f.name,status:isCsv?'Leggo il CSV…':'Leggo il PDF…',items:[],acc:''};imports.unshift(job);renderImports();
+async function handleFiles(files){for(const f of files){const isCsv=/\.(csv|txt|xlsx?)$/i.test(f.name)||/csv|spreadsheet|excel/i.test(f.type);
+  const job={id:nid(),file:f,name:f.name,status:isCsv?(/\.xlsx?$/i.test(f.name)?'Leggo il file Excel…':'Leggo il CSV…'):'Leggo il PDF…',items:[],acc:''};imports.unshift(job);renderImports();
   try{let res=null,text='';
-    if(isCsv)res=csvParse(await f.text(),f.name);else{const bytes=new Uint8Array(await f.arrayBuffer());job.bytes=bytes;
+    if(isCsv)res=await sheetParse(f);else{const bytes=new Uint8Array(await f.arrayBuffer());job.bytes=bytes;
     if(getKey()){job.status='Lettura intelligente in corso… (può servire un minuto)';renderImports();
       try{res=await aiRead(bytes)}catch(e){job.warn='Lettura con la chiave API non riuscita ('+e.message+'): ho usato la lettura automatica, controlla le righe.'}}
     if(!res){job.status='Leggo il PDF…';renderImports();const pr=await pdfRead(bytes,0);text=pr.text;job.text=text;if(!text.replace(/---.*---/g,'').trim())throw new Error('Il PDF sembra una scansione senza testo: per leggerlo serve la lettura più precisa (Conti, poi Altre opzioni).');res=fallbackParse(text,pr.rows);job.simple=true}}
@@ -652,26 +652,52 @@ drop.addEventListener('drop',e=>handleFiles([...e.dataTransfer.files]));$('#pdfI
 function aiNote(){$('#aiNote').textContent=getKey()?'Lettura intelligente attiva con la tua chiave API: il PDF va solo ad Anthropic per la lettura.':''}
 
 /* ---------- CSV / JSON ---------- */
-const CSV_BANKS=[['bper','BPER'],['revolut','Revolut'],['bcc','BCC'],['intesa','Intesa Sanpaolo'],['unicredit','UniCredit'],['fineco','Fineco'],['n26','N26'],['hype','Hype'],['poste','Poste'],['bancoposta','BancoPosta'],['bnl','BNL'],['mediolanum','Mediolanum'],['ing','ING'],['credem','Credem'],['mps','MPS'],['paypal','PayPal'],['satispay','Satispay'],['widiba','Widiba'],['bancobpm','Banco BPM'],['sella','Banca Sella'],['wise','Wise']];
-const csvAmt=s=>{s=String(s??'').replace(/[A-Za-z€$£\s]/g,'');const neg=/^\(.*\)$/.test(s);const v=parseAmt(s.replace(/[()]/g,''));return neg?-v:v};
-const csvDate=s=>{const d=toISO(s);if(d)return d;const m=String(s||'').toLowerCase().match(/(\d{1,2})\s+([a-zà-ù]{3})[a-zà-ù]*\.?\s+(\d{4})/);return m&&MONS[m[2]]?`${m[3]}-${p2(MONS[m[2]])}-${p2(m[1])}`:''};
+const CSV_BANKS=[['isybank','Isybank'],['postepay','Postepay'],['buddybank','Buddybank'],['webank','Webank'],['chebanca','CheBanca!'],['illimity','illimity'],['bbva','BBVA'],['nexi','Nexi'],['american express','American Express'],['amex','American Express'],['credit agricole','Crédit Agricole'],['deutsche bank','Deutsche Bank'],['banco bpm','Banco BPM'],['banca mediolanum','Mediolanum'],['monte dei paschi','MPS'],['bper','BPER'],['revolut','Revolut'],['bcc','BCC'],['intesa','Intesa Sanpaolo'],['unicredit','UniCredit'],['fineco','Fineco'],['n26','N26'],['hype','Hype'],['bancoposta','BancoPosta'],['poste','Poste'],['bnl','BNL'],['mediolanum','Mediolanum'],['ing','ING'],['credem','Credem'],['mps','MPS'],['paypal','PayPal'],['satispay','Satispay'],['widiba','Widiba'],['bancobpm','Banco BPM'],['sella','Banca Sella'],['wise','Wise']];
+const csvAmt=s=>{s=String(s??'').replace(/[A-Za-z€$£\s]/g,'');const neg=/^\(.*\)$/.test(s)||/\d-$/.test(s);const v=parseAmt(s.replace(/[()]/g,'').replace(/(\d)-$/,'$1').replace(/^\+/,''));return neg?-Math.abs(v):v};
+const csvDate=s=>{const t=String(s??'').trim();if(/^\d{5}(\.\d+)?$/.test(t)&&+t>30000&&+t<80000){const d=new Date(Date.UTC(1899,11,30)+Math.floor(+t)*864e5);return d.toISOString().slice(0,10)}const d=toISO(s);if(d)return d;const m=String(s||'').toLowerCase().match(/(\d{1,2})\s+([a-zà-ù]{3})[a-zà-ù]*\.?\s+(\d{4})/);return m&&MONS[m[2]]?`${m[3]}-${p2(MONS[m[2]])}-${p2(m[1])}`:''};
+/* Excel (.xlsx): è uno zip di file XML. Leggo il primo foglio senza librerie esterne. */
+async function unzipEntries(bytes){const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);let e=bytes.length-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('Il file Excel non è leggibile.');
+  const n=dv.getUint16(e+10,true);let o=dv.getUint32(e+16,true);const out={};
+  for(let i=0;i<n;i++){if(dv.getUint32(o,true)!==0x02014b50)break;const meth=dv.getUint16(o+10,true),csz=dv.getUint32(o+20,true),nl=dv.getUint16(o+28,true),xl=dv.getUint16(o+30,true),cl=dv.getUint16(o+32,true),lo=dv.getUint32(o+42,true);
+    const name=td_.decode(bytes.subarray(o+46,o+46+nl));out[name]={meth,csz,lo};o+=46+nl+xl+cl}
+  return async name=>{const z=out[name];if(!z)return null;const l=z.lo;const data=bytes.subarray(l+30+dv.getUint16(l+26,true)+dv.getUint16(l+28,true),l+30+dv.getUint16(l+26,true)+dv.getUint16(l+28,true)+z.csz);
+    if(z.meth===0)return td_.decode(data);if(z.meth!==8)throw new Error('Il file Excel usa una compressione che non conosco.');
+    return td_.decode(new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()))}}
+async function xlsxRows(bytes){const get=await unzipEntries(bytes);const P=x=>new DOMParser().parseFromString(x,'application/xml');
+  let sheet='xl/worksheets/sheet1.xml';try{const wb=P(await get('xl/workbook.xml')||''),rel=P(await get('xl/_rels/workbook.xml.rels')||'');const s0=wb.getElementsByTagName('sheet')[0];
+    const rid=s0&&(s0.getAttribute('r:id')||s0.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id'));const r=[...rel.getElementsByTagName('Relationship')].find(x=>x.getAttribute('Id')===rid);
+    if(r){const t=r.getAttribute('Target').replace(/^\/?(xl\/)?/,'');sheet='xl/'+t}}catch(e){}
+  const sx=await get(sheet);if(!sx)throw new Error('Nel file Excel non trovo il foglio dei movimenti.');
+  const ss=[];const sst=await get('xl/sharedStrings.xml');if(sst)for(const si of P(sst).getElementsByTagName('si'))ss.push([...si.getElementsByTagName('t')].map(t=>t.textContent).join(''));
+  const colN=ref=>{let n=0;for(const c of ref.replace(/\d+/g,''))n=n*26+c.charCodeAt(0)-64;return n-1};const rows=[];
+  for(const r of P(sx).getElementsByTagName('row')){const row=[];for(const c of r.getElementsByTagName('c')){const t=c.getAttribute('t'),v=c.getElementsByTagName('v')[0]?.textContent??'';
+      const val=t==='s'?ss[+v]??'':t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):t==='b'?(v==='1'?'VERO':'FALSO'):v;const i=c.getAttribute('r')?colN(c.getAttribute('r')):row.length;row[i]=val}
+    rows.push(Array.from(row,x=>x??''))}
+  return rows.filter(r=>r.some(x=>String(x).trim()))}
+async function sheetParse(f){const nm=f.name.toLowerCase();
+  if(/\.xls$/.test(nm))throw new Error('I file .xls del vecchio Excel non si leggono: aprilo e salvalo come .xlsx o .csv, poi importalo.');
+  if(/\.xlsx$/.test(nm))return rowsParse(await xlsxRows(new Uint8Array(await f.arrayBuffer())),f.name);
+  const buf=new Uint8Array(await f.arrayBuffer());let txt=new TextDecoder('utf-8').decode(buf);if(txt.includes('\uFFFD'))txt=new TextDecoder('windows-1252').decode(buf);return csvParse(txt,f.name)}
 function csvParse(txt,fname){txt=txt.replace(/^﻿/,'');const first=txt.split(/\r?\n/).find(l=>/data|date/i.test(l))||txt.split('\n')[0];
   const sep=[';',',','\t','|'].map(c=>[c,first.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
   const rows=[];let row=[],f='',q=false;for(let i=0;i<txt.length;i++){const c=txt[i];if(q){if(c==='"'&&txt[i+1]==='"'){f+='"';i++}else if(c==='"')q=false;else f+=c}else if(c==='"')q=true;else if(c===sep){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x.trim()))rows.push(row);row=[]}else f+=c}
-  row.push(f);if(row.some(x=>x.trim()))rows.push(row);
+  row.push(f);if(row.some(x=>x.trim()))rows.push(row);return rowsParse(rows,fname)}
+function rowsParse(rows,fname){rows=rows.map(r=>r.map(x=>String(x??'')));
   const low=r=>r.map(x=>String(x).trim().toLowerCase());
-  const hi=rows.findIndex(r=>{const h=low(r);return h.some(x=>/^(data|date|started date|completed date|data operazione|data contabile|data valuta|giorno)/.test(x))&&h.some(x=>/importo|amount|ammontare|entrate|uscite|dare|avere|addebit|accredit|debit|credit|movimento/.test(x))});
+  const hi=rows.findIndex(r=>{const h=low(r);return h.some(x=>/^(data|date|started date|completed date|data operazione|data contabile|data valuta|data registrazione|giorno)/.test(x))&&h.some(x=>/importo|amount|ammontare|entrate|uscite|dare|avere|addebit|accredit|debit|credit|movimento/.test(x))});
   if(hi<0)throw new Error('Non trovo le colonne con data e importo. Servono almeno una colonna "Data" e una "Importo" (o "Entrate" e "Uscite").');
   const h=low(rows[hi]);const col=(...re)=>{for(const r of re){const i=h.findIndex(x=>r.test(x));if(i>=0)return i}return -1};
-  const iD=col(/^data (operazione|contabile)/,/^started date/,/^completed date/,/^data$/,/^date$/,/^data/,/date/,/giorno/);
+  const iD=col(/^data (operazione|contabile|registrazione)/,/^started date/,/^completed date/,/^data$/,/^date$/,/^data/,/date/,/giorno/);
   const iDe=col(/^descrizione( operazione)?$/,/^description$/,/causale|descr|dettagl|operazione|beneficiar|esercente|merchant|controparte|narrative|memo|note/);
-  const iPy=col(/payee|beneficiar|controparte|counterparty|ordinante|esercente|merchant|^nome$|^name$|^partner/),iRf=col(/payment reference|riferimento|^reference$|descrizione.?completa|causale|^memo$|^note$|^dettagli/),iTx=col(/transaction type|tipo (operazione|transazione|movimento)|tipologia/);
-  const iIn=col(/^entrate$/,/^avere$/,/accredit/,/^credit/,/importo entrate/,/^in$/);
-  const iOut=col(/^uscite$/,/^dare$/,/addebit/,/^debit/,/importo uscite/,/^out$/);
-  const iA=col(/^importo$/,/^amount$/,/^ammontare$/,/importo/,/amount/,/movimento/);
+  const iPy=col(/payee|beneficiar|controparte|counterparty|ordinante|esercente|merchant|^nome$|^name$|^partner/),iRf=col(/payment reference|riferimento|^reference$|descrizione.?(completa|estesa)|causale|^memo$|^note$|^dettagli/),iTx=col(/transaction type|tipo (operazione|transazione|movimento)|tipologia/);
+  const both=x=>/addebit.*accredit|accredit.*addebit|dare.*avere|avere.*dare|entrate.*uscite|uscite.*entrate/.test(x);
+  const colN=(...re)=>{for(const r of re){const i=h.findIndex(x=>r.test(x)&&!both(x));if(i>=0)return i}return -1};
+  const iIn=colN(/^entrate/,/^avere/,/accredit/,/^credit/,/importo entrate/,/^in$/);
+  const iOut=colN(/^uscite/,/^dare/,/addebit/,/^debit/,/importo uscite/,/^out$/);
+  const iA=col(/^importo$/,/^amount$/,/^ammontare$/,/importo/,/amount/,/movimento/,{test:both});
   const iFee=col(/^fee$/,/commission/);const iSt=col(/^state$/,/^stato$/);const iT=col(/^tipo$/,/^type$/,/segno/);const iCo=col(/^conto$/,/^account$/,/^product$/);const iCat=col(/^categoria$/,/^category$/);
   if(iD<0||(iA<0&&iIn<0&&iOut<0))throw new Error('Non trovo le colonne con data e importo.');
-  const hay=(fname+' '+rows.slice(0,hi+1).flat().join(' ')).toLowerCase();
+  const hay=(fname.replace(/[_.-]+/g,' ')+' '+rows.slice(0,hi+1).flat().join(' ')).toLowerCase();
   let issuer=(CSV_BANKS.find(([k])=>new RegExp('(^|[^a-z])'+k+'([^a-z]|$)').test(hay))||[])[1]||'';
   if(!issuer&&h.includes('started date')&&h.includes('product'))issuer='Revolut';
   const items=[];
@@ -684,7 +710,7 @@ function csvParse(txt,fname){txt=txt.replace(/^﻿/,'');const first=txt.split(/\
     items.push({date:data,desc,type:v>0?'in':'out',amount:Math.abs(v),category:iCat>=0?String(r[iCat]||'').trim():''});
     if(fee)items.push({date:data,desc:'Commissione '+desc.slice(0,60),type:'out',amount:fee,category:'Tasse'})}
   const accN=iCo>=0?[...new Set(rows.slice(hi+1).map(r=>String(r[iCo]||'').trim()).filter(Boolean))]:[];
-  const hint=issuer||(accN.length===1&&!/^current|^savings$/i.test(accN[0])?accN[0]:'')||fname.replace(/\.(csv|txt)$/i,'').replace(/[_-]+/g,' ').replace(/\b\d[\d ]*\b/g,'').replace(/\b(movimenti|estratto|conto|export|lista|elenco|transazioni|transactions|statement)\b/gi,'').replace(/[<>"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
+  const hint=issuer||(accN.length===1&&!/^current|^savings$/i.test(accN[0])?accN[0]:'')||fname.replace(/\.(csv|txt|xlsx)$/i,'').replace(/[_-]+/g,' ').replace(/\b\d[\d ]*\b/g,'').replace(/\b(movimenti|estratto|conto|export|lista|elenco|transazioni|transactions|statement)\b/gi,'').replace(/[<>"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
   const ds=items.map(x=>x.date).sort();
   return{kind:/carta|card/i.test(hay)?'carta':'csv',issuer,period:ds.length?dLab(ds[0])+' – '+dLab(ds.at(-1)):'',account_hint:hint||'Conto importato',items}}
 async function openJson(files){const N={acc:[],tx:[],bud:[],rule:[],doc:[]};let ok=0;for(const f of files){const k=Object.keys(FILES).find(k=>f.name.toLowerCase().startsWith(FILES[k][0].replace('.json','')));if(!k)continue;try{N[k]=readList(await f.text(),k);ok++}catch(e){toast(f.name+': '+e.message)}}
@@ -862,7 +888,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='12 dic 2026, 02:10';
+const APPV='12 dic 2026, 02:30';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
