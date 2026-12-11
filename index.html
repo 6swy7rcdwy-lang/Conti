@@ -291,9 +291,10 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 [data-theme=dark] #toast{background:rgba(66,66,78,.9)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) #toast{background:rgba(66,66,78,.9)}}
 .sw{position:relative;overflow:hidden;border-top:1px solid var(--gline,rgba(128,128,128,.18))}.sw .rc{border-top:0}
-.swa{position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:center;padding:6px 4px}.sw.open .swf,.sw.full .swf{box-shadow:6px 0 18px rgba(0,0,0,.06)}.swa button{width:84px;height:100%;max-height:52px;border:0!important;box-shadow:0 4px 14px rgba(240,120,80,.18)!important;border-radius:99px;font-weight:600;font-size:14px;min-height:0;background:linear-gradient(90deg,hsl(48 92% 76%),hsl(46 88% 72%));color:#5b4300;transition:width .35s cubic-bezier(.22,1,.36,1)}.sw.full .swa button{width:calc(100% - 8px);text-align:right;padding-right:22px}
-.swf{position:relative;background:var(--panel);border-radius:18px;transition:transform .38s cubic-bezier(.22,1,.36,1),box-shadow .3s;touch-action:pan-y;user-select:none;-webkit-user-select:none}.sw.gone{transition:opacity .2s;opacity:.3}
+.swa{position:absolute;inset:0;display:flex;justify-content:flex-end;align-items:center;padding:6px 4px}.sw.open .swf,.sw.full .swf{box-shadow:6px 0 18px rgba(0,0,0,.06)}.swa button{width:84px;height:100%;max-height:52px;border:0!important;box-shadow:0 4px 14px rgba(240,120,80,.18)!important;border-radius:99px;font-weight:600;font-size:14px;min-height:0;background:linear-gradient(90deg,hsl(52 96% 68%),hsl(50 90% 62%));color:#4a3600;transition:width .35s cubic-bezier(.22,1,.36,1)}.sw.full .swa button{width:calc(100% - 8px);text-align:right;padding-right:22px}
+.swf{position:relative;background:var(--panel);border-radius:18px;will-change:transform;transition:transform .38s cubic-bezier(.22,1,.36,1),box-shadow .3s;touch-action:pan-y;user-select:none;-webkit-user-select:none}.sw.gone{transition:opacity .2s;opacity:.3}
 .rxh{display:none;min-height:0;padding:4px 10px;font-size:13px}@media (hover:hover) and (pointer:fine){.sw:hover .rxh{display:inline-block}}
+.sw.drag .swf,.sw.drag .swa button{transition:none!important}
 </style>
 <script>try{const t=localStorage.getItem('conti.tema');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -520,7 +521,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 20:20. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 20:40. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -758,15 +759,15 @@ function renderForecast(){const el=$('#prev');if(!el)return;if(mode==='demo'||!S
     :'<p class="empty">Servono almeno due mesi di estratti per riconoscere stipendio e spese fisse e fare una previsione.</p>'}`;
   el.querySelectorAll('[name=prevp]').forEach(i=>i.onchange=()=>{try{localStorage.setItem('conti.prev',i.value)}catch(e){}renderForecast()})}
 /* scorri verso sinistra per togliere, come in Mail */
-function swCol(r,p){p=Math.max(0,Math.min(1,p));const b=r.querySelector('.swa button');const h=Math.round(46-40*p),l=Math.round(72-8*p);b.style.background=`linear-gradient(90deg,hsl(${Math.min(48,h+14)} 92% ${l+4}%),hsl(${h} 88% ${l}%))`;b.style.color=h>26?'#5b4300':'#fff'}
+function swCol(r,p){p=Math.max(0,Math.min(1,p));const b=r.querySelector('.swa button');const h=50-46*p,l=62-4*p;b.style.background=`linear-gradient(90deg,hsl(${Math.min(52,h+16)} 96% ${l+6}%),hsl(${h} 90% ${l}%))`;b.style.color=h>28?'#4a3600':'#fff'}
 function swipeList(root){if(!root||root._sw)return;root._sw=1;let st=null,justSw=0;const W=92;
   const closeAll=ex=>root.querySelectorAll('.sw.open').forEach(r=>{if(r!==ex){r.classList.remove('open');r.querySelector('.swf').style.transform=''}});
-  root.addEventListener('pointerdown',e=>{const f=e.target.closest('.swf');if(!f||e.target.closest('button'))return;const r=f.parentElement;closeAll(r);st={f,r,x:e.clientX,y:e.clientY,base:r.classList.contains('open')?-W:0,dx:0,h:null}},{passive:true});
-  root.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(st.h===null){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;st.h=Math.abs(dx)>Math.abs(dy);if(st.h){st.f.style.transition='none';try{st.f.setPointerCapture(e.pointerId)}catch(_){}}}
-    if(!st.h)return;st.dx=dx;const w=st.f.offsetWidth;let x=Math.min(0,st.base+dx);if(x<-W)x=-W+(x+W)*.5;x=Math.max(x,-w*.85);st.f.style.transform=`translateX(${x}px)`;st.r.classList.toggle('full',x<-w*.55);swCol(st.r,-x/(w*.55))},{passive:true});
-  const end=()=>{if(!st)return;const {f,r,h}=st;f.style.transition='';const x=st.base+st.dx,w=f.offsetWidth;st=null;if(!h)return;justSw=Date.now();
+  root.addEventListener('pointerdown',e=>{const f=e.target.closest('.swf');if(!f||e.target.closest('button'))return;const r=f.parentElement;closeAll(r);st={f,r,x:e.clientX,y:e.clientY,base:r.classList.contains('open')?-W:0,dx:0,h:null,raf:0}},{passive:true});
+  root.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(st.h===null){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;st.h=Math.abs(dx)>Math.abs(dy);if(st.h){st.r.classList.add('drag');st.x=e.clientX-(dx>0?8:-8);try{st.f.setPointerCapture(e.pointerId)}catch(_){}}}
+    if(!st.h)return;st.dx=e.clientX-st.x;if(st.raf)return;const s0=st;s0.raf=requestAnimationFrame(()=>{s0.raf=0;const w=s0.w||(s0.w=s0.f.offsetWidth);let x=Math.min(0,s0.base+s0.dx);x=Math.max(x,-w*.9);s0.f.style.transform=`translate3d(${x}px,0,0)`;s0.r.classList.toggle('full',x<-w*.55);s0.r.querySelector('.swa button').style.width=Math.max(84,-x-8)+'px';swCol(s0.r,-x/(w*.55))})},{passive:true});
+  const end=()=>{if(!st)return;const {f,r,h}=st;if(st.raf)cancelAnimationFrame(st.raf);r.classList.remove('drag');const bb=r.querySelector('.swa button');const x=st.base+st.dx,w=f.offsetWidth;st=null;if(!h)return;justSw=Date.now();
     if(x<-w*.55){r.classList.add('gone');f.style.transform=`translateX(${-w}px)`;setTimeout(()=>r.querySelector('.swa button').click(),180);return}
-    if(x<-W/2){r.classList.add('open');f.style.transform=`translateX(${-W}px)`;swCol(r,W/(w*.55))}else{r.classList.remove('open','full');f.style.transform=''}};
+    if(x<-W/2){r.classList.add('open');f.style.transform=`translateX(${-W}px)`;bb.style.width='';swCol(r,W/(w*.55))}else{r.classList.remove('open','full');f.style.transform='';bb.style.width=''}};
   root.addEventListener('pointerup',end);root.addEventListener('pointercancel',end);
   root.addEventListener('click',e=>{if(Date.now()-justSw<350&&!e.target.closest('.swa')){e.stopPropagation();e.preventDefault();return}if(e.target.closest('.swa'))return;const o=root.querySelector('.sw.open');if(o&&!e.target.closest('.sw.open .swa')){if(!e.target.closest('button')){closeAll(null);e.stopPropagation()}}},true)}
 function renderRecur(){const el=$('#recur');if(!el)return;const R=ricDetect(),VA=varAvg(R),td=today();const OUT=R.filter(it=>it.tipo==='uscita'),IN=R.filter(it=>it.tipo==='entrata');
@@ -1298,7 +1299,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='11 dic 2026, 20:20';
+const APPV='11 dic 2026, 20:40';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
