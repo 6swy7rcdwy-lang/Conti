@@ -1174,7 +1174,7 @@ document.querySelectorAll('[name=afm]').forEach(i=>i.onchange=()=>{AF.set({mode:
 let instEv=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('#instBox').hidden=false});window.addEventListener('appinstalled',()=>{$('#instBox').hidden=true;toast('Conti installato: lo trovi nel menu Start')});$('#instBtn').onclick=async()=>{if(!instEv)return;instEv.prompt();await instEv.userChoice.catch(()=>{});instEv=null;$('#instBox').hidden=true};
 window.afRun=afRun;window.afScanLocal=afScanLocal;renderAF();setTimeout(()=>afRun(false),2500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')afRun(false)});
 /* ---- Account e sincronizzazione cifrata (Supabase) ---- */
-const SB_URL='',SB_KEY='';
+const SB_URL='https://kfivsetovvjeibretirn.supabase.co',SB_KEY='';
 const SB={cfg(){let o={};try{o=JSON.parse(localStorage.getItem('conti.sbcfg')||'{}')}catch(e){}return{url:String(o.url||SB_URL).replace(/\/+$/,''),key:o.key||SB_KEY}},
   get(){try{return JSON.parse(localStorage.getItem('conti.sb')||'null')}catch(e){return null}},
   set(o){try{o?localStorage.setItem('conti.sb',JSON.stringify(o)):localStorage.removeItem('conti.sb')}catch(e){}}};
@@ -1214,7 +1214,7 @@ function mergeFirst(L,R){const map={};const acc=[...R.acc];for(const a of L.acc)
   const rule=[...R.rule];for(const r of L.rule)if(!rule.some(x=>x.chiave===r.chiave))rule.push(r);
   const bud=[...R.bud];for(const b of L.bud)if(!bud.some(x=>x.categoria===b.categoria))bud.push(b);
   return{acc,tx,bud,rule,doc}}
-function sbOn(){return !!(SB.cfg().url&&SB.get()?.rt&&sbKey)}
+function sbOn(){return !!(SB.cfg().url&&SB.cfg().key&&SB.get()?.rt&&sbKey)}
 function sbSchedule(){if(!sbOn()||syncing||!dataLoaded)return;clearTimeout(sbT);sbT=setTimeout(()=>syncNow(false),3000)}
 async function syncNow(user){if(!sbOn()||!dataLoaded)return;if(syncing){syncAgain=true;return}syncing=true;sbErr='';sbStatus();
   try{const uid=SB.get().uid;let done=false;
@@ -1248,7 +1248,7 @@ async function sbLogout(wipe){const s=SB.get();
   if(wipe){await sbFetch('/rest/v1/vault?user_id=eq.'+encodeURIComponent(s.uid),{method:'DELETE'})}
   try{await sbFetch('/auth/v1/logout',{method:'POST'})}catch(e){}
   SB.set(null);sbKey=null;await idb.del('synckey').catch(()=>{});await idb.del('syncbase').catch(()=>{});try{localStorage.removeItem('conti.sblast')}catch(e){}renderSB()}
-function renderSB(){const w=$('#sbWrap'),b=$('#sbBox');if(!w)return;const c=SB.cfg();w.hidden=!c.url;if(!c.url)return;const s=SB.get();
+function renderSB(){const w=$('#sbWrap'),b=$('#sbBox');if(!w)return;const c=SB.cfg();w.hidden=!(c.url&&c.key);if(w.hidden)return;const s=SB.get();
   if(sbOn()){b.innerHTML=`<p style="margin:0 0 6px">Connesso come <b>${esc(s.email||'')}</b>. I dati si sincronizzano da soli tra i dispositivi dove accedi.</p><p class="note" id="sbSt" style="margin:0 0 12px"></p>
     <div class="row"><button type="button" class="pri" id="sbNow">Sincronizza ora</button><button type="button" id="sbOut">Esci</button></div>
     <details class="more" style="margin-top:12px"><summary>Cancella i dati online</summary><p class="note">Toglie i tuoi dati dal server ed esce. Su questo dispositivo restano tutti.</p><button type="button" class="ghost" id="sbDel">Cancella i dati online</button></details>`;
