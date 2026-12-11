@@ -239,6 +239,14 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
  body{padding-bottom:110px}#toast{bottom:104px}
  .top h1{font-size:32px}
 }
+
+.figs{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px}
+.tile{border-radius:26px;background:var(--glass);border:1px solid var(--gline);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);padding:16px 16px 14px;cursor:pointer;display:flex;flex-direction:column;gap:2px;transition:transform .15s}.tile:active{transform:scale(.98)}
+.tile .tl{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--mute);font-weight:500}.tile .tl i{width:10px;height:10px;border-radius:50%}
+.tile b{font:700 clamp(18px,5.4vw,26px) Poppins,sans-serif;white-space:nowrap;letter-spacing:-.01em}.tile small{font-size:12.5px;color:var(--mute)}
+.tile.wide{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px}.tile.wide>div:first-child{flex:none}.tile.wide>div:nth-child(2){display:flex;flex-direction:column;gap:2px;flex:1}.tile.wide b{font-size:clamp(24px,7vw,32px)}.tile.wide .ring{width:64px;height:64px}.tile .more{margin-left:auto;color:var(--mute);font-size:22px}
+.srow{display:grid;grid-template-columns:1fr auto 44px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.srow:last-child{border-bottom:0}.srow span{display:flex;align-items:center;gap:9px}.srow b{font-weight:600;font-variant-numeric:tabular-nums}.srow small{text-align:right;color:var(--mute)}
+#shareLeg{display:block}
 </style>
 <script>try{const t=localStorage.getItem('conti.tema');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -274,7 +282,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
         <h3 id="shareTitle">Dove vanno i soldi</h3>
         <div class="share" id="share"></div>
         <div class="legend" id="shareLeg"></div>
-        <p style="margin:12px 0 0"><a class="link" href="#spese">Vedi il dettaglio e imposta i budget</a></p>
+        <p style="margin:12px 0 0"><a class="link" href="#spese">Vedi tutte le analisi ›</a></p>
       </div>
     </div>
   </section>
@@ -445,7 +453,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 11:40. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Nessun server: i dati restano su questo dispositivo e nei file che salvi tu. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 12:00. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -584,9 +592,9 @@ const ring=(pct,id,label,col)=>{const r=38,C=2*Math.PI*r,p=Math.max(0,Math.min(1
 function renderFigs(){const unk=S.acc.filter(a=>!ZERO()&&a.noto===false&&S.tx.some(t=>t.conto===a.id));const s=monthStats(cur),p=[1,2,3].map(k=>monthStats(addM(cur,-k)));const pf=[1,2,3].map(k=>addM(cur,-k)).filter(m=>fullMonth(m,cur)).map(monthStats).filter(x=>x.out>0);const avg=pf.length>=2?pf.reduce((a,x)=>a+x.out,0)/pf.length:0;
   const saved=s.inc-s.out,rate=s.inc?saved/s.inc:null,spent=s.inc?s.out/s.inc:null,w=worthAt(cur),wp=worthAt(addM(cur,-1));const mn=MNL[+cur.slice(5)-1];
   const dl_=(a,b)=>{if(!b)return'';const d=Math.round((a-b)/b*100);return`<span class="${d>0?'up':'dn'}">${d>0?'+':''}${d}%</span>`};
-  $('#figs').innerHTML=`<div class="fg" data-st="out"><div>${ring(spent,'rg1',spent==null?'—':Math.round(spent*100)+'%',C_OUT)}</div><div><small>Uscite di ${esc(mn)} · % delle entrate</small><div class="big">${fm(s.out)}</div><div class="d">${avg?dl_(s.out,avg)+' sulla media dei mesi prima':'Tocca per le statistiche'}</div></div><span class="more">›</span></div>
-  <div class="fg save" data-st="save"><div>${ring(rate,'rg2',rate==null?'—':Math.round(rate*100)+'%',C_SAVE)}</div><div><small>Messo da parte</small><div class="big ${saved<0?'neg':''}">${s.inc?fm(saved):'—'}</div><div class="d">${s.inc?'su '+fm(s.inc)+' di entrate':'Nessuna entrata nel mese'}${s.toSave?' · '+fm(s.toSave)+' in risparmi e investimenti':''}</div></div><span class="more">›</span></div>
-  <div class="fg" data-st="in"><div class="ico" style="background:var(--c-in)"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></div><div><small>Entrate</small><div class="big">${fm(s.inc)}</div><div class="d">${p[0].inc?dl_(s.inc,p[0].inc).replace(/class="(up|dn)"/,(m,c)=>`class="${c==='up'?'dn':'up'}"`)+' sul mese prima':'Tocca per le statistiche'}</div></div><span class="more">›</span></div>`;}
+  const dIn=p[0].inc?dl_(s.inc,p[0].inc).replace(/class="(up|dn)"/,(m,c)=>`class="${c==='up'?'dn':'up'}"`)+' sul mese prima':'';const dOut=avg?dl_(s.out,avg)+' sulla media':'';
+  $('#figs').innerHTML=`<div class="tile" data-st="in"><span class="tl"><i style="background:var(--c-in)"></i>Entrate</span><b>${fm(s.inc)}</b><small>${dIn||'&nbsp;'}</small></div><div class="tile" data-st="out"><span class="tl"><i style="background:var(--c-out)"></i>Uscite</span><b>${fm(s.out)}</b><small>${dOut||'&nbsp;'}</small></div>
+  <div class="tile wide" data-st="save"><div>${saved<0?ring(Math.min(1,spent||1),'rg2',spent==null?'—':Math.round(spent*100)+'%',C_OUT):ring(rate||0,'rg2',rate==null?'—':Math.round(rate*100)+'%',C_SAVE)}</div><div><span class="tl">${saved<0?'Speso più delle entrate':'Ti sono rimasti'}</span><b style="color:${saved<0?'var(--t-out)':'var(--t-save)'}">${s.inc||s.out?(saved<0?'−':'+')+fm(Math.abs(saved)):'—'}</b><small>${s.inc?(saved<0?`uscite al ${Math.round(spent*100)}% delle entrate`:`il ${Math.round(rate*100)}% delle entrate`):'Nessuna entrata nel mese'}${s.toSave?`<br>${fm(s.toSave)} in risparmi e investimenti`:''}</small></div><span class="more">›</span></div>`;}
 const svg=$('#chart');
 function chartMonths(){const ds=S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)).sort();if(!ds.length)return[addM(cur,-2),addM(cur,-1),cur];let last=[ds.at(-1),cur].sort().at(-1),first=ds[0];if(first>cur)first=cur;
   if(first<addM(last,-11))first=addM(last,-11);const o=[];for(let m=first;m<=last;m=addM(m,1))o.push(m);while(o.length<3)o.unshift(addM(o[0],-1));return o}
@@ -611,9 +619,10 @@ const chartRO=new ResizeObserver(drawChart);chartRO.observe(svg);
 function fullMonth(m,ref){const a=new Set(S.tx.filter(t=>t.data.startsWith(m)).map(t=>t.conto));const r=[...new Set(S.tx.filter(t=>t.data.startsWith(ref)).map(t=>t.conto))];return a.size>0&&r.every(c=>a.has(c))}
 function renderShare(){const s=monthStats(cur),pm=[1,2,3].map(k=>addM(cur,-k)).filter(m=>fullMonth(m,cur)),p=pm.map(monthStats);const base=Math.max(s.inc,s.out)||1;
   const cats=Object.keys(s.cat).sort((a,b)=>s.cat[b]-s.cat[a]);const saved=Math.max(0,s.inc-s.out);
-  $('#shareTitle').textContent=s.inc?`Dove vanno i soldi a ${mLab(cur)}: ${Math.round(s.out/s.inc*100)}% speso, ${Math.round(saved/s.inc*100)}% messo da parte`:`Dove vanno i soldi a ${mLab(cur)}`;
-  $('#share').innerHTML=cats.map(c=>`<i style="width:${s.cat[c]/base*100}%;background:${colOf(c)}" title="${esc(c)}"></i>`).join('')+(saved?`<i style="width:${saved/base*100}%;background:var(--c-save)" title="Messo da parte"></i>`:'');
-  $('#shareLeg').innerHTML=cats.map(c=>`<span><i class="dot" style="background:${colOf(c)}"></i>${esc(c)} ${s.inc?Math.round(s.cat[c]/s.inc*100)+'%':''}</span>`).join('')+(saved?`<span><i class="dot" style="background:var(--c-save)"></i>Messo da parte ${Math.round(saved/s.inc*100)}%</span>`:'')+(s.out>s.inc&&s.inc?`<span class="up">Uscite oltre le entrate: ${fm(s.out-s.inc)}</span>`:'');
+  const tot=s.out||1;$('#shareTitle').textContent=`Spese di ${MNL[+cur.slice(5)-1]} per categoria`;
+  $('#share').innerHTML=cats.map(c=>`<i style="width:${s.cat[c]/tot*100}%;background:${colOf(c)}" title="${esc(c)}"></i>`).join('');
+  const top=cats.slice(0,5),rest=cats.slice(5),rv=rest.reduce((a,c)=>a+s.cat[c],0);
+  $('#shareLeg').innerHTML=cats.length?top.map(c=>`<div class="srow"><span><i class="dot" style="background:${colOf(c)}"></i>${esc(c)}</span><b>${fm(s.cat[c])}</b><small>${Math.round(s.cat[c]/tot*100)}%</small></div>`).join('')+(rest.length?`<div class="srow"><span><i class="dot" style="background:var(--mute)"></i>Altre ${rest.length} categorie</span><b>${fm(rv)}</b><small>${Math.round(rv/tot*100)}%</small></div>`:''):'<p class="note">Nessuna spesa in questo mese.</p>';
   const budC=S.bud.map(b=>b.categoria);const rows=[...new Set([...cats,...budC])];const mx=Math.max(1,...rows.map(c=>s.cat[c]||0));let tb=0,ts=0;
   $('#catTable').innerHTML=`<thead><tr><th>Categoria</th><th class="n">Speso</th><th class="n">Sulla media</th><th>Budget mensile (€)</th><th>Avanzamento</th></tr></thead><tbody>`+(rows.length?rows.map(c=>{const v=s.cat[c]||0,a=p.length?p.reduce((x,q)=>x+(q.cat[c]||0),0)/p.length:0,b=S.bud.find(x=>x.categoria===c),bv=b?ct(b.mensile):0;if(bv){tb+=bv;ts+=v}const d=a?Math.round((v-a)/a*100):null;const w=bv?Math.min(100,v/bv*100):v/mx*100;
     return`<tr><td><i class="dot" style="background:${colOf(c)}"></i>${esc(c)}</td><td class="n">${fm(v)}</td><td class="n">${d==null?'—':`<span class="${d>0?'up':'dn'}">${d>0?'+':''}${d}%</span>`}</td><td><input class="bud" data-c="${esc(c)}" inputmode="decimal" value="${bv?String(bv/100).replace('.',','):''}" placeholder="Budget" aria-label="Budget ${esc(c)}" style="max-width:8em"></td><td><div class="bar ${bv&&v>bv?'over':''}" title="${bv?fm(v)+' di '+fm(bv):''}"><i style="width:${w}%;background:${bv?`linear-gradient(90deg,${colOf(c)}88,${colOf(c)})`:'var(--mute)'};opacity:${bv?1:.35}"></i></div>${bv?`<small>${v>bv?'Sforato di '+fm(v-bv):'Restano '+fm(bv-v)}</small>`:''}</td></tr>`}).join(''):`<tr><td colspan="5" class="empty">Nessuna uscita in questo mese.</td></tr>`)+(tb?`<tr><td><b>Totale con budget</b></td><td class="n"><b>${fm(ts)}</b></td><td></td><td>${fm(tb)}</td><td><div class="bar ${ts>tb?'over':''}"><i style="width:${Math.min(100,ts/tb*100)}%;background:var(--grad)"></i></div></td></tr>`:'')+'</tbody>';
@@ -1068,7 +1077,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll()})();
-const APPV='11 dic 2026, 11:40';
+const APPV='11 dic 2026, 12:00';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
