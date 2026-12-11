@@ -276,6 +276,12 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 @media(min-width:1440px){.hero{grid-template-columns:minmax(0,1.8fr) minmax(360px,1fr)!important}}
 .afban{display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:24px;background:var(--glass);border:1px solid var(--gline);box-shadow:var(--gsh);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);padding:12px 12px 12px 18px;font-size:15px}.afban button{min-height:40px;padding:6px 16px}
 .gbtn2{display:inline-flex;align-items:center;gap:10px;background:#fff!important;color:#1f1f1f!important;border:1px solid #dadce0!important;font-weight:600}.gbtn2 svg{flex:none}
+.prevbox h3{margin-bottom:10px}.pbl{margin:0;color:var(--mute);font-size:14px}.pbig{margin:0;font:700 34px/1.15 Poppins,system-ui,sans-serif;letter-spacing:-.5px}
+.plist{display:grid;gap:6px;margin:4px 0 6px}.pl{display:flex;justify-content:space-between;gap:10px;font-size:14px}.pl i,.sc i{white-space:nowrap;font-style:normal;font-size:11px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,currentColor 10%,transparent);margin-left:4px;opacity:.8}
+.pl.est{opacity:.85}.prevbox h4,#recur h4{margin:14px 0 6px;font-size:14px}.sc{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--gline,rgba(128,128,128,.18));font-size:14px}.sc .sd{min-width:3.6em;color:var(--mute)}.sc .sn{flex:1}.sc.ok{opacity:.6}
+.fvbar{display:flex;gap:2px;height:14px;border-radius:99px;overflow:hidden}.fvbar i{display:block;background:var(--c-out)}.fvbar i+i{opacity:.4}.fvleg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 4px;font-size:13px}
+.rc{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--gline,rgba(128,128,128,.18))}.rc>div{flex:1;min-width:0}.rc small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.rc .ra{font-weight:600;white-space:nowrap}.rc .rx{min-height:0;padding:4px 9px}.rq{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px;color:var(--mute)}.rq button{min-height:0;padding:3px 12px;font-size:13px}
+.bdg{font-size:11px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--c-out) 14%,transparent);font-weight:500}
 </style>
 <script>try{const t=localStorage.getItem('conti.tema');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -313,6 +319,10 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
         <div class="share" id="share"></div>
         <div class="legend" id="shareLeg"></div>
         <p style="margin:12px 0 0"><a class="link" href="#spese">Vedi tutte le analisi ›</a></p>
+      </div>
+      <div class="panel prevbox" hidden>
+        <h3>Quanto puoi ancora spendere</h3>
+        <div id="prev"></div>
       </div>
     </div>
   </section>
@@ -415,7 +425,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
   </section>
   <section class="band" style="padding-top:0">
     <div class="wrap panel">
-      <h2>Spese che si ripetono</h2>
+      <h2>Spese fisse e abbonamenti</h2>
       <div id="recur"></div>
     </div>
   </section>
@@ -497,7 +507,7 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 14:50. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 11 dic 2026, 16:35. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
@@ -672,11 +682,81 @@ function renderShare(){const s=monthStats(cur),pm=[1,2,3].map(k=>addM(cur,-k)).f
     return`<tr><td><i class="dot" style="background:${colOf(c)}"></i>${esc(c)}</td><td class="n">${fm(v)}</td><td class="n">${d==null?'—':`<span class="${d>0?'up':'dn'}">${d>0?'+':''}${d}%</span>`}</td><td><input class="bud" data-c="${esc(c)}" inputmode="decimal" value="${bv?String(bv/100).replace('.',','):''}" placeholder="Budget" aria-label="Budget ${esc(c)}" style="max-width:8em"></td><td><div class="bar ${bv&&v>bv?'over':''}" title="${bv?fm(v)+' di '+fm(bv):''}"><i style="width:${w}%;background:${bv?`linear-gradient(90deg,${colOf(c)}88,${colOf(c)})`:'var(--mute)'};opacity:${bv?1:.35}"></i></div>${bv?`<small>${v>bv?'Sforato di '+fm(v-bv):'Restano '+fm(bv-v)}</small>`:''}</td></tr>`}).join(''):`<tr><td colspan="5" class="empty">Nessuna uscita in questo mese.</td></tr>`)+(tb?`<tr><td><b>Totale con budget</b></td><td class="n"><b>${fm(ts)}</b></td><td></td><td>${fm(tb)}</td><td><div class="bar ${ts>tb?'over':''}"><i style="width:${Math.min(100,ts/tb*100)}%;background:var(--grad)"></i></div></td></tr>`:'')+'</tbody>';
   for(const i of document.querySelectorAll('.bud'))i.onchange=()=>{const c=i.dataset.c,v=parseAmt(i.value);S.bud=S.bud.filter(b=>b.categoria!==c);if(i.value.trim()&&v>0)S.bud.push({categoria:c,mensile:v});save('bud');renderShare()};}
 
-function renderRecur(){const end=cur,from=addM(cur,-2),g={};
-  for(const t of S.tx){if(t.tipo!=='uscita'||internal(t))continue;const m=t.data.slice(0,7);if(m<from||m>end)continue;const k=mkey(t.descrizione)||t.descrizione.toLowerCase();(g[k]||=[]).push(t)}
-  const rec=Object.values(g).map(a=>{const ms=new Set(a.map(t=>t.data.slice(0,7)));const v=a.map(t=>ct(t.importo));return{a,ms:ms.size,n:a.length,avg:v.reduce((x,y)=>x+y,0)/ms.size,spread:Math.max(...v)/Math.max(1,Math.min(...v))}}).filter(r=>r.ms>=2&&r.n/r.ms<=1.5&&r.spread<1.6).sort((x,y)=>y.avg-x.avg);
-  const tot=rec.reduce((s,r)=>s+r.avg,0);
-  $('#recur').innerHTML=rec.length?`<p class="note" style="margin:0 0 6px">Trovate guardando gli ultimi tre mesi: circa <b>${fm(tot)}</b> al mese, <b>${fm(tot*12)}</b> l'anno.</p><table class="stack"><thead><tr><th>Voce</th><th>Categoria</th><th class="n">Al mese</th><th class="n">All'anno</th></tr></thead><tbody>${rec.slice(0,12).map(r=>{const t=r.a.at(-1);return`<tr><td>${esc(t.descrizione)}</td><td>${esc(t.categoria)}</td><td class="n">${fm(r.avg)}</td><td class="n">${fm(r.avg*12)}</td></tr>`}).join('')}</tbody></table>`:`<p class="empty">Servono almeno due mesi di movimenti per riconoscere abbonamenti e bollette ricorrenti.</p>`;}
+/* ---- Spese fisse, scadenze e previsione ---- */
+const RIC_KW=/rata mutuo|finanziament|affitto|canone|abbonament|iliad|vodafone|windtre|wind tre|fastweb|kena mobile|ho\. mobile|netflix|spotify|disney|apple\.com\/bill|icloud|amazon prime|prime video|dazn|now tv|youtube premium|assicuraz|palestra|telepass/i;
+const RIC_CATS=new Set(['Abbonamenti','Bollette','Stipendio']),RIC_FREE=new Set(['Ristoranti','Spesa','Trasporti','Svago','Shopping','Regali']);
+function ricPrefs(){const o={};for(const r of (S.ric||[]))o[r.k]=r.v;return o}
+function ricSet(k,v){S.ric=(S.ric||[]).filter(r=>r.k!==k);if(v)S.ric.push({k,v});persist();renderAll()}
+const med=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):0};
+const p2=n=>String(n).padStart(2,'0');
+function ricDetect(){const P=ricPrefs(),g=new Map();
+  for(const t of S.tx){if(internal(t)||t.tipo==='giroconto'||!(t.importo>0))continue;const k=t.tipo[0]+'|'+merch(t.descrizione);if(!g.has(k))g.set(k,[]);g.get(k).push(t)}
+  const out=[];
+  for(const [gk,L] of g){const name=gk.slice(2);if(name==='Altro'||name==='Commissioni bancarie')continue;
+    const util=L.some(t=>t.categoria==='Bollette'||/telepass/i.test(t.descrizione));const gm=new Set(L.map(t=>t.data.slice(0,7))).size,gkw=L.some(t=>RIC_KW.test(t.descrizione)||RIC_CATS.has(t.categoria));
+    if(!gkw&&(L.length/gm>1.5||L.every(t=>RIC_FREE.has(t.categoria))))continue;let CL;
+    if(util)CL=[L];else{CL=[];for(const t of [...L].sort((a,b)=>a.importo-b.importo)){const c=CL.find(c=>Math.abs(t.importo-c.ref)<=c.ref*0.15);if(c)c.push(t);else{const n=[t];n.ref=t.importo;CL.push(n)}}}
+    for(const C of CL){const ms=new Set(C.map(t=>t.data.slice(0,7))),nm=ms.size,k=gk+(util?'':'|'+Math.round(med(C.map(t=>t.importo))));
+      const kw=C.some(t=>RIC_KW.test(t.descrizione)||RIC_CATS.has(t.categoria));
+      const dd=C.map(t=>+t.data.slice(8,10)),dsp=Math.min(Math.max(...dd)-Math.min(...dd),31-Math.max(...dd)+Math.min(...dd));
+      const ok=(nm>=2&&C.length/nm<=(util?2.5:1.5)&&(kw||dsp<=6))||(nm===1&&C.length<=(util?2:1)&&kw);
+      if(P[k]==='no'||(!ok&&P[k]!=='si'))continue;
+      const amt=util?Math.round(C.reduce((s,t)=>s+ct(t.importo),0)/nm):Math.round(med(C.map(t=>ct(t.importo))));
+      const t0=C.reduce((a,b)=>a.data>b.data?a:b);
+      const nm2=t0.categoria==='Stipendio'?'Stipendio':/rata mutuo/i.test(t0.descrizione)?'Rata mutuo':name;
+      out.push({k,name:nm2,tipo:t0.tipo,cat:t0.categoria,amt,day:Math.round(med(C.map(t=>+t.data.slice(8,10)))),last:t0.data,sure:nm>=2||P[k]==='si',ms,ids:new Set(C.map(t=>t.id))})}}
+  const seen={};for(const it of out){seen[it.name]=(seen[it.name]||0)+1}
+  for(const it of out)if(seen[it.name]>1)it.name+=' ('+fm(it.amt).replace(/\s/g,' ')+')';
+  return out.sort((a,b)=>b.amt-a.amt)}
+function ricDates(it,from,to){const out=[];let y=+from.slice(0,4),m=+from.slice(5,7);
+  for(let i=0;i<6;i++){const d=`${y}-${p2(m)}-${p2(Math.min(it.day,new Date(y,m,0).getDate()))}`;if(d>=from&&d<to&&!it.ms.has(d.slice(0,7)))out.push(d);if(++m>12){m=1;y++}}return out}
+function isoAdd(iso,days){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10)}
+function varAvg(R){const fixed=new Set();for(const it of R)if(it.tipo==='uscita')for(const id of it.ids)fixed.add(id);
+  const months=[...new Set(S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)))].sort();if(!months.length)return{v:0,f:0,n:0,rough:true};
+  const ref=months.at(-1);let use=months.filter(m=>fullMonth(m,ref)).slice(-3),rough=false;if(!use.length){use=months.slice(-3);rough=true}if(use.length<2)rough=true;
+  let v=0,f=0;for(const m of use){const fx=S.tx.filter(t=>t.data.startsWith(m)&&fixed.has(t.id)).reduce((s,t)=>s+ct(t.importo),0);v+=Math.max(0,monthStats(m).out-fx);f+=fx}
+  return{v:Math.round(v/use.length),f:Math.round(f/use.length),n:use.length,rough}}
+function renderForecast(){const el=$('#prev');if(!el)return;if(mode==='demo'||!S.tx.length){el.parentElement.hidden=true;return}el.parentElement.hidden=false;
+  const R=ricDetect(),VA=varAvg(R),td=today(),m=td.slice(0,7);let per='m';try{per=localStorage.getItem('conti.prev')||'m'}catch(e){}
+  const last=S.tx.reduce((a,t)=>t.data>a?t.data:a,'');const stale=last&&last<isoAdd(td,-10);
+  const IN=R.filter(it=>it.tipo==='entrata'&&it.sure),OUT=R.filter(it=>it.tipo==='uscita');
+  let from=td,to,head='',rows='',big=0,bigLab='',sub='';
+  const occ=(L,a,b)=>L.flatMap(it=>ricDates(it,a,b).map(d=>({d,it}))).sort((x,y)=>x.d<y.d?-1:1);
+  if(per==='m'){to=addM(m,1)+'-01';const st=monthStats(m);const ein=occ(IN,m+'-01',to),eout=occ(OUT,m+'-01',to);
+    const inExp=ein.reduce((s,o)=>s+o.it.amt,0),outExp=eout.reduce((s,o)=>s+o.it.amt,0);big=st.inc+inExp-st.out-outExp;
+    const daysLeft=Math.max(1,Math.round((new Date(to+'T12:00:00')-new Date(td+'T12:00:00'))/864e5));
+    bigLab=big>=0?`Puoi ancora spendere a ${MNL[+m.slice(5,7)-1].toLowerCase()}`:`A ${MNL[+m.slice(5,7)-1].toLowerCase()} rischi di andare sotto di`;
+    sub=big>0?`Circa ${fm(Math.round(big/daysLeft))} al giorno per i ${daysLeft} giorni che restano.`:'';
+    head=`<div class="pl"><span>Entrate arrivate</span><b>${fm(st.inc)}</b></div><div class="pl est"><span>Entrate in arrivo <i>stima</i></span><b>${fm(inExp)}</b></div><div class="pl"><span>Già speso</span><b>${st.out?"−":""}${fm(st.out)}</b></div><div class="pl est"><span>Spese fisse da pagare <i>stima</i></span><b>−${fm(outExp)}</b></div>`;
+    const paid=OUT.filter(it=>it.ms.has(m));
+    rows=eout.map(o=>`<div class="sc"><span class="sd">${dLab(o.d)}</span><span class="sn">${esc(o.it.name)}${o.it.sure?'':' <i>da confermare</i>'}</span><b>${fm(o.it.amt)}</b></div>`).join('')+paid.map(it=>`<div class="sc ok"><span class="sd">✓</span><span class="sn">${esc(it.name)} <i>pagata</i></span><b>${fm(S.tx.filter(t=>it.ids.has(t.id)&&t.data.startsWith(m)).reduce((s,t)=>s+ct(t.importo),0))}</b></div>`).join('');
+    rows=rows?`<h4>Scadenze di ${MNL[+m.slice(5,7)-1].toLowerCase()}</h4>${rows}`:'';
+  }else{const days=per==='90'?90:30;to=isoAdd(td,days);const ein=occ(IN,from,to),eout=occ(OUT,from,to);
+    const inExp=ein.reduce((s,o)=>s+o.it.amt,0),outExp=eout.reduce((s,o)=>s+o.it.amt,0),vexp=Math.round(VA.v*days/30);big=inExp-outExp-vexp;
+    bigLab=big>=0?`Nei prossimi ${days} giorni dovresti mettere da parte circa`:`Nei prossimi ${days} giorni rischi di andare sotto di`;
+    head=`<div class="pl est"><span>Entrate previste</span><b>${fm(inExp)}</b></div><div class="pl est"><span>Spese fisse previste</span><b>−${fm(outExp)}</b></div><div class="pl est"><span>Altre spese, al tuo ritmo</span><b>−${fm(vexp)}</b></div>`;
+    sub=`Per le spese non fisse hai circa <b>${fm(Math.max(0,inExp-outExp))}</b>; di solito ne spendi ${fm(VA.v)} al mese.`;
+    rows=eout.slice(0,10).map(o=>`<div class="sc"><span class="sd">${dLab(o.d)}</span><span class="sn">${esc(o.it.name)}${o.it.sure?'':' <i>da confermare</i>'}</span><b>${fm(o.it.amt)}</b></div>`).join('')+(eout.length>10?`<p class="note" style="margin:6px 0 0">e altre ${eout.length-10} scadenze</p>`:'');
+    rows=rows?`<h4>Prossime scadenze</h4>${rows}`:''}
+  el.innerHTML=`<div class="seg" role="radiogroup" aria-label="Periodo della previsione" style="margin-bottom:12px">${[['m','Questo mese'],['30','30 giorni'],['90','90 giorni']].map(([v,l])=>`<label><input type="radio" name="prevp" value="${v}"${v===per?' checked':''}><span>${l}</span></label>`).join('')}</div>
+    ${R.length?`<p class="pbl">${bigLab}</p><p class="pbig" style="color:var(${big>=0?'--t-save':'--t-out'})">${fm(Math.abs(big))}</p>${sub?`<p class="note" style="margin:2px 0 12px">${sub}</p>`:''}<div class="plist">${head}</div>${rows}
+    <p class="note" style="margin:12px 0 0">Le voci con <i>stima</i> sono calcolate dalle entrate e dalle spese che si ripetono${VA.rough?', con pochi mesi completi di dati: più estratti importi, più è precisa':''}. ${stale?`Gli ultimi movimenti importati sono del ${dLab(last)}: importa gli estratti nuovi per un calcolo più preciso.`:''}</p>`
+    :'<p class="empty">Servono almeno due mesi di estratti per riconoscere stipendio e spese fisse e fare una previsione.</p>'}`;
+  el.querySelectorAll('[name=prevp]').forEach(i=>i.onchange=()=>{try{localStorage.setItem('conti.prev',i.value)}catch(e){}renderForecast()})}
+function renderRecur(){const el=$('#recur');if(!el)return;const R=ricDetect(),VA=varAvg(R),td=today();const OUT=R.filter(it=>it.tipo==='uscita'),IN=R.filter(it=>it.tipo==='entrata');
+  if(!R.length){el.innerHTML='<p class="empty">Servono almeno due mesi di movimenti per riconoscere abbonamenti, bollette e rate.</p>';return}
+  const F=OUT.reduce((s,it)=>s+it.amt,0),V=VA.v,tot=F+V||1,pf=Math.round(F/tot*100);
+  const next=it=>{const d=ricDates(it,td,isoAdd(td,62))[0];return d?'prossima '+dLab(d):''};
+  const art=d=>[1,8,11].includes(d)?"l'"+d:'il '+d;
+  const row=it=>`<div class="rc"><div><b>${esc(it.name)}</b><small>${esc(it.cat||'')} · ogni mese verso ${art(it.day)}${next(it)?' · '+next(it):''}</small>${it.sure?'':`<span class="rq">Si ripete ogni mese? <button type="button" class="ghost" data-rsi="${esc(it.k)}">Sì</button><button type="button" class="ghost" data-rno="${esc(it.k)}">No</button></span>`}</div><span class="ra">${fm(it.amt)}</span>${it.sure?`<button type="button" class="ghost rx" data-rno="${esc(it.k)}" aria-label="Non è fissa: togli ${esc(it.name)}" title="Non è fissa">✕</button>`:''}</div>`;
+  const nNo=(S.ric||[]).filter(r=>r.v==='no').length;
+  el.innerHTML=`<p class="note" style="margin:-6px 0 12px">Riconosciute da sole guardando cosa si ripete ogni mese. Se una voce non è fissa, toglila.</p>
+    <div class="fvbar" role="img" aria-label="Spese fisse ${fm(F)} al mese, altre spese ${fm(V)} al mese"><i style="flex:${F||0.0001}"></i><i style="flex:${V||0.0001}"></i></div>
+    <div class="fvleg"><span><i class="dot" style="background:var(--c-out)"></i>Fisse <b>${fm(F)}</b> al mese (${pf}%)</span><span><i class="dot" style="background:var(--c-out);opacity:.4"></i>Variabili <b>${fm(V)}</b> al mese</span></div>
+    <h4>Spese fisse</h4>${OUT.map(row).join('')||'<p class="note">Nessuna.</p>'}
+    ${IN.length?`<h4>Entrate che si ripetono</h4>${IN.map(row).join('')}`:''}
+    ${nNo?`<p style="margin:10px 0 0"><button type="button" class="link" id="rRes" style="background:none;border:0;padding:0">Rimetti le ${nNo} voci tolte</button></p>`:''}`;
+  el.onclick=e=>{const a=e.target.closest('[data-rno]'),b=e.target.closest('[data-rsi]');if(a){ricSet(a.dataset.rno,'no');toast('Tolta dalle spese fisse',()=>ricSet(a.dataset.rno,''))}else if(b){ricSet(b.dataset.rsi,'si');toast('Segnata come spesa fissa')}else if(e.target.id==='rRes'){S.ric=(S.ric||[]).filter(r=>r.v!=='no');persist();renderAll()}}}
 
 function sgn(t,id){const v=ct(t.importo);if(t.tipo==='entrata')return t.conto===id?v:0;if(t.tipo==='uscita')return t.conto===id?-v:0;return(t.conto===id?-v:0)+(t.contoDest===id?v:0)}
 function balAt(a,D){const x=anchorOf(a),aft=d=>x.incl?d>=x.d:d>x.d;let v=x.v;for(const t of S.tx){if(t.conto!==a.id&&t.contoDest!==a.id)continue;const d=t.data;if(aft(d)){if(d<=D)v+=sgn(t,a.id)}else if(d>D)v-=sgn(t,a.id)}return v}
@@ -762,7 +842,7 @@ function renderSaved(){const el=$('#savedDocs');if(!el||el.hidden)return;if(!S.d
   const row=({x,g})=>{const n=docTx(x).length;return`<div class="drow"><div style="min-width:0"><b>${esc(g.nm)}</b><small>${esc(x.nome)} · ${n} moviment${n===1?'o':'i'}</small></div>${x.pdf||x.file?`<button class="ghost ic" data-opendoc="${esc(x.id)}" aria-label="Apri ${esc(x.nome)}">${ICO_DL}</button>`:''}<button class="ghost" data-rmdoc="${esc(x.id)}">Rimuovi</button></div>`};
   el.innerHTML=`<div class="chips" style="margin-bottom:12px">${['Tutti',...kinds].map(k=>`<button type="button" class="chip ${k===savedKind?'on':''}" data-skind="${k}">${k}</button>`).join('')}</div>`+
     Object.keys(Y).sort().reverse().map(y=>`<h3 class="yr">${y}</h3><div class="mlist">`+Object.keys(Y[y]).sort().reverse().map(m=>{const ds=Y[y][m],op=openSec.has(m);return`<div class="mrow ${op?'open':''}"><button type="button" class="mh" data-mo="${m}">${ICO_DOC}<span><b>${esc(MNL[+m.slice(5)-1][0].toUpperCase()+MNL[+m.slice(5)-1].slice(1))}</b><small>${esc([...new Set(ds.map(d=>d.g.nm))].join(' · '))}</small></span><em>${ds.length}</em><i>›</i></button>${op?`<div class="mb">${ds.map(row).join('')}</div>`:''}</div>`}).join('')+`</div>`).join('')}
-function renderAll(){calcStart();if(mode!=='demo'&&S.doc.length){const ok=S.doc.filter(x=>docTx(x).length);if(ok.length!==S.doc.length){for(const d of S.doc)if(!ok.includes(d))idb.del('pdf:'+d.id).catch(()=>{});S.doc=ok;save('doc')}}for(const f of [renderDocs,renderSaved,renderSteps,()=>{$('#mLabel').textContent=mLab(cur)},storeUI,renderFigs,drawChart,renderShare,renderRecur,renderAccounts,renderMonthEnd,renderFlows,renderTable,catList,()=>{if(typeof renderAnalysis==='function')renderAnalysis()},renderStart])try{f()}catch(e){reportErr(e)}}
+function renderAll(){calcStart();if(mode!=='demo'&&S.doc.length){const ok=S.doc.filter(x=>docTx(x).length);if(ok.length!==S.doc.length){for(const d of S.doc)if(!ok.includes(d))idb.del('pdf:'+d.id).catch(()=>{});S.doc=ok;save('doc')}}for(const f of [renderDocs,renderSaved,renderSteps,()=>{$('#mLabel').textContent=mLab(cur)},storeUI,renderFigs,drawChart,renderShare,renderForecast,renderRecur,renderAccounts,renderMonthEnd,renderFlows,renderTable,catList,()=>{if(typeof renderAnalysis==='function')renderAnalysis()},renderStart])try{f()}catch(e){reportErr(e)}}
 function reportErr(e){console.error(e);try{toast('Errore: '+(e&&e.message||e)+' · mandami uno screenshot')}catch(_){}}
 window.addEventListener('error',e=>reportErr(e.error||e.message));
 
@@ -1123,10 +1203,10 @@ $('#keySave').onclick=()=>{const v=$('#apiKey').value.trim();if(v===MASK)return;
 $('#keyDel').onclick=()=>{try{localStorage.removeItem(KEYK)}catch(e){}$('#apiKey').value='';aiNote();toast('Chiave rimossa')};
 $('#apiKey').value=getKey()?MASK:'';
 S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
-(async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[]};normAll();mode='local'}
+(async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='11 dic 2026, 14:50';
+const APPV='11 dic 2026, 16:35';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1196,10 +1276,10 @@ function sbSess(j){const o={...(SB.get()||{}),at:j.access_token,rt:j.refresh_tok
 async function sbToken(){const s=SB.get();if(!s||!s.rt)throw new Error('non sei connesso');if(s.at&&Date.now()<s.exp)return s.at;
   try{return sbSess(await sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:s.rt})},false)).at}
   catch(e){if(!e.net&&e.status>=400&&e.status<500){SB.set(null);sbKey=null;idb.del('synckey').catch(()=>{});renderSB();const er=new Error('accesso scaduto: accedi di nuovo');throw er}throw e}}
-const EMPTY=()=>({acc:[],tx:[],bud:[],rule:[],doc:[]});
-const snap=()=>mode==='demo'?EMPTY():JSON.parse(JSON.stringify({acc:S.acc,tx:S.tx,bud:S.bud,rule:S.rule,doc:S.doc}));
+const EMPTY=()=>({acc:[],tx:[],bud:[],rule:[],doc:[],ric:[]});
+const snap=()=>mode==='demo'?EMPTY():JSON.parse(JSON.stringify({acc:S.acc,tx:S.tx,bud:S.bud,rule:S.rule,doc:S.doc,ric:S.ric||[]}));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const SKEYS={acc:x=>x.id,tx:x=>x.id,doc:x=>x.id,rule:x=>x.chiave,bud:x=>x.categoria};
+const SKEYS={acc:x=>x.id,tx:x=>x.id,doc:x=>x.id,rule:x=>x.chiave,bud:x=>x.categoria,ric:x=>x.k};
 function merge3(B,L,R){const out={};for(const k in SKEYS){const f=SKEYS[k],m=a=>new Map((a||[]).map(x=>[f(x),x]));const b=m(B[k]),l=m(L[k]),r=m(R[k]);const res=[];
   for(const id of new Set([...l.keys(),...r.keys()])){const x=l.get(id),y=r.get(id),z=b.get(id);
     if(x&&y)res.push(z&&same(x,z)?y:x);                    // modificato su entrambi: vince questo dispositivo
@@ -1213,7 +1293,8 @@ function mergeFirst(L,R){const map={};const acc=[...R.acc];for(const a of L.acc)
   const doc=[...R.doc];for(const d of L.doc)if(!doc.some(x=>x.id===d.id||(x.nome===d.nome&&x.periodo===d.periodo)))doc.push({...d,conto:fx(d.conto)});
   const rule=[...R.rule];for(const r of L.rule)if(!rule.some(x=>x.chiave===r.chiave))rule.push(r);
   const bud=[...R.bud];for(const b of L.bud)if(!bud.some(x=>x.categoria===b.categoria))bud.push(b);
-  return{acc,tx,bud,rule,doc}}
+  const ric=[...(R.ric||[])];for(const r of (L.ric||[]))if(!ric.some(x=>x.k===r.k))ric.push(r);
+  return{acc,tx,bud,rule,doc,ric}}
 function sbOn(){return !!(SB.cfg().url&&SB.cfg().key&&SB.get()?.rt&&sbKey)}
 function sbSchedule(){if(!sbOn()||syncing||!dataLoaded)return;clearTimeout(sbT);sbT=setTimeout(()=>syncNow(false),3000)}
 async function syncNow(user){if(!sbOn()||!dataLoaded)return;if(syncing){syncAgain=true;return}syncing=true;sbErr='';sbStatus();
