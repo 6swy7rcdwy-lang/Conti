@@ -1,6 +1,6 @@
 {
 const RECOV=(()=>{const h=location.hash;if(!/access_token=|error_code=/.test(h))return null;const p=new URLSearchParams(h.slice(1));history.replaceState(null,'',location.pathname+'#impostazioni');
-  if(p.get('error_code'))return{err:p.get('error_code')};return p.get('type')==='recovery'&&p.get('access_token')?{at:p.get('access_token'),rt:p.get('refresh_token'),exp:+p.get('expires_in')||3600}:null})();
+  if(p.get('error_code'))return{err:p.get('error_code')};return /^(recovery|invite)$/.test(p.get('type'))&&p.get('access_token')?{at:p.get('access_token'),rt:p.get('refresh_token'),exp:+p.get('expires_in')||3600}:null})();
 addEventListener('hashchange',()=>{if(/access_token=|error_code=/.test(location.hash))location.reload()});
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -862,7 +862,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='12 dic 2026, 02:00';
+const APPV='12 dic 2026, 02:10';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1003,7 +1003,7 @@ async function sbLogout(wipe){const s=SB.get();
   try{await sbFetch('/auth/v1/logout',{method:'POST'})}catch(e){}
   SB.set(null);sbKey=null;sbKind='pw';for(const k of ['synckey','synckind','syncbase'])await idb.del(k).catch(()=>{});try{localStorage.removeItem('conti.sblast');localStorage.removeItem('conti.pdfknown')}catch(e){}renderSB()}
 function renderSB(){const w=$('#sbWrap'),b=$('#sbBox');if(!w)return;const c=SB.cfg();w.hidden=!(c.url&&c.key);if(w.hidden)return;const s=SB.get();
-  if(s&&s.recover){b.innerHTML=`<p style="margin:0 0 12px">Stai cambiando la password di <b>${esc(s.email||'')}</b>.</p><div class="row"><button type="button" class="pri" id="rcGo">Continua</button><button type="button" id="rcStop">Annulla</button></div>`;
+  if(s&&s.recover){b.innerHTML=`<p style="margin:0 0 12px">Stai scegliendo la password di <b>${esc(s.email||'')}</b>.</p><div class="row"><button type="button" class="pri" id="rcGo">Continua</button><button type="button" id="rcStop">Annulla</button></div>`;
     $('#rcGo').onclick=()=>showRecover();$('#rcStop').onclick=async()=>{await sbLogout(false)};return}
   if(sbOn()){b.innerHTML=`<p style="margin:0 0 6px">Connesso come <b>${esc(s.email||'')}</b>. I dati si sincronizzano da soli tra i dispositivi dove accedi.</p><p class="note" id="sbSt" style="margin:0 0 12px"></p>
     <div class="row"><button type="button" class="pri" id="sbNow">Sincronizza ora</button><button type="button" id="sbOut">Esci</button></div>
@@ -1050,7 +1050,12 @@ async function newRecoveryKey(pw){const s=SB.get();if(pw.length<8)throw new Erro
   const code=newRecCode();o.kr=await aesE(await recKEK(code,s.email),raw);
   const r=await sbFetch('/rest/v1/vault?rev=eq.'+row.rev,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({rev:row.rev+1,data:JSON.stringify(o),updated_at:new Date().toISOString()})});
   if(!r||!r.length)throw new Error('I dati sono cambiati proprio ora: riprova.');const b=await idb.get('syncbase').catch(()=>null);if(b&&b.rev===row.rev)await idb.set('syncbase',{...b,rev:row.rev+1});return code}
-function showRecover(){const s=SB.get();if(!s||!s.recover)return;const sh=$('#shBody');
+async function showRecover(){const s=SB.get();if(!s||!s.recover)return;const sh=$('#shBody');let row=null;try{row=await vaultRow()}catch(e){}
+  if(!row){sh.innerHTML=`<h2 style="margin:0 0 8px">Scegli la tua password</h2><p class="note" style="margin:0 0 12px">Account: <b>${esc(s.email||'')}</b>. Con questa password accedi da tutti i tuoi dispositivi.</p>
+    <form id="rcF" style="display:grid;gap:8px"><input type="password" id="rcP1" autocomplete="new-password" placeholder="Password (almeno 8 caratteri)" aria-label="Password" required minlength="8"><input type="password" id="rcP2" autocomplete="new-password" placeholder="Ripeti la password" aria-label="Ripeti la password" required minlength="8">
+    <button type="submit" class="pri">Salva la password</button><p class="note" id="rcM" style="margin:0"></p></form>`;
+    $('#sheet').hidden=false;document.body.style.overflow='hidden';const m=$('#rcM');
+    $('#rcF').onsubmit=async e=>{e.preventDefault();const a=$('#rcP1').value;if(a.length<8)return m.textContent='La password deve avere almeno 8 caratteri.';if(a!==$('#rcP2').value)return m.textContent='Le due password non sono uguali.';m.textContent='Salvo…';try{await doRecover('',a);closeSheet();toast('Password salvata: sei dentro')}catch(er){m.textContent=er.message}};return}
   sh.innerHTML=`<h2 style="margin:0 0 8px">Scegli una password nuova</h2><p class="note" style="margin:0 0 12px">Account: <b>${esc(s.email||'')}</b>. Scrivi la chiave di recupero che hai salvato quando hai creato l'account: serve per aprire i tuoi dati online.</p>
     <form id="rcF" style="display:grid;gap:8px"><input id="rcK" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Chiave di recupero (XXXX-XXXX-…)" aria-label="Chiave di recupero" required>
     <input type="password" id="rcP1" autocomplete="new-password" placeholder="Password nuova (almeno 8 caratteri)" aria-label="Password nuova" required minlength="8"><input type="password" id="rcP2" autocomplete="new-password" placeholder="Ripeti la password nuova" aria-label="Ripeti la password nuova" required minlength="8">
@@ -1063,8 +1068,8 @@ function showRecover(){const s=SB.get();if(!s||!s.recover)return;const sh=$('#sh
   $('#rcReset').onclick=async e=>{const bt=e.currentTarget;let pw;try{pw=pws()}catch(er){m.textContent=er.message+' (scrivila qui sopra)';return}if(!bt.dataset.sure){bt.dataset.sure='1';bt.textContent='Sicuro? I dati online verranno sostituiti';return}
     bt.disabled=true;try{await doReset(pw);closeSheet();toast('Password cambiata. Ricarico i dati di questo dispositivo')}catch(er){bt.disabled=false;m.textContent=er.message}}}
 async function setAuthPw(pw,email){await sbFetch('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:await pbk(pw,'conti-auth|'+email,200000,true)})})}
-async function doRecover(code,pw){const s=SB.get(),em=s.email;if(normRec(code).length<24)throw new Error('La chiave è più lunga: controlla di averla scritta tutta.');
-  const row=await vaultRow();
+async function doRecover(code,pw){const s=SB.get(),em=s.email;
+  const row=await vaultRow();if(row&&normRec(code).length<24)throw new Error('La chiave è più lunga: controlla di averla scritta tutta.');
   if(!row){await setAuthPw(pw,em);sbKey=await pbk(pw,'conti-enc|'+em,310000);sbKind='pw';await idb.set('synckey',sbKey);await idb.set('synckind','pw');SB.set({...SB.get(),recover:0});renderSB();syncNow(false);return}
   const o=JSON.parse(row.data);if(o.v!==2||!o.kr)throw new Error('Questi dati online non hanno una chiave di recupero: usa "Non ho la chiave di recupero" qui sotto.');
   let raw;try{raw=await aesD(await recKEK(code,em),o.kr)}catch(e){throw new Error('La chiave di recupero non è giusta. Controlla lettere e numeri.')}

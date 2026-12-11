@@ -74,6 +74,10 @@ DB.rows.u9={rev:3,data:await E.evaluate(async()=>{const k=await T_.ev('pbk')('ve
 await login(E,'v@example.com','vecchia123');await E.waitForTimeout(2500);const ro=JSON.parse(DB.rows.u9.data);ok(ro.v===2&&DB.rows.u9.rev===4,'dati del vecchio formato convertiti');ok(await E.$eval('#sheet',e=>!e.hidden),'dopo la conversione viene mostrata la chiave');ok(await E.evaluate(()=>T_.g().S.tx.some(t=>t.id==='old1')),'dati vecchi e locali uniti');
 // senza chiave: si riparte dai dati del dispositivo
 const G=await mk();await G.goto(U+'#access_token=at:u9&expires_in=3600&refresh_token=rt:u9&type=recovery');await G.waitForTimeout(2000);await G.fill('#rcP1','ripartenza1');await G.fill('#rcP2','ripartenza1');await G.evaluate(()=>document.querySelector('#shBody details').open=true);await G.click('#rcReset');await G.click('#rcReset');await G.waitForTimeout(3000);ok(!DB.rows.u9,'senza chiave: dati online illeggibili cancellati');
+// invito dalla dashboard di Supabase: la persona sceglie la password
+DB.users['i@example.com']={id:'u7',email:'i@example.com',pw:'casuale'};const I=await mk();await I.goto(U+'#access_token=at:u7&expires_in=3600&refresh_token=rt:u7&type=invite');await I.waitForTimeout(2000);
+ok(await I.$('#rcK')===null&&await I.$('#rcP1')!==null,'invito: si chiede solo la password');await I.fill('#rcP1','invitato12');await I.fill('#rcP2','invitato12');await I.click('#rcF button[type=submit]');await I.waitForTimeout(2500);
+ok(DB.users['i@example.com'].pw!=='casuale'&&DB.users['i@example.com'].pw!=='invitato12','invito: password salvata (derivata, non in chiaro)');ok(/Connesso come/.test(await I.$eval('#sbBox',e=>e.innerText)),'invito: dentro l\'account');
 // link scaduto
 const L=await mk();await L.goto(U+'#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid');await L.waitForTimeout(1500);ok(/scaduto/.test(await L.$eval('#toastTxt',e=>e.textContent)),'link scaduto: messaggio chiaro');
 // spazio PDF mancante sul server
