@@ -62,4 +62,13 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
   await p.evaluate(()=>document.querySelectorAll('#ricBox details').forEach(d=>d.open=true));await p.click('#ricBox [data-rk^="man:"]');await p.click('#rfDel');await p.waitForTimeout(200);t.eq(await p.evaluate(()=>T_.g().S.ric.filter(x=>x.v==='man').length),0,'ricorrenza eliminata');
   // correggere una ricorrenza riconosciuta
   const k=await p.evaluate(()=>T_.ev('ricAll')().find(x=>/condominio/i.test(x.name)).k);await p.evaluate(k=>T_.ev('ricEdit')(k),k);await p.selectOption('#rfP','m6');await p.click('#ricF button[type=submit]');await p.waitForTimeout(200);
-  t.eq(await p.evaluate(k=>{const it=T_.ev('ricAll')().find(x=>x.k===k);return it.per.u+it.per.n+(it.edited?' corretta':'')},k),'m6 corretta','ricorrenza riconosciuta corretta a mano (semestrale)')};
+  t.eq(await p.evaluate(k=>{const it=T_.ev('ricAll')().find(x=>x.k===k);return it.per.u+it.per.n+(it.edited?' corretta':'')},k),'m6 corretta','ricorrenza riconosciuta corretta a mano (semestrale)')
+  // 6) spunta "Si ripete" nel modulo Aggiungi
+  await p.evaluate(()=>T_.ev("go('aggiungi')"));await p.waitForTimeout(200);
+  t.ok(await p.isVisible('#ricChk')&&!(await p.isVisible('#ricWrap')),'Aggiungi: spunta "Si ripete" visibile, campi nascosti finché non la metti');
+  await p.check('#fRic');t.ok(await p.isVisible('#fRP'),'con la spunta compaiono periodicità e data di fine');
+  await p.fill('#fAmt','12,99');await p.fill('#fDate','2026-12-05');await p.fill('#fDesc','Abbonamento Palestra Fit');await p.selectOption('#fRP','m1');
+  const n0=await p.evaluate(()=>T_.g().S.tx.length);await p.click('#fSave');await p.waitForTimeout(300);
+  const g=await p.evaluate(()=>{const {S}=T_.g();const r=S.ric.find(x=>x.v==='man'&&/Palestra/.test(x.r.name));const it=T_.ev('ricAll')().find(x=>x.man&&/Palestra/.test(x.name));const x=T_.ev('ricMonth')(T_.ev('ricAll')(),'2026-12').items.find(y=>y.it===it||y.it.k===it.k);return{n:S.tx.length,amt:r&&r.r.amt,per:r&&r.r.per.u+r.r.per.n,st:x&&x.st,chk:document.querySelector('#fRic').checked}});
+  t.eq(g.n,n0+1,'salvato un solo movimento');t.eq([g.amt,g.per],[1299,'m1'],'ricorrenza mensile creata con il suo importo');t.eq(g.st,'Pagato','il movimento appena scritto conta come pagato per dicembre');t.eq(g.chk,false,'modulo pulito dopo il salvataggio');
+  await p.check('[name=tipo][value=giroconto]',{force:true});t.ok(!(await p.isVisible('#ricChk')),'tra conti: niente spunta ricorrente')};

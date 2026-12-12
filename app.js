@@ -519,7 +519,9 @@ function renderTable(){const A=accBy(),L=filtered();let i=0,o=0;for(const t of L
   $('#txTable').innerHTML=`<thead><tr><th>Data</th><th>Descrizione · categoria</th><th class="am">Importo</th></tr></thead><tbody>`+(L.length?body:`<tr><td colspan="3" class="empty">Nessun movimento con questi filtri.</td></tr>`)+'</tbody>';
   $('#more').hidden=LL.length<=shown;}
 
-function catList(){const t=document.querySelector('[name=tipo]:checked').value;const used=[...new Set(S.tx.filter(x=>x.tipo===t).map(x=>x.categoria))];$('#catList').innerHTML=[...new Set([...(t==='entrata'?CAT_IN:CAT_OUT),...used])].filter(Boolean).map(c=>`<option value="${esc(c)}">`).join('');$('#toWrap').hidden=t!=='giroconto';$('#catWrap').hidden=t==='giroconto'}
+function catList(){const t=document.querySelector('[name=tipo]:checked').value;const used=[...new Set(S.tx.filter(x=>x.tipo===t).map(x=>x.categoria))];$('#catList').innerHTML=[...new Set([...(t==='entrata'?CAT_IN:CAT_OUT),...used])].filter(Boolean).map(c=>`<option value="${esc(c)}">`).join('');$('#toWrap').hidden=t!=='giroconto';$('#catWrap').hidden=t==='giroconto';ricFormSync()}
+function ricFormSync(){const t=document.querySelector('[name=tipo]:checked').value;const ok=t!=='giroconto'&&!editTx;$('#ricChk').hidden=!ok;$('#ricWrap').hidden=!(ok&&$('#fRic').checked);$('#ricChk').lastChild.textContent=t==='entrata'?' È un\'entrata ricorrente (stipendio, affitto incassato…)':' È una spesa ricorrente (abbonamento, affitto, rata…)';if(!$('#fRP').options.length)$('#fRP').innerHTML=RIC_PER_OPT.map(([a,b])=>`<option value="${a}"${a==='m1'?' selected':''}>${b}</option>`).join('')}
+$('#fRic').onchange=ricFormSync;
 const BANKS=/bcc|credito cooperativo|intesa|unicredit|bper|bnl|mps|monte dei paschi|banco|banca|fineco|mediolanum|credem|poste|bancoposta|ing\b|widiba|chebanca|crédit|credit agricole|sella/i,APPS=/revolut|n26|hype|satispay|paypal|bunq|wise|illimity|buddybank|tinaba/i;
 function docGroup(x){const A=accBy(),a=A[x.conto],nm=a?.nome||x.emittente||'Altro',t=(x.tipo||'')+' '+(x.emittente||'')+' '+nm;
   const kind=a?.tipo==='carta'||/carta|card|visa|mastercard|amex|bankamericard/i.test(t)?'Carta':/telepass/i.test(t)?'Telepass':APPS.test(t)?'App':BANKS.test(t)?'Banca':/bollett|enel|iren|eni|plenitude|a2a|hera|acea|tim|vodafone|wind|iliad|fastweb/i.test(t)?'Bollette':'Altro';return{nm,kind}}
@@ -575,11 +577,14 @@ document.querySelectorAll('[name=tipo]').forEach(r=>r.onchange=catList);
 $('#fDate').value=today();
 $('#txForm').onsubmit=e=>{e.preventDefault();if(needFolder())return;const tipo=document.querySelector('[name=tipo]:checked').value,v=parseAmt($('#fAmt').value),msg=$('#fMsg');
   if(!(v>0))return msg.textContent='Scrivi un importo maggiore di zero.';if(!S.acc.length){S.acc.push({id:'principale',nome:'Conto principale',tipo:'corrente',saldoIniziale:0});save('acc');renderAccounts()}if(tipo==='giroconto'&&$('#fTo').value===$('#fAcc').value)return msg.textContent='Scegli due conti diversi.';
+  if(!editTx&&tipo!=='giroconto'&&$('#fRic').checked&&$('#fRE').value&&$('#fRE').value<$('#fDate').value)return msg.textContent='La data di fine della ricorrenza deve venire dopo questa.';
   const desc=$('#fDesc').value.trim();let cat=tipo==='giroconto'?'Giroconto':($('#fCat').value.trim()||guessCat(desc,tipo));
   const o=normTx({id:editTx||nid(),data:$('#fDate').value,tipo,importo:v,descrizione:desc,categoria:cat,conto:$('#fAcc').value,contoDest:tipo==='giroconto'?$('#fTo').value:'',nota:$('#fNote').value.trim(),documento:editTx?S.tx.find(t=>t.id===editTx)?.documento||'':'',escluso:$('#fEx').checked});
   if(editTx){const old=S.tx.find(t=>t.id===editTx);if(old&&old.categoria!==cat){learn(desc,cat);o.man=true}else if(old&&old.man)o.man=true;S.tx=S.tx.map(t=>t.id===editTx?o:t)}else S.tx.push(o);
-  save('tx');msg.textContent='';toast(editTx?'Movimento aggiornato':'Movimento aggiunto');resetForm();cur=o.data.slice(0,7);renderAll()};
-function resetForm(){editTx=null;$('#txForm').reset();$('#fDate').value=today();$('#formTitle').textContent='Aggiungi a mano';$('#fSave').textContent='Aggiungi movimento';$('#fCancel').hidden=true;catList()}
+  const rec=!editTx&&tipo!=='giroconto'&&$('#fRic').checked;
+  save('tx');if(rec){const pv=$('#fRP').value,end=$('#fRE').value;ricPut('man:'+nid(),'man',{name:desc,tipo,amt:Math.round(v*100),vari:$('#fRV').checked,per:{u:pv[0],n:+pv.slice(1)},a0:o.data,end,conto:o.conto,cat:o.categoria,on:true,links:{[o.data]:o.id}})}
+  msg.textContent='';toast(editTx?'Movimento aggiornato':rec?'Aggiunto anche ai movimenti ricorrenti':'Movimento aggiunto');resetForm();cur=o.data.slice(0,7);renderAll()};
+function resetForm(){editTx=null;$('#txForm').reset();$('#fDate').value=today();$('#formTitle').textContent='Aggiungi a mano';$('#fSave').textContent='Aggiungi movimento';$('#fCancel').hidden=true;catList();ricFormSync()}
 $('#fCancel').onclick=resetForm;
 function learn(desc,cat){const k=ruleKey(desc);if(!k||!cat)return;S.rule=S.rule.filter(r=>r.chiave!==k);S.rule.push({chiave:k,categoria:cat});save('rule')}
 const docLab=d=>{if(!d)return'';const A=accBy();const who=d.emittente||A[d.conto]?.nome||'';const per=d.periodo||(d.from?mLab(d.from.slice(0,7)):'');const kind=d.tipo==='carta'?'Estratto carta':d.tipo==='telepass'?'Nota spese':/\.(csv|txt)$/i.test(d.nome)?'File CSV':'Estratto';return [kind,who].filter(Boolean).join(' ')+(per?' · '+per:'')};
@@ -1011,7 +1016,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='12 dic 2026, 10:48';
+const APPV='12 dic 2026, 10:55';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
