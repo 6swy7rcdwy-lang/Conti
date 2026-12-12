@@ -299,6 +299,7 @@ function ricDetect(){const P=ricPrefs(),g=new Map();
       if(ok&&nm>=2&&!kw&&per.u==='m'){const sm=[...ms].sort(),acc=C[0].conto;for(let mm=addM(sm[0],per.n);mm<sm.at(-1);mm=addM(mm,per.n))if(!ms.has(mm)&&S.tx.some(t=>t.conto===acc&&t.data.startsWith(mm))){ok=false;break}}
       if(ok&&!kw&&nm<3&&!util&&C.every(t=>RX.person.test(t.descrizione.toLowerCase())&&/^(Altro|Altre entrate|Regali)$/.test(t.categoria)))ok=false;
       if(ok&&C.every(t=>t.categoria==='Rimborsi'))ok=false;
+      if(ok&&!kw&&!util&&per.u==='m'&&per.n>1&&C.length<3)ok=false;
       if(P[k]==='no'||(!ok&&P[k]!=='si'))continue;
       const amt=util?Math.round(C.reduce((s,t)=>s+ct(t.importo),0)/nm):Math.round(med(C.map(t=>ct(t.importo))));
       const t0=C.reduce((a,b)=>a.data>b.data?a:b);
@@ -358,7 +359,7 @@ function ricMonth(R,m){const from=m+'-01',to=addM(m,1)+'-01',td=today();const T=
     return{it,occ,due,paidC,st,d,cnt,amb:amb?amb.d:''}});return{items,T}}
 function ricVarBox(R,m,T){const VA=varAvg(R);if(!VA.n)return'';const cm=today().slice(0,7),mon=MNL[+m.slice(5,7)-1].toLowerCase();let src='media di '+usedLab(VA);
   let head,lines,tot,totLab;
-  if(m===cm){const P=monthPlan(R,VA);if(P.B)src='dal tuo budget del mese';head=fm(P.varSpent+P.varRest);lines=[['Già spese a '+mon,fm(P.varSpent)],['Previste ancora',fm(P.varRest),1]];tot=T.dueOut+P.varSpent+P.varRest;totLab=`Totale uscite previste a ${mon}`}
+  if(m===cm){const P=monthPlan(R,VA);if(P.B)src='per il resto del mese conta il tuo budget';head=fm(P.varSpent+P.varRest);const fx=Math.max(0,P.st.out-P.varSpent-P.oneM)+P.outExp;lines=[['Già spese a '+mon,fm(P.varSpent)],[P.B?'Previste ancora (resto del budget)':'Previste ancora',fm(P.varRest),1],...(P.oneM?[['Spese straordinarie già fatte (da '+fm(ONEOFF)+' in su)',fm(P.oneM)]]:[]),['Spese fisse del mese, pagate e da pagare',fm(fx)]];tot=P.st.out+P.outExp+P.varRest;totLab=`Totale uscite previste a ${mon}`}
   else if(m<cm){const fx=S.tx.filter(t=>t.data.startsWith(m)&&VA.fixed.has(t.id)).reduce((a,t)=>a+ct(t.importo),0),v=Math.max(0,monthStats(m).out-fx-oneOff(m,VA.fixed));head=fm(v);lines=[['Media dei mesi usati per la stima',fm(VA.v)]];tot=monthStats(m).out;totLab=`Uscite di ${mon}`}
   else{head=fm(VA.v);lines=[];tot=T.dueOut+VA.v;totLab=`Totale uscite previste a ${mon}`}
   return`<div class="rvar"><div class="rvh"><span class="rgl"><b>Spese non fisse${m<cm?'':' <i class="est">stima</i>'}</b><small>Spesa, ristoranti, trasporti e simili · ${esc(src)}${VA.rough?', storico ancora corto':''}</small></span><b class="rvt">${head}</b></div>
@@ -1078,7 +1079,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='12 dic 2026, 14:44';
+const APPV='12 dic 2026, 14:54';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
