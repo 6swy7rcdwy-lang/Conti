@@ -1,5 +1,6 @@
 // Pagina Movimenti e doppioni: due operazioni identiche restano due, reimportare lo stesso file non duplica.
 // Solo dati inventati.
+const mkpdf=require('../dati/mkpdf.js');
 const csv=(rows)=>Buffer.from('Data;Descrizione;Importo\n'+rows.join('\n')+'\n','utf8');
 module.exports=async t=>{const p=await t.page();await p.goto(t.url+'#aggiungi');await p.waitForTimeout(1200);
   await p.evaluate(()=>{T_.ev("mode='local'");const {S}=T_.g();S.tx.length=0;S.acc.length=0;S.doc.length=0;S.rule.length=0;S.ric&&(S.ric.length=0);T_.ev('renderAll()')});
@@ -39,4 +40,13 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url+'#aggiungi');
   // importare da Movimenti, stesso flusso
   const r5=await imp('esempio_dicembre.csv',['01/12/2026;Palestra Esempio;-30,00'],'#pdfIn2');await p.waitForTimeout(300);
   t.eq(r5.n,1,'import dalla pagina Movimenti');t.ok(/esempio_dicembre\.csv: 1 nuovo/.test(await p.$eval('#movImp',e=>e.innerText)),'esito mostrato in Movimenti');
-};
+
+  // PDF tolto dal dispositivo (app reinstallata): reimportarlo lo rimette al suo documento senza duplicare i movimenti
+  const rows=[[40,60,'Movimenti del conto'],[40,100,'Data'],[110,100,'Descrizione'],[480,100,'Importo'],[40,120,'03/11/2026'],[110,120,'Pagamento POS Negozio Prova'],[480,120,'-23,40'],[40,135,'05/11/2026'],[110,135,'Bonifico da Acme Srl stipendio'],[480,135,'+1.650,00']];
+  await p.evaluate(()=>T_.ev("go('aggiungi')"));const pdf={name:'prova_reinstallo.pdf',mimeType:'application/pdf',buffer:mkpdf(rows)};
+  const wait=async()=>{for(let i=0;i<30;i++){await p.waitForTimeout(250);const d=await p.evaluate(()=>{const j=T_.ev('imports')[0];return j&&j.name==='prova_reinstallo.pdf'&&(j.done||j.error)?(j.done||{err:j.error}):null});if(d)return d}};
+  await p.setInputFiles('#pdfIn',pdf);const d1=await wait();const n0=await p.evaluate(()=>T_.g().S.tx.length);
+  const did=await p.evaluate(async()=>{const d=T_.g().S.doc.find(x=>x.nome==='prova_reinstallo.pdf');await T_.ev('idb').del('pdf:'+d.id);return d.id});
+  await p.setInputFiles('#pdfIn',pdf);const d2=await wait();
+  const back=await p.evaluate(async id=>!!(await T_.ev('idb').get('pdf:'+id)),did);
+  t.ok(d1.n===2&&d2.already&&d2.back&&back&&(await p.evaluate(()=>T_.g().S.tx.length))===n0,'PDF reimportato dopo aver reinstallato l\'app: il file torna, nessun movimento doppio')};

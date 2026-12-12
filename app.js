@@ -757,7 +757,9 @@ async function commitJob(j){let acc=j.acc;if(acc==='new'){const a={id:nid(),nome
     let rel='';if(j.bytes&&dirH){const d=j.items[0]?.data||today();const base=j.name.replace(/[^\w.\- ]+/g,'_').replace(/\.pdf$/i,'');rel=`documenti/${d.slice(0,4)}/${base}.pdf`;let n=2;while(await exists(rel))rel=`documenti/${d.slice(0,4)}/${base} (${n++}).pdf`;
       try{await writeBytes(rel,j.bytes)}catch(err){toast('PDF non salvato: '+err.message);rel=''}}
     const kk=t=>[t.data,t.tipo,ct(t.importo),t.conto,t.descrizione].join('|');const have=new Map();for(const t of S.tx){const k=kk(t);have.set(k,(have.get(k)||0)+1)}const sel=j.items.filter(x=>{const k=kk({...x,conto:acc}),n=have.get(k)||0;if(n){have.set(k,n-1);return false}return x.on});const dup=j.items.filter(x=>x.on||/^Forse già/.test(x.flag||'')).length-sel.length;for(const it of sel)S.tx.push(normTx({id:it.id,data:it.data,tipo:it.tipo,importo:it.importo,descrizione:it.descrizione,categoria:it.categoria,conto:acc,nota:'',documento:rel,origine:j.id}));
-    if(!sel.length&&j.items.length){j.done={n:0,dup,acc,inc:0,out:0,chk:{st:'na'},already:true};j.bytes=null;renderImports();return}
+    if(!sel.length&&j.items.length){let back=false;if(j.bytes){const ids=new Set(j.items.map(x=>[x.data,x.tipo,ct(x.importo)].join('|')));const cand=S.doc.filter(d=>d.conto===acc&&(d.nome===j.name||S.tx.some(t=>t.origine===d.id&&ids.has([t.data,t.tipo,ct(t.importo)].join('|')))));
+      for(const d of cand.sort((a,b)=>(b.nome===j.name)-(a.nome===j.name))){let has=null;try{has=await idb.get('pdf:'+d.id)}catch(e){}if(has)break;try{await idb.set('pdf:'+d.id,j.bytes);d.pdf=true;d.kb=Math.round(j.bytes.length/1024);save('doc');back=true;if(sbOn())pdfSync()}catch(e){}break}}
+      j.done={n:0,dup,acc,inc:0,out:0,chk:{st:'na'},already:true,back};j.bytes=null;renderImports();renderAll();return}
     let inApp=false;if(j.bytes){try{await idb.set('pdf:'+j.id,j.bytes);inApp=true}catch(e){toast('PDF non tenuto nell\'app: '+e.message)}}
     S.doc.push({id:j.id,file:rel,nome:j.name,tipo:j.kind,emittente:j.issuer,...(j.holder?{intestatario:j.holder}:{}),periodo:j.period,conto:acc,...(j.openKnown?{open:j.open}:{}),from:j.items.map(x=>x.data).sort()[0]||'',importato:today(),movimenti:sel.length,pdf:inApp,kb:j.bytes?Math.round(j.bytes.length/1024):0});
     try{reconcile()}catch(e){console.warn(e)}save('tx');save('doc');if(sel.length)cur=sel.map(x=>x.data).sort().at(-1).slice(0,7);
@@ -789,7 +791,7 @@ function renderImports(){const opts=j=>S.acc.map(a=>`<option value="${esc(a.id)}
   const cats=[...new Set([...CAT_OUT,...CAT_IN,'Giroconto',...S.tx.map(t=>t.categoria)])].filter(Boolean);
   const A=accBy();const fin=imports.filter(j=>j.done||j.error).length;
   $('#imports').innerHTML=(fin>1?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" data-clear="1" style="min-height:0">Pulisci elenco</button></div>`:'')+imports.map(j=>j.done?`<div class="imp done" data-j="${j.id}"><div class="dh"><span class="ok">✓</span><div style="min-width:0"><b>${esc(A[j.done.acc]?.nome||j.name)}</b><small>${esc(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(j.name)?[j.kind==='carta'?'Estratto carta':'Estratto',j.period].filter(Boolean).join(' · ')||'Estratto conto':j.name)}</small></div></div>
-   <p class="meta" style="margin:8px 0 4px">${j.done.already?(/\.(csv|txt)$/i.test(j.name)?'Questo CSV':'Questo PDF')+' era già stato importato: nessun movimento nuovo':`${j.done.n} moviment${j.done.n===1?'o':'i'} importat${j.done.n===1?'o':'i'}`}${j.done.dup&&!j.done.already?` · ${j.done.dup} già presenti, saltati`:''}${j.done.already?'':` · entrate ${fm(j.done.inc)} · uscite ${fm(j.done.out)}`}</p>${j.done.already?'':j.done.chk.st==='ok'?`<p class="chk ok">✓ ${esc(j.done.chk.msg)}</p>`:j.done.chk.st==='ko'?`<p class="chk ko">⚠ ${esc(j.done.chk.msg)}</p>`:`<p class="chk">${/\.(csv|txt)$/i.test(j.name)?'Il CSV non ha totali da confrontare':'Questo PDF non riporta totali da confrontare'}</p>`}
+   <p class="meta" style="margin:8px 0 4px">${j.done.already?(/\.(csv|txt)$/i.test(j.name)?'Questo CSV':'Questo PDF')+' era già stato importato: nessun movimento nuovo'+(j.done.back?'. Il file è tornato nell\'elenco dei documenti':''):`${j.done.n} moviment${j.done.n===1?'o':'i'} importat${j.done.n===1?'o':'i'}`}${j.done.dup&&!j.done.already?` · ${j.done.dup} già presenti, saltati`:''}${j.done.already?'':` · entrate ${fm(j.done.inc)} · uscite ${fm(j.done.out)}`}</p>${j.done.already?'':j.done.chk.st==='ok'?`<p class="chk ok">✓ ${esc(j.done.chk.msg)}</p>`:j.done.chk.st==='ko'?`<p class="chk ko">⚠ ${esc(j.done.chk.msg)}</p>`:`<p class="chk">${/\.(csv|txt)$/i.test(j.name)?'Il CSV non ha totali da confrontare':'Questo PDF non riporta totali da confrontare'}</p>`}
    <div class="row" style="margin-top:8px"><button class="ghost" data-det="1">Vedi dettaglio</button>${j.done.already?'':'<button class="ghost" data-undo="1">Annulla import</button>'}</div></div>`:`<div class="imp" data-j="${j.id}"><h3>${esc(j.name)}</h3>`+(j.status?`<p class="meta">${esc(j.status)}</p>`:j.error?`<p class="msg">${esc(j.error)}</p><button data-x="1">Chiudi</button>`:
    `<p class="meta">${esc([j.kind,j.issuer,j.period].filter(Boolean).join(' · '))} · ${j.items.length} movimenti trovati${j.simple?' con la lettura semplice: controlla segni e categorie':''}</p>${j.warn?`<p class="msg">${esc(j.warn)}</p>`:''}${!j.items.length?`<p class="msg">Non ho riconosciuto movimenti in questo file. Premi "Copia il testo letto" e incollalo a chi ti aiuta con l'app, oppure attiva la lettura più precisa in Conti, poi Altre opzioni.</p><div class="row"><button data-copy="1">Copia il testo letto</button><button data-x="1">Scarta</button></div>`:`
    <label style="max-width:22em">Conto<select data-acc="1">${opts(j)}</select></label>
@@ -1053,7 +1055,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='12 dic 2026, 14:22';
+const APPV='12 dic 2026, 14:33';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1182,7 +1184,7 @@ async function syncNow(user){if(!sbOn()||!dataLoaded)return;if(syncing){syncAgai
   finally{syncing=false;sbStatus();if(recShow){const c=recShow;recShow=null;showRecCode(c,true)}if(syncAgain){syncAgain=false;sbSchedule()}else if(!sbErr)pdfSync()}}
 function sbStatus(){const el=$('#sbSt');if(!el)return;if(syncing){el.textContent='Sincronizzo…';return}
   const t=+(localStorage.getItem('conti.sblast')||0);const hm=d=>new Date(d).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-  el.textContent=(sbErr?'Non sincronizzato: '+sbErr:t?'Ultima sincronizzazione: '+hm(t):'Non ancora sincronizzato')+(sbErr?'':pdfErr?' · PDF non sincronizzati: '+pdfErr:pdfBusy?' · sincronizzo i PDF…':pdfN!=null?` · ${pdfN} PDF nell'account, cifrati`:'')}
+  el.textContent=(sbErr?'Non sincronizzato: '+sbErr:t?'Ultima sincronizzazione: '+hm(t):'Non ancora sincronizzato')+(sbErr?'':pdfErr?' · PDF non sincronizzati: '+pdfErr:pdfBusy?' · sincronizzo i PDF…':pdfN!=null?` · ${pdfN} PDF nell'account, cifrati`+(pdfMiss?`. ${pdfMiss} ${pdfMiss===1?'documento non ha':'documenti non hanno'} più il file: reimportali da Aggiungi per riaverli (i movimenti non si duplicano)`:''):'')}
 async function sbLogin(email,pw,create){email=email.trim().toLowerCase();
   const apw=await pbk(pw,'conti-auth|'+email,200000,true);
   const j=create?await sbFetch('/auth/v1/signup',{method:'POST',body:JSON.stringify({email,password:apw})},false):await sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password:apw})},false);
@@ -1193,7 +1195,7 @@ async function sbLogout(wipe){const s=SB.get();
   if(wipe){await pdfWipe();await sbFetch('/rest/v1/vault?user_id=eq.'+encodeURIComponent(s.uid),{method:'DELETE'})}
   try{await sbFetch('/auth/v1/logout',{method:'POST'})}catch(e){}
   SB.set(null);sbKey=null;sbKind='pw';for(const k of ['synckey','synckind','syncbase'])await idb.del(k).catch(()=>{});try{localStorage.removeItem('conti.sblast');localStorage.removeItem('conti.pdfknown')}catch(e){}renderSB()}
-function renderSB(){const w=$('#sbWrap'),b=$('#sbBox');if(!w)return;const c=SB.cfg();w.hidden=!(c.url&&c.key);if(w.hidden)return;const s=SB.get();
+function renderSB(){const w=$('#sbWrap'),b=$('#sbBox');if(!w)return;const c=SB.cfg();w.hidden=!(c.url&&c.key);if(w.hidden)return;const s=SB.get();{const h=w.querySelector('summary small');if(h)h.textContent=s&&s.recover?'Scegli la nuova password':s&&s.uid?'Connesso come '+(s.email||'')+' · sincronizzazione e chiave di recupero':'Accedi per avere i dati su tutti i dispositivi';if(s&&s.recover)w.open=true}
   if(s&&s.recover){b.innerHTML=`<p style="margin:0 0 12px">Stai scegliendo la password di <b>${esc(s.email||'')}</b>.</p><div class="row"><button type="button" class="pri" id="rcGo">Continua</button><button type="button" id="rcStop">Annulla</button></div>`;
     $('#rcGo').onclick=()=>showRecover();$('#rcStop').onclick=async()=>{await sbLogout(false)};return}
   if(sbOn()){b.innerHTML=`<p style="margin:0 0 6px">Connesso come <b>${esc(s.email||'')}</b>. I dati si sincronizzano da soli tra i dispositivi dove accedi.</p><p class="note" id="sbSt" style="margin:0 0 12px"></p>
@@ -1273,22 +1275,23 @@ async function doReset(pw){const s=SB.get(),em=s.email;await setAuthPw(pw,em);aw
   sbKey=await pbk(pw,'conti-enc|'+em,310000);sbKind='pw';await idb.set('synckey',sbKey);await idb.set('synckind','pw');SB.set({...SB.get(),recover:0});renderSB();await syncNow(false)}
 
 /* ---- PDF nell'account: cifrati sul dispositivo con la stessa chiave dei dati, su Supabase Storage (bucket privato "pdf") ---- */
-let pdfBusy=false,pdfErr='',pdfN=null;
+let pdfBusy=false,pdfErr='',pdfN=null,pdfMiss=0;
 async function pdfName(id){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te_.encode('conti-pdf|'+id)));return Array.from(h.slice(0,20),x=>x.toString(16).padStart(2,'0')).join('')}
 async function sbRaw(path,opt={}){const c=SB.cfg();let r;try{r=await fetch(c.url+'/storage/v1/'+path,{...opt,headers:{apikey:c.key,Authorization:'Bearer '+await sbToken(),...(opt.headers||{})}})}catch(e){const er=new Error('connessione assente');er.net=true;throw er}
   if(!r.ok){let j=null;try{j=await r.json()}catch(e){}const m=j&&(j.message||j.error)||('errore '+r.status);const e=new Error(/bucket not found/i.test(m)?'sul server manca lo spazio per i PDF (va eseguito lo SQL dei PDF)':m);e.status=r.status;e.nf=/not.?found/i.test(m);throw e}return r}
 async function pdfList(){const uid=SB.get().uid;const out=[];for(let off=0;;off+=1000){const r=await sbRaw('object/list/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:uid,limit:1000,offset:off})});const a=await r.json();out.push(...a.filter(x=>x.id||x.metadata));if(a.length<1000)break}return out}
 const pkGet=()=>{try{return new Set(JSON.parse(localStorage.getItem('conti.pdfknown')||'[]'))}catch(e){return new Set()}},pkSet=s=>{try{localStorage.setItem('conti.pdfknown',JSON.stringify([...s]))}catch(e){}};
-async function pdfSync(){if(pdfBusy||!sbOn()||sbKind!=='dek'||mode==='demo')return;pdfBusy=true;pdfErr='';const uid=SB.get().uid;let up=0,down=0;
+async function pdfSync(){if(pdfBusy||!sbOn()||sbKind!=='dek'||mode==='demo')return;pdfBusy=true;pdfErr='';const uid=SB.get().uid;let up=0,down=0,miss=0;
   try{const rem=new Set((await pdfList()).map(x=>x.name));const known=pkGet(),mine=new Map();for(const d of S.doc)mine.set(await pdfName(d.id),d);
     for(const [nm,d] of mine){let loc=null;try{loc=await idb.get('pdf:'+d.id)}catch(e){}
       if(loc&&!rem.has(nm)){if(loc.byteLength>48e6)continue;const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},sbKey,loc));const body=new Uint8Array(12+ct.length);body.set(iv);body.set(ct,12);
         await sbRaw('object/pdf/'+uid+'/'+nm,{method:'POST',headers:{'Content-Type':'application/octet-stream','x-upsert':'true'},body});rem.add(nm);up++}
+      else if(!loc&&!rem.has(nm)&&(d.pdf||d.kb))miss++;
       else if(!loc&&rem.has(nm)){const b=new Uint8Array(await (await sbRaw('object/authenticated/pdf/'+uid+'/'+nm)).arrayBuffer());let pt;try{pt=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},sbKey,b.slice(12)))}catch(e){continue}
         await idb.set('pdf:'+d.id,pt);down++}
       known.add(nm)}
     const gone=[...rem].filter(nm=>!mine.has(nm)&&known.has(nm));if(gone.length){await sbRaw('object/pdf',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:gone.map(n=>uid+'/'+n)})});for(const n of gone){known.delete(n);rem.delete(n)}}
-    pkSet(known);pdfN=[...rem].filter(n=>mine.has(n)).length;if(down)renderAll()}
+    pkSet(known);pdfN=[...rem].filter(n=>mine.has(n)).length;pdfMiss=miss;if(down)renderAll()}
   catch(e){pdfErr=e.message}finally{pdfBusy=false;sbStatus()}}
 async function pdfWipe(){if(!SB.get()?.uid)return;const uid=SB.get().uid;let a;try{a=await pdfList()}catch(e){if(e.status===400||e.status===404)return;throw e}if(a.length)await sbRaw('object/pdf',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:a.map(x=>uid+'/'+x.name)})})}
 (async()=>{try{sbKey=await idb.get('synckey')||null;sbKind=await idb.get('synckind')||'pw'}catch(e){}

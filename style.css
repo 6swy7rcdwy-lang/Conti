@@ -374,3 +374,8 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 @media(min-width:1024px){.anl{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}}
 .mhd .radd{padding-right:0}
 .anr .anw{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;display:block}.anv button{padding-right:0}
+.sec{margin-top:16px}.sec>summary{padding:0}.sech{display:grid;gap:2px;min-width:0}.sech h2{margin:0}.sech small{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis}
+.sec>summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .2s;flex:none;margin:0 4px 4px 0}.sec[open]>summary::after{transform:rotate(-135deg);margin:4px 4px 0 0}
+.secb{padding-top:16px}
+[data-v=impostazioni] h1+.sec,[data-v=impostazioni] h1+.sec[hidden]+.sec{margin-top:0}
+.sec>summary{color:var(--ink)}.sech h2{font-size:21px;line-height:1.2;color:var(--ink)}.sech small{font-weight:500}

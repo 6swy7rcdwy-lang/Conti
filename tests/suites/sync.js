@@ -33,7 +33,7 @@ const mk=()=>t.page({bypassCSP:true},async c=>{await c.addInitScript(()=>localSt
 const U=t.url,ok=(c,m)=>t.ok(c,m);
 const cnt=p=>p.evaluate(()=>{const {S,mode}=T_.g();return [S.tx.length,S.acc.length,S.doc.length,mode]});
 const pdfs=p=>p.evaluate(async()=>{const {S}=T_.g();let k=0;for(const d of S.doc){if(await T_.ev("idb.get('pdf:'+"+JSON.stringify(d.id)+")"))k++}return k});
-const login=async(p,em,pw,create)=>{await p.goto(U+'#impostazioni');await p.waitForTimeout(900);await p.fill('#sbEmail',em);await p.fill('#sbPw',pw);if(create){await p.click('#sbNew');await p.fill('#sbPw2',pw)}await p.click('#sbIn');await p.waitForTimeout(3500)};
+const login=async(p,em,pw,create)=>{await p.goto(U+'#impostazioni');await p.waitForTimeout(900);await p.evaluate(()=>document.querySelector('#sbWrap').open=true);await p.fill('#sbEmail',em);await p.fill('#sbPw',pw);if(create){await p.click('#sbNew');await p.fill('#sbPw2',pw)}await p.click('#sbIn');await p.waitForTimeout(3500)};
 const importa=async(p,files)=>{await p.goto(U+'#aggiungi');await p.waitForTimeout(1200);for(const f of files){await p.setInputFiles('#pdfIn',path.join(t.dati,f));await p.waitForTimeout(1800)}
   // i CSV non hanno un PDF: ne mettiamo uno finto per ogni documento, per provare la sincronizzazione dei PDF
   await p.evaluate(async()=>{for(const d of T_.g().S.doc)await T_.ev('idb').set('pdf:'+d.id,new TextEncoder().encode('%PDF-1.4 prova '+d.id))})};
@@ -52,7 +52,7 @@ await A.evaluate(()=>{const {S}=T_.g();S.tx[0].nota='da A';T_.ev("save('tx')")})
 await A.evaluate(()=>syncNow(true));await A.waitForTimeout(1200);await B.evaluate(()=>syncNow(true));await B.waitForTimeout(1200);await A.evaluate(()=>syncNow(true));await A.waitForTimeout(1200);
 const ha=await A.evaluate(()=>JSON.stringify(T_.g().S.tx)),hb=await B.evaluate(()=>JSON.stringify(T_.g().S.tx));ok(ha===hb&&ha.includes('da A')&&ha.includes('da B'),'modifiche su due dispositivi unite senza perdite');
 // password dimenticata
-const C=await mk();await C.goto(U+'#impostazioni');await C.waitForTimeout(900);await C.fill('#sbEmail','t@example.com');await C.click('#sbForgot');await C.waitForTimeout(600);ok(DB.recover&&DB.recover[0][0]==='t@example.com'&&DB.recover[0][1]===U,'email di recupero chiesta, con ritorno all\'app');
+const C=await mk();await C.goto(U+'#impostazioni');await C.waitForTimeout(900);await C.evaluate(()=>document.querySelector('#sbWrap').open=true);await C.fill('#sbEmail','t@example.com');await C.click('#sbForgot');await C.waitForTimeout(600);ok(DB.recover&&DB.recover[0][0]==='t@example.com'&&DB.recover[0][1]===U,'email di recupero chiesta, con ritorno all\'app');
 await C.goto(U+'#access_token=at:u1&expires_in=3600&refresh_token=rt:u1&token_type=bearer&type=recovery');await C.waitForTimeout(2000);
 ok(!(await C.evaluate(()=>location.hash.includes('access_token'))),'token tolto subito dall\'indirizzo');ok(await C.$eval('#sheet',e=>!e.hidden),'si apre il modulo per la password nuova');
 await C.fill('#rcK','AAAA-BBBB-CCCC-DDDD-EEEE-FFFF');await C.fill('#rcP1','nuovapass1');await C.fill('#rcP2','nuovapass1');await C.click('#rcF button[type=submit]');await C.waitForTimeout(2500);ok(/non è giusta/.test(await C.$eval('#rcM',e=>e.textContent)),'chiave sbagliata rifiutata');

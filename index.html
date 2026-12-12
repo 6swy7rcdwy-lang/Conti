@@ -17,9 +17,9 @@
 <meta name="theme-color" content="#15141d" media="(prefers-color-scheme: dark)">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' blob: data: https://kfivsetovvjeibretirn.supabase.co https://api.anthropic.com https://www.googleapis.com https://accounts.google.com https://oauth2.googleapis.com; worker-src 'self' blob:; frame-src https://accounts.google.com blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="style.css?v=conti-v79">
+<link rel="stylesheet" href="style.css?v=conti-v80">
 <style>/* qui e non in style.css: Safari risolve url(#...) rispetto al file CSS */.tabs a.on svg{stroke:url(#tgrad)}</style>
-<script src="head.js?v=conti-v79"></script>
+<script src="head.js?v=conti-v80"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="cgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient><linearGradient id="tgrad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs></svg>
@@ -215,33 +215,40 @@
   <section class="band">
     <div class="wrap" style="max-width:760px">
       <h1 style="margin:0 0 16px">Impostazioni</h1>
-      <div class="panel" id="dati">
-        <div id="sbWrap" hidden><h2>Account</h2><div id="sbBox" style="margin-bottom:22px"></div></div>
-        <h2>Punto di partenza</h2>
-        <p class="note" style="margin:-6px 0 12px">Da questa data l'app conta entrate, uscite e statistiche. I movimenti precedenti restano salvati e servono solo per i saldi.</p>
+      <details class="panel accwrap sec" id="sbWrap" hidden><summary><span class="sech"><h2>Account</h2><small>Accesso, sincronizzazione e chiave di recupero</small></span></summary><div class="secb">
+        <div id="sbBox"></div>
+      </div></details>
+      <details class="panel accwrap sec"><summary><span class="sech"><h2>Punto di partenza</h2><small>Da quale mese contano le statistiche</small></span></summary><div class="secb">
+        <p class="note" style="margin:0 0 12px">Da questa data l'app conta entrate, uscite e statistiche. I movimenti precedenti restano salvati e servono solo per i saldi.</p>
         <div class="row" style="margin-bottom:6px;align-items:center"><input type="month" id="startM" style="max-width:12em" aria-label="Mese di partenza"><button class="ghost" id="startAuto">Automatico</button></div>
-        <p class="note" id="startNote" style="margin:0 0 22px"></p>
-        <h2>Esporta</h2>
-        <p class="note" style="margin:-6px 0 12px">Un file Excel con tutti i movimenti, il riepilogo di ogni mese, le spese per categoria e i conti.</p>
+        <p class="note" id="startNote" style="margin:0"></p>
+      </div></details>
+      <details class="panel accwrap sec"><summary><span class="sech"><h2>Esporta e copie</h2><small>Excel, copia di sicurezza, ripristino</small></span></summary><div class="secb">
+        <p class="note" style="margin:0 0 12px">Un file Excel con tutti i movimenti, il riepilogo di ogni mese, le spese per categoria e i conti.</p>
         <div class="row" style="margin-bottom:8px"><button class="pri" id="dlXlsx">Esporta in Excel</button><button type="button" id="dlAll">Scarica tutti i miei dati</button><label><span class="pill obtn">Ripristina una copia</span><input type="file" id="bkIn" accept=".json,application/json" hidden></label></div>
-        <p class="note" style="margin:0 0 22px">"Scarica tutti i miei dati" crea un unico file con movimenti, conti, categorie, impostazioni e PDF: serve come copia di sicurezza o per portarli altrove.</p>
-        <h2>Cartella automatica</h2>
-        <p class="note" style="margin:-6px 0 12px">Facoltativa, in più a "Importa PDF". Metti gli estratti in una cartella e l'app importa da sola quelli nuovi, senza doppioni. I file vanno dalla cartella direttamente a questo dispositivo, senza passare da altri server.</p>
+        <p class="note" style="margin:0">"Scarica tutti i miei dati" crea un unico file con movimenti, conti, categorie, impostazioni e PDF: serve come copia di sicurezza o per portarli altrove.</p>
+      </div></details>
+      <details class="panel accwrap sec"><summary><span class="sech"><h2>Cartella automatica</h2><small>Importa da solo gli estratti da una cartella</small></span></summary><div class="secb">
+        <p class="note" style="margin:0 0 12px">Facoltativa, in più a "Importa PDF". Metti gli estratti in una cartella e l'app importa da sola quelli nuovi, senza doppioni. I file vanno dalla cartella direttamente a questo dispositivo, senza passare da altri server.</p>
         <div class="seg" role="radiogroup" aria-label="Cartella automatica" style="margin-bottom:12px">
           <label><input type="radio" name="afm" value="off"><span>Spenta</span></label>
           <label><input type="radio" name="afm" value="drive"><span>Google Drive</span></label>
           <label><input type="radio" name="afm" value="local"><span>Cartella del PC</span></label>
         </div>
-        <div id="afBox" style="margin-bottom:22px"></div>
-        <div id="instBox" hidden><h2>Installa sul computer</h2><p class="note" style="margin:-6px 0 12px">Diventa un programma vero su Windows: icona nel menu Start, finestra sua, si apre anche senza browser e si aggiorna da solo. I dati restano su questo computer.</p><div class="row" style="margin-bottom:22px"><button type="button" class="pri" id="instBtn">Installa Conti</button></div></div>
-        <h2>Aspetto</h2>
-        <div class="seg" role="radiogroup" aria-label="Tema" style="margin-bottom:22px">
+        <div id="afBox"></div>
+      </div></details>
+      <details class="panel accwrap sec" id="instBox" hidden><summary><span class="sech"><h2>Installa sul computer</h2><small>Programma per Windows</small></span></summary><div class="secb">
+<p class="note" style="margin:0 0 12px">Diventa un programma vero su Windows: icona nel menu Start, finestra sua, si apre anche senza browser e si aggiorna da solo. I dati restano su questo computer.</p><div class="row" style="margin-bottom:0"><button type="button" class="pri" id="instBtn">Installa Conti</button></div>
+      </div></details>
+      <details class="panel accwrap sec"><summary><span class="sech"><h2>Aspetto</h2><small>Tema chiaro, scuro o automatico</small></span></summary><div class="secb">
+        <div class="seg" role="radiogroup" aria-label="Tema" style="margin-bottom:0">
           <label><input type="radio" name="tema" value="auto" checked><span>Automatico</span></label>
           <label><input type="radio" name="tema" value="light"><span>Chiaro</span></label>
           <label><input type="radio" name="tema" value="dark"><span>Scuro</span></label>
         </div>
-        <h2>Dove sono i tuoi dati</h2>
-        <p class="note" id="filesNote" style="margin:-6px 0 12px"></p>
+      </div></details>
+      <details class="panel accwrap sec"><summary><span class="sech"><h2>Dove sono i tuoi dati</h2><small>File, documenti e opzioni avanzate</small></span></summary><div class="secb">
+        <p class="note" id="filesNote" style="margin:0 0 12px"></p>
         <div class="store" id="store"></div>
         <div id="savedDocs" class="saved" hidden></div>
         <details class="more" style="margin-top:16px"><summary>Altre opzioni</summary>
@@ -250,17 +257,17 @@
           <p class="note">Facoltativa. Con una chiave API Anthropic (console.anthropic.com) i PDF, anche scansionati, vengono letti molto meglio. Costa pochi centesimi a documento, solo il PDF importato va ad Anthropic e la chiave resta su questo dispositivo.</p>
           <div class="row" style="margin-top:10px"><input id="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off" style="max-width:22em" aria-label="Chiave API"><button id="keySave">Salva chiave</button><button id="keyDel" class="ghost">Rimuovi</button></div>
         </details>
+      </div></details>
         <div class="out" id="out" hidden><p class="note">Il salvataggio diretto non è riuscito: copia il testo e salvalo come file.</p><textarea id="outTxt" readonly></textarea><button id="copy">Copia</button></div>
-      </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 12 dic 2026, 14:22. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 12 dic 2026, 14:33. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Annulla</button></div>
 
-<script src="app.js?v=conti-v79"></script>
+<script src="app.js?v=conti-v80"></script>
 <div id="tipBox"></div>
 </body>
 </html>
