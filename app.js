@@ -696,7 +696,19 @@ function dateAt(ws,i){const w=ws[i]?.s;if(!w)return null;let m=w.match(/^(\d{1,2
   m=w.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return{d:+m[3],mo:+m[2],y:+m[1],n:1};return null}
 const IN_RE=/accredit|stipend|emolument|a vostro favore|a tuo favore|bonifico a favore|bonifico ricevuto|rimborso|interessi creditori|versamento|ricarica ricevuta|storno/i;
 const SKIP_RE=/saldo\s+(iniziale|finale|contabile|disponibile|precedente|al\b)|^totale|totale (movimenti|addebiti|accrediti|uscite|entrate)|riporto/i;
-function fallbackParse(text,rows){rows=rows||text.split('\n').map(l=>l.trim()?[{x:0,w:l.length*5,s:l}]:null);
+// Lista movimenti carta esportata dal portale (colonne: data acquisto, data registrazione, descrizione, importo originale, importo EURO, commissioni, valuta). Importi col punto decimale, negativo = spesa.
+function cardListParse(text){if(!/lista movimenti/i.test(text)||!/data acquisto/i.test(text)||!/registrazione/i.test(text)||!/importo\s+euro|\beuro\b/i.test(text))return null;
+  const L=text.split('\n').map(l=>l.trim());let i=L.findIndex(l=>/^lista movimenti$/i.test(l));if(i<0)return null;const end=L.findIndex((l,k)=>k>i&&/^totale movimenti\b/i.test(l));const stop=end<0?L.length:end;
+  const DT=/^(\d{2})\/(\d{2})\/(\d{4})\b/,NUM=/^[+-]?\d{1,3}(,\d{3})*\.\d{2}$|^[+-]?\d+\.\d{2}$/,TIME=/^\d{1,2}:\d{2}(:\d{2})?$/;const items=[];let cur=null;
+  const num=w=>parseFloat(w.replace(/,/g,''));
+  for(let k=i+1;k<stop;k++){const l=L[k];if(!l||/^(data|data acquisto|registrazione)\b/i.test(l))continue;let ws=l.split(/\s{2,}|\s(?=[+-]?\d[\d,]*\.\d{2}\b)/).map(x=>x.trim()).filter(Boolean);
+    const m=l.match(DT);if(m){cur={date:`${m[3]}-${m[2]}-${m[1]}`,desc:[],nums:[]};items.push(cur);ws=ws.slice(1);if(ws[0]&&DT.test(ws[0]))ws=ws.slice(1)}
+    if(!cur)continue;for(const w of ws){if(TIME.test(w)||/^[A-Z]{3}$/.test(w)&&cur.nums.length&&/^(EUR|USD|GBP|CHF)$/.test(w))continue;if(NUM.test(w)){cur.nums.push(num(w));continue}const t=w.replace(/^\d{1,2}:\d{2}(:\d{2})?\s+/,'');if(t&&!TIME.test(t))cur.desc.push(t)}}
+  const out=[];for(const it of items){if(it.nums.length<2)continue;const eur=it.nums[1],fee=it.nums[2]||0;const v=Math.round((Math.abs(eur)+Math.abs(fee))*100)/100;if(!v)continue;
+    out.push({date:it.date,desc:it.desc.join(' ').replace(/\s{2,}/g,' ').trim()||'Movimento carta',amount:v,type:eur<0?'out':'in'})}
+  if(!out.length)return null;const hm=text.match(/intestatario\s+([A-ZÀ-Ù' ]{5,60})\n/i);
+  return{holder:hm?hm[1].trim():'',kind:'carta',issuer:'',account_hint:'Carta di credito',period:'',opening_balance:null,items:out.map(x=>({...x,desc:cleanDesc(x.desc)}))}}
+function fallbackParse(text,rows){{const cl=cardListParse(text);if(cl)return cl}rows=rows||text.split('\n').map(l=>l.trim()?[{x:0,w:l.length*5,s:l}]:null);
   let cols=null,obX=null,ob=null;const years={};const items=[];let last=null,cont=0;
   for(const row of rows){if(!row){last=null;continue}const ws=words(row);if(!ws.length)continue;
     const low=ws.map(w=>w.s.toLowerCase());const colX=re=>{const i=low.findIndex(s=>re.test(s));return i<0?null:ws[i].x};
@@ -753,6 +765,7 @@ async function commitJob(j){let acc=j.acc;if(acc==='new'){const a={id:nid(),nome
 function verify(j){const t=j.text||'';if(!t)return{st:'na'};const on=j.items;const I=on.filter(x=>x.tipo==='entrata').reduce((a,x)=>a+ct(x.importo),0),O=on.filter(x=>x.tipo==='uscita').reduce((a,x)=>a+ct(x.importo),0);const C=v=>ct(parseAmt(v));
   const res=(exp,got,what)=>Math.abs(exp-got)<=1?{st:'ok',msg:`Quadra con ${what} del PDF`}:{st:'ko',msg:`Non quadra con ${what} del PDF: differenza di ${fm(Math.abs(exp-got))}`};
   let m=t.match(/^\s*totale\s+(-?[\d.]+,\d{2})\s*€?\s+([\d.]+,\d{2})\s*€?\s+([\d.]+,\d{2})\s*€?\s+(-?[\d.]+,\d{2})/im);if(m){const r1=res(C(m[2]),O,'il totale uscite');const r2=res(C(m[3]),I,'il totale entrate');return r1.st==='ok'&&r2.st==='ok'?{st:'ok',msg:'Entrate e uscite quadrano con i totali del PDF'}:r1.st!=='ok'?r1:r2}
+  if(j.kind==='carta'){m=t.match(/totale movimenti\s+(-?[\d,]*\.\d{2})\s+EUR/i);if(m)return res(Math.round(Math.abs(parseFloat(m[1].replace(/,/g,'')))*100),O-I,'il totale movimenti')}
   if(j.kind==='carta'){m=t.match(/saldo (?:finale|attuale)[^\d\n]{0,40}?([\d.]+,\d{2})/i);if(m)return res(-C(m[1]),ct(j.open)+I-O,'il saldo finale')}
   if(j.kind==='telepass'){m=t.match(/importo totale[^\d\n]{0,40}?([\d.]+,\d{2})/i);if(m)return res(C(m[1]),O-I,'il totale')}
   m=t.match(/saldo (?:finale|contabile finale|disponibile finale|al \d{1,2}[\/.]\d{1,2}[\/.]\d{2,4})[^\d\n-]{0,30}(-?[\d.]+,\d{2})/i);if(m&&j.open)return res(C(m[1]),ct(j.open)+I-O,'il saldo finale');
@@ -1040,7 +1053,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='12 dic 2026, 14:14';
+const APPV='12 dic 2026, 14:22';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
