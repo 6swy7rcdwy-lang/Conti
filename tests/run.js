@@ -8,7 +8,7 @@
 const fs=require('fs'),path=require('path'),os=require('os'),http=require('http');
 const {chromium}=require('playwright');
 const ROOT=path.resolve(__dirname,'..');
-const ALL=['causali','scenari','csv','banche','ricorrenti','sicurezza','sync','layout'];
+const ALL=['causali','scenari','csv','banche','ricorrenti','movimenti','sicurezza','sync','layout'];
 const want=process.argv.slice(2);const list=want.length?want:ALL.concat(process.env.CONTI_PDF_DIR?['pdf']:[]);
 
 function prepare(){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'conti-test-'));

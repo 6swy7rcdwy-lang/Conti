@@ -17,9 +17,9 @@
 <meta name="theme-color" content="#15141d" media="(prefers-color-scheme: dark)">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' blob: data: https://kfivsetovvjeibretirn.supabase.co https://api.anthropic.com https://www.googleapis.com https://accounts.google.com https://oauth2.googleapis.com; worker-src 'self' blob:; frame-src https://accounts.google.com blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="style.css?v=conti-v76">
+<link rel="stylesheet" href="style.css?v=conti-v77">
 <style>/* qui e non in style.css: Safari risolve url(#...) rispetto al file CSS */.tabs a.on svg{stroke:url(#tgrad)}</style>
-<script src="head.js?v=conti-v76"></script>
+<script src="head.js?v=conti-v77"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="cgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient><linearGradient id="tgrad" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs></svg>
@@ -114,12 +114,15 @@
 <div class="view" data-v="movimenti" hidden>
   <section class="band">
     <div class="wrap">
-      <h2>Movimenti</h2>
+      <div class="mhd"><h2>Movimenti</h2><label for="pdfIn2" class="ghost radd" role="button" tabindex="0">+ Importa estratti</label></div>
+      <input type="file" id="pdfIn2" accept="application/pdf,.pdf,.csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xls" multiple hidden>
+      <div class="movimp" id="movImp" hidden></div>
+      <details class="panel anbox" id="anBox" hidden></details>
       <div class="chips" id="accChips"></div>
-      <div class="seg" role="radiogroup" aria-label="Ordina" style="max-width:24em;margin-bottom:12px"><label><input type="radio" name="grp" value="acc" checked><span>Per provenienza</span></label><label><input type="radio" name="grp" value="date"><span>Per data</span></label></div>
+      <div class="seg" role="radiogroup" aria-label="Raggruppa" style="max-width:24em;margin-bottom:12px"><label><input type="radio" name="grp" value="acc" checked><span>Per provenienza</span></label><label><input type="radio" name="grp" value="date"><span>Per mese</span></label></div>
       <div class="filters mf">
-        <label class="q">Cerca<input id="q" type="search" placeholder="Negozio, importo, nota"></label>
-        <label>Periodo<select id="fPer"><option value="m">Mese scelto</option><option value="3">Ultimi 3 mesi</option><option value="y">Tutto l'anno</option><option value="all">Sempre</option></select></label>
+        <label class="q">Cerca<input id="q" type="search" placeholder="Negozio, conto, file…"></label>
+        <label>Periodo<select id="fPer"><option value="m">Mese scelto</option><option value="3">Ultimi 3 mesi</option><option value="y">Tutto l'anno</option><option value="all">Tutti i periodi</option></select></label>
       </div>
       <details class="more"><summary>Altri filtri</summary><div class="filters" style="margin-top:10px">
         <label>Conto<select id="fA"></select></label>
@@ -251,13 +254,13 @@
       </div>
     </div>
   </section>
-  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 12 dic 2026, 10:55. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
+  <footer class="band" style="padding-top:0"><div class="wrap">Senza account i dati restano solo su questo dispositivo e nei file che salvi tu; con l'account vanno online solo cifrati. Su iPhone aggiungi l'app alla schermata Home (Condividi, poi Aggiungi alla schermata Home), così Safari non cancella i dati. Versione dell'app: 12 dic 2026, 11:08. <button type="button" class="ghost" id="forceUp" style="min-height:0;padding:2px 8px">Aggiorna adesso</button></div></footer>
 </div>
 </main>
 <div id="sheet" class="sheet" hidden><div class="shin" role="dialog" aria-modal="true"><button class="ghost" id="shClose" style="float:right">Chiudi</button><div id="shBody"></div></div></div>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn" hidden>Annulla</button></div>
 
-<script src="app.js?v=conti-v76"></script>
+<script src="app.js?v=conti-v77"></script>
 <div id="tipBox"></div>
 </body>
 </html>

@@ -363,3 +363,14 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 #shBody>.edf,#shBody>form{clear:both}.edf .chk2 input{margin:0}
 .fric{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fric[hidden]{display:none}@media(max-width:600px){.fric{grid-template-columns:minmax(0,1fr)}}
 .chk2[hidden]{display:none!important}
+.mhd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.mhd h2{margin:0}.mhd .radd{min-height:36px;padding:6px 12px;font-weight:700;white-space:nowrap;cursor:pointer;display:inline-flex;align-items:center;border-radius:999px;color:var(--acc)}
+.movimp{margin:0 0 16px;padding:12px 16px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}.movimp .note{margin:0 0 6px}.movimp button{min-height:32px;padding:4px 10px}
+.anbox{margin:0 0 16px;padding:4px 16px}.anbox>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 0}.anbox>summary::-webkit-details-marker{display:none}
+.anbox>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg);transition:transform .2s;flex:none;margin:0 4px 0 2px}.anbox[open]>summary::before{transform:rotate(45deg)}
+.anbox .rgl{display:grid}.anbox .rgl small{color:var(--mute);font-size:13px}
+.anr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer;font-size:14px}
+.anr .rn{display:grid;gap:2px;min-width:0}.anr .rn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.anr small{color:var(--mute);font-size:12.5px}.anr .anw{color:var(--warn,#ff8a1f)}
+.anv{display:grid;justify-items:end;gap:6px}.anv button{min-height:30px;padding:3px 10px;font-size:13px}
+@media(min-width:1024px){.anl{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}}
+.mhd .radd{padding-right:0}
+.anr .anw{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;display:block}.anv button{padding-right:0}
