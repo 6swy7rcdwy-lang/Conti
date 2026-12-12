@@ -49,4 +49,10 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url+'#aggiungi');
   const did=await p.evaluate(async()=>{const d=T_.g().S.doc.find(x=>x.nome==='prova_reinstallo.pdf');await T_.ev('idb').del('pdf:'+d.id);return d.id});
   await p.setInputFiles('#pdfIn',pdf);const d2=await wait();
   const back=await p.evaluate(async id=>!!(await T_.ev('idb').get('pdf:'+id)),did);
-  t.ok(d1.n===2&&d2.already&&d2.back&&back&&(await p.evaluate(()=>T_.g().S.tx.length))===n0,'PDF reimportato dopo aver reinstallato l\'app: il file torna, nessun movimento doppio')};
+  t.ok(d1.n===2&&d2.already&&d2.back&&back&&(await p.evaluate(()=>T_.g().S.tx.length))===n0,'PDF reimportato dopo aver reinstallato l\'app: il file torna, nessun movimento doppio')
+  // torta delle spese: ogni categoria ha il suo spicchio, anche le piccolissime, e la selezione evidenzia quello giusto
+  const pie=await p.evaluate(()=>{const {S}=T_.g();const C=['Casa','Ristoranti','Trasporti','Spesa','Abbonamenti','Regali','Bollette','Svago','Tasse','Salute','Shopping'];C.forEach((c,i)=>S.tx.push({id:'pie'+i,data:'2026-12-02',tipo:'uscita',importo:i===8?1.9:[370,227,203,129,37,20,9.99,8,0,15,12][i],descrizione:'Prova '+c,categoria:c,conto:S.acc[0].id}));
+    T_.ev("cur='2026-12';go('spese');renderAll()");const L=document.querySelectorAll('#aPie .leg button').length,P=document.querySelectorAll('#aPie path');return{L,P:P.length}});await p.waitForTimeout(300);
+  pie.tiny=await p.evaluate(()=>{const x=document.querySelector('#aPie path[data-pc="Tasse"]');const bb=x&&x.getBBox();return bb?Math.max(bb.width,bb.height):0});
+  t.ok(pie.L>=11&&pie.P===pie.L&&pie.tiny>=8,`torta: ${pie.P} spicchi per ${pie.L} categorie, il più piccolo largo ${Math.round(pie.tiny)}`);
+  await p.click('#aPie .leg button[data-ac="Abbonamenti"]');await p.waitForTimeout(150);t.ok(await p.$('#aPie path.on[data-pc="Abbonamenti"]')!==null,'categoria scelta: il suo spicchio è evidenziato')};

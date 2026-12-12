@@ -923,7 +923,8 @@ const showTip=(e,t)=>{const b=$('#tipBox');if(!b)return;if(!t){b.style.display='
 document.addEventListener('pointermove',e=>{const el=e.target.closest?.('[data-tip]');showTip(e,el?el.dataset.tip:'')});
 document.addEventListener('pointerdown',e=>{const el=e.target.closest?.('[data-tip]');showTip(e,el?el.dataset.tip:'')});
 function pieSvg(parts,tot,center,sub){const R=80,r=54,C=95;let a=-Math.PI/2,o='';const gap=parts.length>1?0.012:0;
-  for(const p of parts){const f=p.v/tot;if(f<=0)continue;const a2=a+f*2*Math.PI;if(f>=.999){o+=`<circle cx="${C}" cy="${C}" r="${(R+r)/2}" fill="none" stroke="${p.c}" stroke-width="${R-r}" data-tip="${esc(p.n)}: ${fm(p.v)} (100%)"/>`;break}
+  const MINF=parts.length>1?0.022:0,vis=parts.filter(p=>p.v>0),raw=vis.map(p=>p.v/tot),big=raw.filter(f=>f>=MINF).reduce((x,y)=>x+y,0),nSm=raw.filter(f=>f<MINF).length,k=big>0?(1-nSm*MINF)/big:1;
+  for(const p of vis){const f=p.v/tot,fd=f<MINF?MINF:f*k;const a2=a+fd*2*Math.PI;if(f>=.999){o+=`<circle cx="${C}" cy="${C}" r="${(R+r)/2}" fill="none" stroke="${p.c}" stroke-width="${R-r}" data-tip="${esc(p.n)}: ${fm(p.v)} (100%)"/>`;break}
     const s1=a+gap,s2=a2-gap,L=(s2-s1)>Math.PI?1:0,pt=(rad,an)=>`${(C+rad*Math.cos(an)).toFixed(2)} ${(C+rad*Math.sin(an)).toFixed(2)}`;
     o+=`<path class="${aCat===p.n?'on':''}" data-pc="${esc(p.n)}" data-tip="${esc(p.n)}: ${fm(p.v)} (${Math.round(f*100)}%)" fill="${p.c}" d="M${pt(R,s1)} A${R} ${R} 0 ${L} 1 ${pt(R,s2)} L${pt(r,s2)} A${r} ${r} 0 ${L} 0 ${pt(r,s1)}Z"/>`;a=a2}
   return`<svg class="pie" viewBox="0 0 190 190" role="img" aria-label="Torta delle spese">${o}<text x="95" y="93" text-anchor="middle" class="pc" font-size="17">${esc(center)}</text><text x="95" y="112" text-anchor="middle" class="ps">${esc(sub)}</text></svg>`}
@@ -941,7 +942,7 @@ function renderAnalysis(){if(!$('#anaBox'))return;const ms=aMonths(),T=spendTx(m
   if(!T.length){for(const id of ['#aPie','#aShop','#aAcc','#aDow'])$(id).innerHTML='<p class="empty">Nessuna spesa in questo periodo.</p>';$('#aIns').innerHTML='';renderTrend(ms);return}
   // categorie
   const bc={};for(const t of T){const c=t.categoria||'Altro';bc[c]=(bc[c]||0)+ct(t.importo)}let cats=Object.entries(bc).sort((a,b)=>b[1]-a[1]).map(([n,v])=>({n,v,c:colOf(n)}));
-  if(aCat&&!bc[aCat])aCat='';let parts=cats;if(cats.length>7){const rest=cats.slice(6);parts=[...cats.slice(0,6),{n:'Altre categorie',v:rest.reduce((a,x)=>a+x.v,0),c:'#8b8aa3',rest:rest.map(x=>x.n)}]}
+  if(aCat&&!bc[aCat])aCat='';const parts=cats;
   const selV=aCat?bc[aCat]:0;
   $('#aPie').innerHTML=`<div class="pie ${aCat?'sel':''}">${pieSvg(parts,tot,aCat?fm(selV):fm(tot),aCat?aCat:'spese totali')}<div class="leg">${cats.map(x=>`<button type="button" data-ac="${esc(x.n)}" class="${aCat===x.n?'on':''}"><i class="dot" style="background:${x.c}"></i><span>${esc(x.n)}</span><span class="v">${fm(x.v)}</span><span class="pct">${Math.round(x.v/tot*100)}%</span></button>`).join('')}</div></div>${aCat?`<button type="button" class="allbtn" data-ac="${esc(aCat)}">Mostra tutte le categorie</button>`:'<p class="note" style="margin:10px 0 0">Tocca una categoria per vedere i suoi negozi e il suo andamento.</p>'}`;
   // negozi
@@ -1055,7 +1056,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='12 dic 2026, 14:33';
+const APPV='12 dic 2026, 14:37';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
