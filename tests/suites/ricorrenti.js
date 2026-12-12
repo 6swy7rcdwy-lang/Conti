@@ -71,4 +71,16 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
   const n0=await p.evaluate(()=>T_.g().S.tx.length);await p.click('#fSave');await p.waitForTimeout(300);
   const g=await p.evaluate(()=>{const {S}=T_.g();const r=S.ric.find(x=>x.v==='man'&&/Palestra/.test(x.r.name));const it=T_.ev('ricAll')().find(x=>x.man&&/Palestra/.test(x.name));const x=T_.ev('ricMonth')(T_.ev('ricAll')(),'2026-12').items.find(y=>y.it===it||y.it.k===it.k);return{n:S.tx.length,amt:r&&r.r.amt,per:r&&r.r.per.u+r.r.per.n,st:x&&x.st,chk:document.querySelector('#fRic').checked}});
   t.eq(g.n,n0+1,'salvato un solo movimento');t.eq([g.amt,g.per],[1299,'m1'],'ricorrenza mensile creata con il suo importo');t.eq(g.st,'Pagato','il movimento appena scritto conta come pagato per dicembre');t.eq(g.chk,false,'modulo pulito dopo il salvataggio');
-  await p.check('[name=tipo][value=giroconto]',{force:true});t.ok(!(await p.isVisible('#ricChk')),'tra conti: niente spunta ricorrente')};
+  await p.check('[name=tipo][value=giroconto]',{force:true});t.ok(!(await p.isVisible('#ricChk')),'tra conti: niente spunta ricorrente')
+  // 7) altra banca, descrizioni SEPA/SDD che cambiano ogni mese: le bollette restano riconosciute e divise per periodicità
+  const oth=await p.evaluate(()=>{const {S}=T_.g();S.tx.length=0;S.ric.length=0;S.acc.length=0;S.acc.push({id:'X',nome:'Banca Prova',tipo:'corrente'});let i=0;
+    const tx=(data,imp,desc,cat)=>S.tx.push({id:'o'+(++i),data,tipo:'uscita',importo:imp,descrizione:desc,categoria:cat||T_.ev('guessCat')(desc,'uscita'),conto:'X'});
+    const M=['2026-07','2026-08','2026-09','2026-10','2026-11','2026-12'];
+    M.forEach((m,j)=>{tx(m+'-05',[61.2,58.9,64.3,70.1,66.4,59.8][j],`Addebito SEPA DD a favore di ENEL ENERGIA SPA Rif. 20261${j}0045${j}`,'Bollette');
+      tx(m+'-12',29.9,`ADDEBITO DIRETTO SEPA CORE TIM SPA MANDATO IT${j}ZZZ fattura 7X00${j}`,'Bollette');
+      tx(m+'-03',[34.1,48.7,22.9,61.3,40.2,29.5][j],`PAGAMENTO POS ${String(j+1).padStart(2,'0')}/${m.slice(5)}/2026 ORE 1${j}:30 ESSELUNGA MILANO`,'Spesa');
+      tx(m+'-20',12.99,j%2?'Pag. POS NETFLIX.COM AMSTERDAM':'Pagamento carta NETFLIX.COM','Abbonamenti');
+      if(j%2===0)tx(m+'-15',[88.4,91.2,86.7][j/2],`Addebito Diretto Sepa - Acquedotto Esempio S.p.A. fatt. n. 2026/${j}`,'Bollette')});
+    T_.ev("cur='2026-12';renderAll()");const R=T_.ev('ricAll')();return{names:R.map(x=>x.name+' '+x.per.u+x.per.n).sort(),groups:[...document.querySelectorAll('#ricBox .rgl b')].map(e=>e.textContent)}});
+  t.eq(oth.names,['Acquedotto Esempio m2','Enel Energia m1','Netflix m1','Tim m1'],'altra banca: Enel, TIM e Netflix mensili, acquedotto bimestrale (descrizioni diverse ogni mese)');
+  t.ok(oth.groups.includes('Mensili')&&oth.groups.includes('Bimestrali'),'nella Home i gruppi Mensili e Bimestrali compaiono')};

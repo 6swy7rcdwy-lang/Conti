@@ -281,13 +281,13 @@ function ricAll(){const M=ricMatch(ricMan()),taken=new Set(M.flatMap(it=>[...it.
 function ricNext(it,after){return ricOcc(it,after,isoAdd(after,800)).find(o=>!o.paid&&o.d>=after)?.d||''}
 const first0=C=>C.reduce((a,b)=>a.data<b.data?a:b).data;
 function ricDetect(){const P=ricPrefs(),g=new Map();
-  for(const t of S.tx){if(internal(t)||t.tipo==='giroconto'||!(t.importo>0))continue;const k=t.tipo[0]+'|'+merch(t.descrizione);if(!g.has(k))g.set(k,[]);g.get(k).push(t)}
+  for(const t of S.tx){if(internal(t)||t.tipo==='giroconto'||!(t.importo>0))continue;const k=t.tipo[0]+'|'+ricMerch(t.descrizione);if(!g.has(k))g.set(k,[]);g.get(k).push(t)}
   const out=[];
   for(const [gk,L] of g){const name=gk.slice(2);if(name==='Altro'||name==='Commissioni bancarie')continue;
     const util=L.some(t=>t.categoria==='Bollette'||/telepass/i.test(t.descrizione));const gm=new Set(L.map(t=>t.data.slice(0,7))).size,gkw=L.some(t=>RIC_KW.test(t.descrizione)||RIC_CATS.has(t.categoria));
     if(!gkw&&((L.length/gm>1.5&&!weeklyish(L))||L.every(t=>RIC_FREE.has(t.categoria))))continue;let CL;
     if(util)CL=[L];else{CL=[];for(const t of [...L].sort((a,b)=>a.importo-b.importo)){const c=CL.find(c=>Math.abs(t.importo-c.ref)<=c.ref*0.15);if(c)c.push(t);else{const n=[t];n.ref=t.importo;CL.push(n)}}}
-    for(const C of CL){const ms=new Set(C.map(t=>t.data.slice(0,7))),nm=ms.size,k=gk+(util?'':'|'+Math.round(med(C.map(t=>t.importo))));
+    for(const C of CL){const ms=new Set(C.map(t=>t.data.slice(0,7))),nm=ms.size,suf=util?'':'|'+Math.round(med(C.map(t=>t.importo)));let k=gk+suf;{const kO=gk[0]+'|'+merch(C[0].descrizione)+suf;if(kO!==k&&!(k in P)&&(kO in P))k=kO}
       const kw=C.some(t=>RIC_KW.test(t.descrizione)||RIC_CATS.has(t.categoria));
       const dd=C.map(t=>+t.data.slice(8,10)),dsp=Math.min(Math.max(...dd)-Math.min(...dd),31-Math.max(...dd)+Math.min(...dd));
       const per=ricPer(C,kw);
@@ -884,6 +884,14 @@ $('#wipe').onclick=()=>{const b=$('#wipe');if(b.dataset.sure!=='1'){b.dataset.su
 
 /* ---------- analisi ---------- */
 const MERCH_RX=/^(pagamento (pos|tramite pos|con carta|utenze|a favore di)|acquisto (pos|carta)|effetti ritirati \(pagati\)|addebito (diretto|sdd|sepa|rid)( sdd| core| b2c)?|addebito diretto|sdd|rid|vostra disposizione|vs disposizione a favore di|rimborso finanziamenti|bonifico( istantaneo| sepa| ordinario| europeo)?( a favore di| tramite internet banking| disposto a favore di| verso| a| per| da)?|accredito (bonifico )?da|giroconto (a|da|verso)|commissioni|pos|carta|op\.?|operazione)\s*/i;
+const RIC_GEN=new Set('bonifico bonifici effetti ritirati pagati accredito accrediti vostro vostra nostro dispos permanente addebito addebiti diretto diretta sepa sdd dd core b2b b2c direct debit rid disposizione disp vostra vs ns pagamento pagamenti pag pos carta utenze utenza bollettino bollettini cbill pagopa pago pa a al alla favore di da per verso del della canone canoni fattura fatt bolletta domiciliazione domiciliata autorizzazione incasso mav rav op operazione ore acquisto acquisti online web internet'.split(' '));
+const RIC_NOISE=new Set('ita it italy italia ue eu europe europa ab ltd limited inc gmbh bv sa sarl llc plc srl spa snc sas co com net org www genova milano roma torino napoli bologna firenze ge mi rm to na bo fi stockholm amsterdam dublin dublino luxembourg lussemburgo london londra paris parigi berlin gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre gen feb mar apr mag giu lug ago set ott nov dic'.split(' '));
+function ricName(d){const raw=String(d||'');if(/rata mutuo|mutuo n|rata del mutuo/i.test(raw))return'Rata mutuo';if(/finanziament|prestito/i.test(raw))return'Rata prestito';if(/commission/i.test(raw))return'Commissioni bancarie';if(/telepass/i.test(raw))return'Telepass';
+  let x=raw.toLowerCase().replace(/\b\d{1,2}[\/.\-]\d{1,2}([\/.\-]\d{2,4})?\b/g,' ').replace(/\b\d{1,2}[:.]\d{2}\b/g,' ').replace(/\.(com|it|eu|net|org|co\.uk|io)\b/g,' ').replace(/\b(s\.?p\.?a|s\.?r\.?l|s\.?a\.?s|s\.?n\.?c|b\.?v)\.?(?=\s|$)/g,' ');
+  x=x.replace(/\b(rif|riferimento|fatt|fattura|mandato|numero|num|nr|n|id|cro|trn|causale|periodo|scadenza|codice|cod|ordine|contratto|cliente|utente)\b[.:]?.*$/,' ');
+  let w=x.split(/[^a-zà-ù]+/).filter(t=>t&&!RIC_NOISE.has(t));while(w.length&&(RIC_GEN.has(w[0])||w[0].length<2))w.shift();
+  w=[...new Set(w.filter(t=>!RIC_GEN.has(t)))].slice(0,2);return w.length?w.join(' ').replace(/(^|\s)\S/g,c=>c.toUpperCase()):merch(raw)}
+function ricMerch(d){const m=merch(d);const w=m.toLowerCase().split(/\s+/);return m==='Altro'||w.some(t=>RIC_GEN.has(t.replace(/[.:]$/,''))||RIC_NOISE.has(t)||t.replace(/[^a-zà-ù]/g,'').length<2)?ricName(d):m}
 function merch(d){let x=String(d||'').replace(/([a-z])(\d)/gi,'$1 $2').replace(/\d{6,}\S*/g,' ').replace(/\b(s\.?p\.?a\.?|s\.?r\.?l\.?|sas|snc|s\.?b\.?|spa|srl)\b.*$/i,'').replace(/[*#:]/g,' ').replace(/\s+/g,' ').trim();for(let i=0;i<4;i++)x=x.replace(MERCH_RX,'').trim();
   if(/rata mutuo|mutuo n|rata del mutuo/i.test(d))return'Rata mutuo';if(/finanziament|prestito/i.test(d))return'Rata prestito';if(/commission/i.test(d))return'Commissioni bancarie';if(/telepass/i.test(d))return'Telepass';
   const w=x.split(' ').filter(t=>t&&!/\d/.test(t)&&!/^(ita?|italy|italia|genova|milano|roma|torino|napoli|ge|mi|rm)$/i.test(t)).slice(0,2).join(' ');return w?w.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()):'Altro'}
@@ -1032,7 +1040,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='12 dic 2026, 11:08';
+const APPV='12 dic 2026, 14:14';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
