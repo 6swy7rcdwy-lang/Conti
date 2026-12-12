@@ -83,4 +83,21 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
       if(j%2===0)tx(m+'-15',[88.4,91.2,86.7][j/2],`Addebito Diretto Sepa - Acquedotto Esempio S.p.A. fatt. n. 2026/${j}`,'Bollette')});
     T_.ev("cur='2026-12';renderAll()");const R=T_.ev('ricAll')();return{names:R.map(x=>x.name+' '+x.per.u+x.per.n).sort(),groups:[...document.querySelectorAll('#ricBox .rgl b')].map(e=>e.textContent)}});
   t.eq(oth.names,['Acquedotto Esempio m2','Enel Energia m1','Netflix m1','Tim m1'],'altra banca: Enel, TIM e Netflix mensili, acquedotto bimestrale (descrizioni diverse ogni mese)');
-  t.ok(oth.groups.includes('Mensili')&&oth.groups.includes('Bimestrali'),'nella Home i gruppi Mensili e Bimestrali compaiono')};
+  t.ok(oth.groups.includes('Mensili')&&oth.groups.includes('Bimestrali'),'nella Home i gruppi Mensili e Bimestrali compaiono')
+  // 8) pagamenti a rate: quante pagate, quante restano, residuo e ultima rata; le scadenze si fermano lì
+  await p.evaluate(()=>{const {S}=T_.g();S.ric.length=0;T_.ev("go('aggiungi')")});await p.waitForTimeout(200);
+  await p.check('[name=tipo][value=uscita]',{force:true});await p.check('#fRic');await p.fill('#fAmt','100');await p.fill('#fDate','2026-09-10');await p.fill('#fDesc','Finanziamento Divano Prova');await p.selectOption('#fAcc','X');await p.selectOption('#fRP','m1');await p.fill('#fRN','12');await p.click('#fSave');await p.waitForTimeout(300);
+  await p.evaluate(()=>{const {S}=T_.g();S.tx.push({id:'fin10',data:'2026-10-10',tipo:'uscita',importo:100,descrizione:'Finanziamento Divano Prova rata',categoria:'Rate e prestiti',conto:'X'},{id:'fin11',data:'2026-11-10',tipo:'uscita',importo:100,descrizione:'Finanziamento Divano Prova rata',categoria:'Rate e prestiti',conto:'X'})});
+  const rt=await p.evaluate(()=>{const E=T_.ev;const it=E('ricAll')().find(x=>x.man&&/Divano/.test(x.name));const q=E('ricRate')(it);return{end:it.end,q:[q.paid,q.left,q.resid/100],dopo:E('ricMonth')(E('ricAll')(),'2027-09').items.filter(x=>x.it.k===it.k&&x.occ.length).length,ago:E('ricMonth')(E('ricAll')(),'2027-08').items.filter(x=>x.it.k===it.k&&x.occ.length).length}});
+  t.eq(rt.end,'2027-08-10','12 rate dal 10 settembre: l\'ultima è il 10 agosto 2027');t.eq(rt.q,[3,9,900],'pagate 3 di 12 (dai movimenti abbinati), ne restano 9 per 900 €');t.eq([rt.ago,rt.dopo],[1,0],'scadenze fino all\'ultima rata, poi basta');
+  await p.evaluate(()=>T_.ev("cur='2026-12';go('home');renderAll()"));await p.waitForTimeout(200);
+  t.ok(/Rata 4 di 12 · restano 9/.test(await p.$eval('#ricBox',e=>e.innerText)),'nella Home: "Rata 4 di 12 · restano 9"');
+  // dal modulo: importo totale invece del numero di rate, con rate pagate prima
+  await p.evaluate(()=>{const k=T_.ev('ricAll')().find(x=>/Divano/.test(x.name)).k;T_.ev('ricEdit')(k)});await p.waitForTimeout(200);
+  await p.fill('#rfRn','');await p.fill('#rfRt','1500');await p.fill('#rfRp','2');await p.fill('#rfE','');await p.waitForTimeout(100);const info=await p.$eval('#rfRI',e=>e.innerText);await p.click('#ricF button[type=submit]');await p.waitForTimeout(250);
+  const rt2=await p.evaluate(()=>{const E=T_.ev;const it=E('ricAll')().find(x=>/Divano/.test(x.name));const q=E('ricRate')(it);return{end:it.end,q:[q.n,q.paid,q.left,q.resid/100]}});
+  t.ok(/Pagate 5 di 15, ne restano 10 \(1000,00.€\)/.test(info),'il modulo calcola subito: '+info);t.eq(rt2.q,[15,5,10,1000],'1500 € a 100 € = 15 rate: 2 prima + 3 abbinate = 5 pagate, residuo 1000 €');t.eq(rt2.end,'2027-09-10','ultima rata ricalcolata: 13 rate dal 10 settembre 2026');
+  // 9) spese non fisse stimate: stessi numeri della previsione "Quanto puoi ancora spendere"
+  const vb=await p.evaluate(()=>{const E=T_.ev;T_.ev("cur=today().slice(0,7);renderAll()");const R=E('ricAll')(),VA=E('varAvg')(R),P=E('monthPlan')(R,VA),T=E('ricMonth')(R,E('today')().slice(0,7)).T;const txt=document.querySelector('#ricBox .rvar')?.innerText||'';
+    return{txt,ok:txt.includes(E('fm')(P.varSpent))&&txt.includes(E('fm')(P.varRest))&&txt.includes(E('fm')(T.dueOut+P.varSpent+P.varRest))}});
+  t.ok(/Spese non fisse/.test(vb.txt)&&/stima/.test(vb.txt)&&vb.ok,'Home: spese non fisse stimate, già spese + previste e totale del mese, coerenti con la previsione')};

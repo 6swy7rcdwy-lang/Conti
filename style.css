@@ -379,3 +379,9 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .secb{padding-top:16px}
 [data-v=impostazioni] h1+.sec,[data-v=impostazioni] h1+.sec[hidden]+.sec{margin-top:0}
 .sec>summary{color:var(--ink)}.sech h2{font-size:21px;line-height:1.2;color:var(--ink)}.sech small{font-weight:500}
+.rfrate{display:grid;gap:12px}.rfrate[hidden]{display:none}.ricbox .rrate{color:var(--acc);font-weight:600}
+.rvar{margin-top:4px;padding:12px 2px 4px;border-top:1px solid var(--line)}.rvh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-left:20px}.rvt{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rvar .est{font-style:normal;font-size:11px;font-weight:700;color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.rvl{display:flex;justify-content:space-between;gap:12px;padding:6px 0 0 20px;font-size:14px;color:var(--mute)}.rvl b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}.rvl.e b{color:var(--acc)}.rvl.tot{margin-top:6px;padding-top:8px;border-top:1px dashed var(--line);color:var(--ink);font-weight:600}.rvl.tot b{font-weight:700}
+@media(max-width:699px){.rvh,.rvl{padding-left:14px}}
+.rvh,.rvl{padding-left:24px!important}
