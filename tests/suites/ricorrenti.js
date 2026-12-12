@@ -38,4 +38,28 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
   t.ok(/Pagato/.test(h.txt)&&/Ricevuto/.test(h.txt),'Home: stato pagato/ricevuto');
   const order=await p.evaluate(()=>[...document.querySelectorAll('.view[data-v=home] .hero>*')].filter(e=>!e.hidden).map(e=>e.id||e.className.split(' ')[0]));
   t.ok(order.indexOf('ricBox')===order.indexOf('figs')+1,'Home: subito sotto grafico e riepiloghi ('+order.join(', ')+')');
-  t.eq(await p.evaluate(()=>[...document.querySelectorAll('.tabs a')].map(a=>a.textContent.trim())),['Home','Spese','Movimenti','Aggiungi','Conti'],'menu nell\'ordine Home, Spese, Movimenti, Aggiungi, Conti')};
+  t.eq(await p.evaluate(()=>[...document.querySelectorAll('.tabs a')].map(a=>a.textContent.trim())),['Home','Spese','Movimenti','Aggiungi','Conti'],'menu nell\'ordine Home, Spese, Movimenti, Aggiungi, Conti')
+  // 5) ricorrenza aggiunta a mano dalla Home, abbinata da sola ai movimenti importati
+  await p.evaluate(()=>{const {S}=T_.g();const E=T_.ev;for(const m of ['09','10','11'])S.tx.push({id:'aff'+m,data:`2026-${m}-01`,tipo:'uscita',importo:750,descrizione:'Bonifico SEPA a favore di Rossi Immobiliare canone',categoria:'Casa',conto:'A'});E("cur='2026-11';renderAll()")});await p.waitForTimeout(200);
+  await p.click('#ricNew');await p.fill('#rfN','Affitto Rossi Immobiliare');await p.fill('#rfA','750');await p.selectOption('#rfP','m1');await p.fill('#rfD','2026-09-01');await p.fill('#rfE','2027-02-28');await p.selectOption('#rfC','A');await p.click('#ricF button[type=submit]');await p.waitForTimeout(300);
+  const man=await p.evaluate(()=>{const E=T_.ev;const R=E('ricAll')();const aff=R.filter(it=>/rossi/i.test(it.name));const f=m=>{const r=E('ricMonth')(R,m);const x=r.items.find(x=>x.it.man);return{st:x&&x.st,occ:x?x.occ.length:0,T:r.T}};
+    return{n:aff.length,man:aff[0]&&aff[0].man,ids:aff[0]?[...aff[0].ids].sort():[],nov:f('2026-11'),dic:f('2026-12'),mar:f('2027-03'),ric:T_.g().S.ric.filter(x=>x.v==='man').length,tx:T_.g().S.tx.length}});
+  t.eq(man.ric,1,'ricorrenza a mano salvata (si sincronizza con il resto)');t.eq(man.n,1,'una sola voce: quella riconosciuta da sola lascia il posto alla tua, niente doppioni');
+  t.eq(man.ids,['aff09','aff10','aff11'],'i tre bonifici già importati sono abbinati alle scadenze');t.eq(man.nov.st,'Pagato','novembre: pagato');t.ok(man.dic.st!=='Pagato','dicembre: non ancora pagato ('+man.dic.st+')');
+  t.eq(man.mar.occ,0,'dopo la data di fine nessuna scadenza');
+  // un nuovo estratto con il pagamento di dicembre: si abbina, nessun movimento in più, il residuo scende
+  const before=await p.evaluate(()=>{const E=T_.ev;return E('ricMonth')(E('ricAll')(),'2026-12').T});
+  await p.evaluate(()=>{const {S}=T_.g();S.tx.push({id:'aff12',data:'2026-12-02',tipo:'uscita',importo:750,descrizione:'Bonifico SEPA a favore di Rossi Immobiliare canone',categoria:'Casa',conto:'A'})});
+  const after=await p.evaluate(()=>{const E=T_.ev;return E('ricMonth')(E('ricAll')(),'2026-12').T});
+  t.ok(after.paidOut-before.paidOut===75000&&after.dueOut===before.dueOut,'pagamento importato: abbinato alla scadenza, da pagare sceso di 750 €, dovuto invariato');
+  // due movimenti possibili: si chiede quale
+  await p.evaluate(()=>{const {S}=T_.g();S.tx.push({id:'dupA',data:'2027-01-01',tipo:'uscita',importo:750,descrizione:'Bonifico Rossi Immobiliare',categoria:'Casa',conto:'A'},{id:'dupB',data:'2027-01-03',tipo:'uscita',importo:750,descrizione:'Bonifico Rossi Immobiliare deposito',categoria:'Casa',conto:'A'});T_.ev("cur='2027-01';renderAll()")});await p.waitForTimeout(200);
+  t.ok(await p.$('.rpick')!==null,'due movimenti possibili: si chiede di scegliere');await p.click('.rpick');await p.click('.rpk[data-id=dupB]');await p.waitForTimeout(200);
+  t.eq(await p.evaluate(()=>{const E=T_.ev;const it=E('ricAll')().find(x=>x.man);return[...it.ids].includes('dupB')&&![...it.ids].includes('dupA')}),true,'scelta salvata: abbinato il movimento indicato');
+  // modifica, disattiva, elimina
+  await p.click('#ricBox [data-rk^="man:"]');await p.fill('#rfA','800');await p.uncheck('#rfO');await p.click('#ricF button[type=submit]');await p.waitForTimeout(200);
+  const off=await p.evaluate(()=>({att:T_.ev('ricAll')().some(x=>x.man),txt:document.querySelector('#ricBox').innerText}));t.ok(!off.att&&/Disattivate/.test(off.txt),'ricorrenza disattivata: resta salvata ma non conta');
+  await p.evaluate(()=>document.querySelectorAll('#ricBox details').forEach(d=>d.open=true));await p.click('#ricBox [data-rk^="man:"]');await p.click('#rfDel');await p.waitForTimeout(200);t.eq(await p.evaluate(()=>T_.g().S.ric.filter(x=>x.v==='man').length),0,'ricorrenza eliminata');
+  // correggere una ricorrenza riconosciuta
+  const k=await p.evaluate(()=>T_.ev('ricAll')().find(x=>/condominio/i.test(x.name)).k);await p.evaluate(k=>T_.ev('ricEdit')(k),k);await p.selectOption('#rfP','m6');await p.click('#ricF button[type=submit]');await p.waitForTimeout(200);
+  t.eq(await p.evaluate(k=>{const it=T_.ev('ricAll')().find(x=>x.k===k);return it.per.u+it.per.n+(it.edited?' corretta':'')},k),'m6 corretta','ricorrenza riconosciuta corretta a mano (semestrale)')};
