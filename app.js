@@ -234,30 +234,57 @@ function ricPrefs(){const o={};for(const r of (S.ric||[]))o[r.k]=r.v;return o}
 function ricSet(k,v){S.ric=(S.ric||[]).filter(r=>r.k!==k);if(v)S.ric.push({k,v});persist();renderAll()}
 const med=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):0};
 const p2=n=>String(n).padStart(2,'0');
+/* Periodicità: settimanale (w) o ogni n mesi (m,n). Le scadenze sono ancorate al primo mese visto e al giorno abituale,
+   limitato a fine mese (31 gen → 28/29 feb → 31 mar). */
+const mIdx=d=>+d.slice(0,4)*12+ +d.slice(5,7)-1;
+const dDiff=(a,b)=>Math.round((new Date(a+'T12:00:00')-new Date(b+'T12:00:00'))/864e5);
+const isEom=d=>+d.slice(8,10)===new Date(+d.slice(0,4),+d.slice(5,7),0).getDate();
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const PER_N=[1,2,3,4,6,12];
+function weeklyish(L){if(L.length<4)return false;const ds=L.map(t=>t.data).sort(),md=med(L.map(t=>t.importo));if(L.some(t=>Math.abs(t.importo-md)>md*0.15))return false;
+  for(let i=1;i<ds.length;i++){const g=dDiff(ds[i],ds[i-1]);if(g<5||g>9)return false}return true}
+function ricPer(C,kw){if(weeklyish(C)&&!C.some(t=>t.categoria==='Contanti'))return{u:'w',n:1};const ms=[...new Set(C.map(t=>t.data.slice(0,7)))].sort().map(x=>mIdx(x+'-01'));
+  if(ms.length<2){const d=C.map(t=>t.descrizione).join(' ');return /assicuraz|polizza|bollo auto|tassa automobil|\btari\b|\bimu\b/i.test(d)?{u:'m',n:12}:{u:'m',n:1}}
+  let g=0;for(let i=1;i<ms.length;i++)g=gcd(ms[i]-ms[i-1],g);if(g<=1||!PER_N.includes(g))return{u:'m',n:1};
+  // un mese saltato conta solo se quel conto ha movimenti in quel mese (estratto importato): altrimenti non si può dire e resta mensile
+  const accs=new Set(C.map(t=>t.conto)),cov=new Set(S.tx.filter(t=>accs.has(t.conto)).map(t=>mIdx(t.data)));
+  for(let x=ms[0]+1;x<ms.at(-1);x++)if(!ms.includes(x)&&!cov.has(x))return{u:'m',n:1};return{u:'m',n:g}}
+function perLab(it,short){const p=it.per;if(p.u==='w')return'ogni settimana';const art=d=>[1,8,11].includes(d)?"l'"+d:'il '+d;
+  return p.n===1?(short?'ogni mese':'ogni mese verso '+art(it.day)):p.n===12?'ogni anno':'ogni '+p.n+' mesi'}
+const perEq=it=>it.per.u==='w'?Math.round(it.amt*52/12):Math.round(it.amt/it.per.n);
+function ricOcc(it,from,to){const out=[];
+  if(it.per.u==='w'){let x=isoAdd(it.last,Math.ceil(dDiff(from,it.last)/7)*7);for(let i=0;x<to&&i<60;i++,x=isoAdd(x,7)){const pd=it.txs.filter(t=>Math.abs(dDiff(t.data,x))<=3);out.push({d:x,paid:pd.length?pd:null})}return out}
+  const n=it.per.n,a=mIdx(it.a0);let m=mIdx(from);m+=((a-m)%n+n)%n;
+  for(let i=0;i<40;i++,m+=n){const y=Math.floor(m/12),mo=m%12+1,ym=y+'-'+p2(mo);const d=ym+'-'+p2(Math.min(it.day,new Date(y,mo,0).getDate()));if(d>=to)break;
+    const pd=it.txs.filter(t=>t.data.startsWith(ym));if(ym+'-01'>=from.slice(0,7)+'-01')out.push({d,paid:pd.length?pd:null})}return out}
+function ricNext(it,after){return ricOcc(it,after,isoAdd(after,800)).find(o=>!o.paid&&o.d>=after)?.d||''}
 function ricDetect(){const P=ricPrefs(),g=new Map();
   for(const t of S.tx){if(internal(t)||t.tipo==='giroconto'||!(t.importo>0))continue;const k=t.tipo[0]+'|'+merch(t.descrizione);if(!g.has(k))g.set(k,[]);g.get(k).push(t)}
   const out=[];
   for(const [gk,L] of g){const name=gk.slice(2);if(name==='Altro'||name==='Commissioni bancarie')continue;
     const util=L.some(t=>t.categoria==='Bollette'||/telepass/i.test(t.descrizione));const gm=new Set(L.map(t=>t.data.slice(0,7))).size,gkw=L.some(t=>RIC_KW.test(t.descrizione)||RIC_CATS.has(t.categoria));
-    if(!gkw&&(L.length/gm>1.5||L.every(t=>RIC_FREE.has(t.categoria))))continue;let CL;
+    if(!gkw&&((L.length/gm>1.5&&!weeklyish(L))||L.every(t=>RIC_FREE.has(t.categoria))))continue;let CL;
     if(util)CL=[L];else{CL=[];for(const t of [...L].sort((a,b)=>a.importo-b.importo)){const c=CL.find(c=>Math.abs(t.importo-c.ref)<=c.ref*0.15);if(c)c.push(t);else{const n=[t];n.ref=t.importo;CL.push(n)}}}
     for(const C of CL){const ms=new Set(C.map(t=>t.data.slice(0,7))),nm=ms.size,k=gk+(util?'':'|'+Math.round(med(C.map(t=>t.importo))));
       const kw=C.some(t=>RIC_KW.test(t.descrizione)||RIC_CATS.has(t.categoria));
       const dd=C.map(t=>+t.data.slice(8,10)),dsp=Math.min(Math.max(...dd)-Math.min(...dd),31-Math.max(...dd)+Math.min(...dd));
-      let ok=(nm>=2&&C.length/nm<=(util?2.5:1.5)&&(kw||dsp<=6))||(nm===1&&C.length<=(util?2:1)&&kw);
-      if(ok&&nm>=2&&!kw){const sm=[...ms].sort(),acc=C[0].conto;for(let mm=addM(sm[0],1);mm<sm.at(-1);mm=addM(mm,1))if(!ms.has(mm)&&S.tx.some(t=>t.conto===acc&&t.data.startsWith(mm))){ok=false;break}}
+      const per=ricPer(C,kw);
+      let ok=(per.u==='w'&&(kw||!C.every(t=>RIC_FREE.has(t.categoria))))||(nm>=2&&C.length/nm<=(util?2.5:1.5)&&(kw||dsp<=6||per.n>1))||(nm===1&&C.length<=(util?2:1)&&kw);
+      if(ok&&nm>=2&&!kw&&per.u==='m'){const sm=[...ms].sort(),acc=C[0].conto;for(let mm=addM(sm[0],per.n);mm<sm.at(-1);mm=addM(mm,per.n))if(!ms.has(mm)&&S.tx.some(t=>t.conto===acc&&t.data.startsWith(mm))){ok=false;break}}
       if(ok&&!kw&&nm<3&&!util&&C.every(t=>RX.person.test(t.descrizione.toLowerCase())&&/^(Altro|Altre entrate|Regali)$/.test(t.categoria)))ok=false;
       if(ok&&C.every(t=>t.categoria==='Rimborsi'))ok=false;
       if(P[k]==='no'||(!ok&&P[k]!=='si'))continue;
       const amt=util?Math.round(C.reduce((s,t)=>s+ct(t.importo),0)/nm):Math.round(med(C.map(t=>ct(t.importo))));
       const t0=C.reduce((a,b)=>a.data>b.data?a:b);
       const nm2=t0.categoria==='Stipendio'?'Stipendio':/rata mutuo/i.test(t0.descrizione)?'Rata mutuo':name;
-      out.push({k,name:nm2,tipo:t0.tipo,cat:t0.categoria,amt,day:Math.round(med(C.map(t=>+t.data.slice(8,10)))),last:t0.data,sure:nm>=2||P[k]==='si',ms,ids:new Set(C.map(t=>t.id))})}}
+      const amts=C.map(t=>t.importo),mA=med(amts);const first=C.reduce((a,b)=>a.data<b.data?a:b);
+      const day=Math.round(med(C.map(t=>isEom(t.data)&&+t.data.slice(8,10)>=28?31:+t.data.slice(8,10))));
+      out.push({k,name:nm2,tipo:t0.tipo,cat:t0.categoria,conto:t0.conto,amt:per.u==='w'?Math.round(med(C.map(t=>ct(t.importo)))):amt,day,last:t0.data,a0:first.data,per,vari:util||(Math.max(...amts)-Math.min(...amts))>mA*0.1,
+        sure:nm>=2||P[k]==='si'||(per.u==='w'&&C.length>=4),ms,ids:new Set(C.map(t=>t.id)),txs:C.map(t=>({id:t.id,data:t.data,c:ct(t.importo)}))})}}
   const seen={};for(const it of out){seen[it.name]=(seen[it.name]||0)+1}
   for(const it of out)if(seen[it.name]>1)it.name+=' ('+fm(it.amt).replace(/\s/g,' ')+')';
   return out.sort((a,b)=>b.amt-a.amt)}
-function ricDates(it,from,to){const out=[];let y=+from.slice(0,4),m=+from.slice(5,7);
-  for(let i=0;i<6;i++){const d=`${y}-${p2(m)}-${p2(Math.min(it.day,new Date(y,m,0).getDate()))}`;if(d>=from&&d<to&&!it.ms.has(d.slice(0,7)))out.push(d);if(++m>12){m=1;y++}}return out}
+function ricDates(it,from,to){return ricOcc(it,from,to).filter(o=>!o.paid&&o.d>=from&&o.d<to).map(o=>o.d)}
 function isoAdd(iso,days){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10)}
 function varAvg(R){const fixed=new Set();for(const it of R)if(it.tipo==='uscita')for(const id of it.ids)fixed.add(id);const cm=today().slice(0,7);
   const months=[...new Set(S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)))].filter(m=>m<cm).sort();if(!months.length)return{v:0,f:0,n:0,rough:true,fixed,use:[]};
@@ -291,6 +318,32 @@ function renderPlan(){const el=$('#rPlan');if(!el)return;if(mode==='demo'||!S.tx
   el.innerHTML=`<h2>Da qui a fine ${P.mon}</h2><p class="pbl">${BG>=0?'Per chiudere il mese in pari puoi spendere ancora':'A fine mese rischi di andare sotto di'}</p><p class="pbig" style="color:var(${BG>=0?'--t-pos':'--t-neg'})">${fm(Math.abs(BG))}</p>
     <p class="note" style="margin:4px 0 10px">${P.big>0?`Circa ${fm(Math.round(P.big/P.daysLeft))} al giorno per i ${P.daysLeft} giorni che restano. `:''}Conta ${P.inExp?`le entrate in arrivo (<b>${fm(P.inExp)}</b>, ${P.ein.map(o=>esc(o.it.name)).join(', ')})`:'le entrate già arrivate'} e le spese fisse ancora da pagare (<b>${fm(P.outExp)}</b>).</p>
     <p style="margin:0;font-size:14px">${planText(P,VA)}</p><p style="margin:10px 0 0"><a class="link" href="#home">Vedi le scadenze ›</a></p>`}
+const RIC_GR=[['w',1,'Settimanali'],['m',1,'Mensili'],['m',2,'Bimestrali'],['m',3,'Trimestrali'],['m',4,'Quadrimestrali'],['m',6,'Semestrali'],['m',12,'Annuali']];
+let ricOpen=null;
+function ricMonth(R,m){const from=m+'-01',to=addM(m,1)+'-01',td=today();const T={dueOut:0,paidOut:0,dueIn:0,paidIn:0};
+  const items=R.map(it=>{const occ=ricOcc(it,from,to).filter(o=>o.d>=from&&o.d<to);const cnt=it.tipo==='uscita'||it.sure;
+    const paidC=occ.reduce((s,o)=>s+(o.paid?o.paid.reduce((a,t)=>a+t.c,0):0),0),expC=occ.filter(o=>!o.paid).length*it.amt,due=paidC+expC;
+    const late=occ.some(o=>!o.paid&&o.d<td),allPaid=occ.length&&occ.every(o=>o.paid);
+    const st=!occ.length?'':allPaid?(it.tipo==='entrata'?'Ricevuto':'Pagato'):!it.sure?'Da confermare':late?(it.tipo==='entrata'?'Non ancora arrivato':'Scaduto'):occ.some(o=>o.paid)?'In parte':'Previsto';
+    const d=occ.length?(occ.find(o=>!o.paid)||occ.at(-1)).d:ricNext(it,to);
+    if(occ.length&&cnt){if(it.tipo==='uscita'){T.dueOut+=due;T.paidOut+=paidC}else{T.dueIn+=due;T.paidIn+=paidC}}
+    return{it,occ,due,paidC,st,d,cnt}});return{items,T}}
+function renderRic(){const el=$('#ricBox');if(!el)return;if(mode==='demo'||!S.tx.length){el.hidden=true;return}const R=ricDetect();if(!R.length){el.hidden=true;return}el.hidden=false;
+  const m=cur,{items,T}=ricMonth(R,m),A=accBy(),mon=MNL[+m.slice(5,7)-1].toLowerCase();
+  const stc={Pagato:'ok',Ricevuto:'ok',Scaduto:'ko','Non ancora arrivato':'ko','Da confermare':'q','In parte':'',Previsto:''};
+  const row=x=>{const it=x.it,inn=it.tipo==='entrata';const amt=x.occ.length?x.due:it.amt;
+    return`<div class="rr${x.occ.length?'':' off'}"><div class="rn"><b>${esc(it.name)}</b><small>${esc(it.cat||'')}${A[it.conto]?' · '+esc(A[it.conto].nome):''}${x.occ.length>1?' · '+x.occ.length+' volte':''}</small></div>
+      <div class="rd">${x.occ.length?dLab(x.d):x.d?'prossima '+dLab(x.d):'—'}${x.st?`<i class="rst ${stc[x.st]}">${x.st}</i>`:''}</div>
+      <b class="rv${inn?' in':''}">${inn?'+':''}${fm(amt)}${it.vari&&!(x.occ.length&&x.occ.every(o=>o.paid))?'<i>stimato</i>':''}</b></div>`};
+  const groups=RIC_GR.map(([u,n,lab])=>{const L=items.filter(x=>x.it.per.u===u&&x.it.per.n===n);if(!L.length)return'';const D=L.filter(x=>x.occ.length);
+    const so=D.filter(x=>x.cnt&&x.it.tipo==='uscita').reduce((s,x)=>s+x.due,0),si=D.filter(x=>x.cnt&&x.it.tipo==='entrata').reduce((s,x)=>s+x.due,0);
+    L.sort((a,b)=>(b.occ.length>0)-(a.occ.length>0)||(a.d<b.d?-1:1));const key=u+n;const open=ricOpen?ricOpen.has(key):D.length>0;
+    return`<details class="rg" data-g="${key}"${open?' open':''}><summary><span class="rgl"><b>${lab}</b><small>${D.length?`${D.length} ${D.length===1?'scadenza':'scadenze'} a ${mon}`:`nessuna scadenza a ${mon}`} · ${L.length} ${L.length===1?'voce':'voci'}</small></span>
+      <span class="rgt">${so?`<b>${fm(so)}</b>`:''}${si?`<b class="in">+${fm(si)}</b>`:''}${!so&&!si?'<b class="mu">—</b>':''}</span></summary><div class="rrl">${L.map(row).join('')}</div></details>`}).join('');
+  el.innerHTML=`<div class="rhd"><h3>Movimenti ricorrenti</h3><span class="note">${esc(mLab(m))}</span></div>
+    <div class="rsum"><div><small>Uscite dovute</small><b>${fm(T.dueOut)}</b></div><div><small>Già pagate</small><b>${fm(T.paidOut)}</b></div><div><small>Da pagare</small><b class="${T.dueOut-T.paidOut>0?'warn':''}">${fm(Math.max(0,T.dueOut-T.paidOut))}</b></div><div><small>Entrate previste</small><b class="in">${fm(T.dueIn)}</b><small>${T.dueIn?(T.paidIn>=T.dueIn?'tutte arrivate':`arrivate ${fm(T.paidIn)}`):''}</small></div></div>
+    ${groups}<p class="note" style="margin:12px 0 0">Riconosciuti da soli dagli estratti. Contano nel mese solo le voci che scadono in questo mese; le altre mostrano la prossima scadenza. <a class="link" href="#spese" data-gorecur>Gestisci le spese fisse ›</a></p>`;
+  el.querySelectorAll('details.rg').forEach(d=>d.ontoggle=()=>{ricOpen=new Set([...el.querySelectorAll('details.rg[open]')].map(x=>x.dataset.g))})}
 function renderForecast(){const el=$('#prev');if(!el)return;if(mode==='demo'||!S.tx.length){el.parentElement.hidden=true;return}el.parentElement.hidden=false;
   const R=ricDetect(),VA=varAvg(R),td=today(),m=td.slice(0,7);let per='m';try{per=localStorage.getItem('conti.prev')||'m'}catch(e){}
   const last=S.tx.reduce((a,t)=>t.data>a?t.data:a,'');const stale=last&&last<isoAdd(td,-10);
@@ -330,15 +383,15 @@ function swipeList(root){if(!root||root._sw)return;root._sw=1;let st=null,justSw
   root.addEventListener('click',e=>{if(Date.now()-justSw<350&&!e.target.closest('.swa')){e.stopPropagation();e.preventDefault();return}if(e.target.closest('.swa'))return;const o=root.querySelector('.sw.open');if(o&&!e.target.closest('.sw.open .swa')){if(!e.target.closest('button')){closeAll(null);e.stopPropagation()}}},true)}
 function renderRecur(){const el=$('#recur');if(!el)return;const R=ricDetect(),VA=varAvg(R),td=today();const OUT=R.filter(it=>it.tipo==='uscita'),IN=R.filter(it=>it.tipo==='entrata');
   if(!R.length){el.innerHTML='<p class="empty">Servono almeno due mesi di movimenti per riconoscere abbonamenti, bollette e rate.</p>';return}
-  const F=OUT.reduce((s,it)=>s+it.amt,0),V=VA.v,tot=F+V||1,pf=Math.round(F/tot*100);
-  const next=it=>{const d=ricDates(it,td,isoAdd(td,62))[0];return d?'prossima '+dLab(d):''};
+  const F=OUT.reduce((s,it)=>s+perEq(it),0),V=VA.v,tot=F+V||1,pf=Math.round(F/tot*100);
+  const next=it=>{const d=ricNext(it,td);return d&&d<isoAdd(td,400)?'prossima '+dLab(d):''};
   const art=d=>[1,8,11].includes(d)?"l'"+d:'il '+d;
-  const row=it=>`<div class="rc"><div><b>${esc(it.name)}</b><small>${esc(it.cat||'')} · ogni mese verso ${art(it.day)}${next(it)?' · '+next(it):''}</small>${it.sure?'':`<span class="rq">Si ripete ogni mese? <button type="button" class="ghost" data-rsi="${esc(it.k)}">Sì</button><button type="button" class="ghost" data-rno="${esc(it.k)}">No</button></span>`}</div><span class="ra">${fm(it.amt)}</span>${it.sure?`<button type="button" class="ghost rxh" data-rno="${esc(it.k)}" aria-label="Non è fissa: togli ${esc(it.name)}">Togli</button>`:''}</div>`;
+  const row=it=>`<div class="rc"><div><b>${esc(it.name)}</b><small>${esc(it.cat||'')} · ${perLab(it)}${next(it)?' · '+next(it):''}</small>${it.sure?'':`<span class="rq">Si ripete ${perLab(it,1)}? <button type="button" class="ghost" data-rsi="${esc(it.k)}">Sì</button><button type="button" class="ghost" data-rno="${esc(it.k)}">No</button></span>`}</div><span class="ra">${fm(it.amt)}${it.per.u==='m'&&it.per.n===1?'':`<small>${fm(perEq(it))} al mese</small>`}</span>${it.sure?`<button type="button" class="ghost rxh" data-rno="${esc(it.k)}" aria-label="Non è fissa: togli ${esc(it.name)}">Togli</button>`:''}</div>`;
   const srow=it=>`<div class="sw"><div class="swa"><button type="button" data-rno="${esc(it.k)}" tabindex="-1">Togli</button></div><div class="swf">${row(it)}</div></div>`;
   const nNo=(S.ric||[]).filter(r=>r.v==='no').length;
-  el.innerHTML=`<p class="note" style="margin:-6px 0 12px">Riconosciute da sole guardando cosa si ripete ogni mese. Se una voce non è fissa, scorrila verso sinistra per toglierla.</p>
+  el.innerHTML=`<p class="note" style="margin:-6px 0 12px">Riconosciute da sole guardando cosa si ripete e ogni quanto. Le voci che non arrivano ogni mese contano in media al mese. Se una voce non è fissa, scorrila verso sinistra per toglierla.</p>
     <div class="fvbar" role="img" aria-label="Spese fisse ${fm(F)} al mese, altre spese ${fm(V)} al mese"><i style="flex:${F||0.0001}"></i><i style="flex:${V||0.0001}"></i></div>
-    <div class="fvleg"><span><i class="dot" style="background:var(--c-out)"></i>Fisse <b>${fm(F)}</b> al mese (${pf}%)</span><span><i class="dot" style="background:var(--c-out);opacity:.4"></i>Variabili <b>${fm(V)}</b> al mese</span></div>
+    <div class="fvleg"><span><i class="dot" style="background:var(--c-out)"></i>Fisse <b>${fm(F)}</b> in media al mese (${pf}%)</span><span><i class="dot" style="background:var(--c-out);opacity:.4"></i>Variabili <b>${fm(V)}</b> in media al mese</span></div>
     <h4>Spese fisse</h4>${OUT.map(srow).join('')||'<p class="note">Nessuna.</p>'}
     ${IN.length?`<h4>Entrate che si ripetono</h4>${IN.map(srow).join('')}`:''}
     ${nNo?`<p style="margin:10px 0 0"><button type="button" class="link" id="rRes" style="background:none;border:0;padding:0">Rimetti le ${nNo} voci tolte</button></p>`:''}`;
@@ -428,12 +481,12 @@ function renderSaved(){const el=$('#savedDocs');if(!el||el.hidden)return;if(!S.d
   const row=({x,g})=>{const n=docTx(x).length;return`<div class="drow"><div style="min-width:0"><b>${esc(g.nm)}</b><small>${esc(x.nome)} · ${n} moviment${n===1?'o':'i'}</small></div>${x.pdf||x.file?`<button class="ghost ic" data-opendoc="${esc(x.id)}" aria-label="Apri ${esc(x.nome)}">${ICO_DL}</button>`:''}<button class="ghost" data-rmdoc="${esc(x.id)}">Rimuovi</button></div>`};
   el.innerHTML=`<div class="chips" style="margin-bottom:12px">${['Tutti',...kinds].map(k=>`<button type="button" class="chip ${k===savedKind?'on':''}" data-skind="${k}">${k}</button>`).join('')}</div>`+
     Object.keys(Y).sort().reverse().map(y=>`<h3 class="yr">${y}</h3><div class="mlist">`+Object.keys(Y[y]).sort().reverse().map(m=>{const ds=Y[y][m],op=openSec.has(m);return`<div class="mrow ${op?'open':''}"><button type="button" class="mh" data-mo="${m}">${ICO_DOC}<span><b>${esc(MNL[+m.slice(5)-1][0].toUpperCase()+MNL[+m.slice(5)-1].slice(1))}</b><small>${esc([...new Set(ds.map(d=>d.g.nm))].join(' · '))}</small></span><em>${ds.length}</em><i>›</i></button>${op?`<div class="mb">${ds.map(row).join('')}</div>`:''}</div>`}).join('')+`</div>`).join('')}
-function renderAll(){calcStart();if(mode!=='demo'&&S.doc.length){const ok=S.doc.filter(x=>docTx(x).length);if(ok.length!==S.doc.length){for(const d of S.doc)if(!ok.includes(d))idb.del('pdf:'+d.id).catch(()=>{});S.doc=ok;save('doc')}}for(const f of [renderDocs,renderSaved,renderSteps,()=>{$('#mLabel').textContent=mLab(cur)},storeUI,renderFigs,drawChart,renderShare,renderForecast,renderPlan,renderRecur,renderAccounts,renderMonthEnd,renderFlows,renderTable,catList,()=>{if(typeof renderAnalysis==='function')renderAnalysis()},renderStart])try{f()}catch(e){reportErr(e)}}
+function renderAll(){calcStart();if(mode!=='demo'&&S.doc.length){const ok=S.doc.filter(x=>docTx(x).length);if(ok.length!==S.doc.length){for(const d of S.doc)if(!ok.includes(d))idb.del('pdf:'+d.id).catch(()=>{});S.doc=ok;save('doc')}}for(const f of [renderDocs,renderSaved,renderSteps,()=>{$('#mLabel').textContent=mLab(cur)},storeUI,renderFigs,renderRic,drawChart,renderShare,renderForecast,renderPlan,renderRecur,renderAccounts,renderMonthEnd,renderFlows,renderTable,catList,()=>{if(typeof renderAnalysis==='function')renderAnalysis()},renderStart])try{f()}catch(e){reportErr(e)}}
 function reportErr(e){console.error(e);try{toast('Errore: '+(e&&e.message||e)+' · mandami uno screenshot')}catch(_){}}
 window.addEventListener('error',e=>reportErr(e.error||e.message));addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&(r.name==='AbortError'||/abort|network|fetch|load failed/i.test(r.message||'')))return console.warn(r);reportErr(r)});
 
 /* ---------- schermate e primi passi ---------- */
-const VIEWS=['home','aggiungi','movimenti','spese','conti','impostazioni'];
+const VIEWS=['home','spese','movimenti','aggiungi','conti','impostazioni'];
 function showView(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v='home';for(const el of document.querySelectorAll('.view'))el.hidden=el.dataset.v!==v;for(const a of document.querySelectorAll('.tabs a'))a.classList.toggle('on',a.getAttribute('href')==='#'+v);document.body.dataset.v=v;$('#gear')?.classList.toggle('on',v==='impostazioni');window.scrollTo(0,0);if(v==='home')drawChart()}
 window.addEventListener('hashchange',showView);
 function go(v){if(location.hash==='#'+v)showView();else location.hash=v}
@@ -888,7 +941,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='12 dic 2026, 02:30';
+const APPV='12 dic 2026, 10:45';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
