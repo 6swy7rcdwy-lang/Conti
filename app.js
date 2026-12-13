@@ -971,7 +971,7 @@ function renderAnalysis(){if(!$('#anaBox'))return;const ms=aMonths(),T=spendTx(m
   // negozi
   const TT=aCat?T.filter(t=>(t.categoria||'Altro')===aCat):T;const bm={};for(const t of TT){const k=merch(t.descrizione);(bm[k]||={n:k,v:0,k:0,ids:[],dot:colOf(t.categoria||'Altro')});bm[k].v+=ct(t.importo);bm[k].k++;bm[k].ids.push(t.id)}window._shops=bm;
   const shops=Object.values(bm).sort((a,b)=>b.v-a.v);const top=shops.slice(0,10);
-  $('#aShop').innerHTML=(aCat?`<p class="note" style="margin:-6px 0 10px">Solo ${esc(aCat)}</p>`:'')+`<p class="note" style="margin:-6px 0 10px">Tocca una voce per vedere i pagamenti.</p>`+hbars(top,top[0]?.v||1)+(shops.length>10?`<p class="note">Altri ${shops.length-10} posti: ${fm(shops.slice(10).reduce((a,x)=>a+x.v,0))}</p>`:'');
+  $('#aShopT').textContent=aCat?`Dove spendi di più in ${aCat}`:'Dove spendi di più';$('#aShop').innerHTML=`<p class="note" style="margin:-4px 0 10px">${aCat?'Solo i negozi di questa categoria. ':''}Tocca una voce per vedere i pagamenti.</p>`+hbars(top,top[0]?.v||1)+(shops.length>10?`<p class="note">Altri ${shops.length-10} posti: ${fm(shops.slice(10).reduce((a,x)=>a+x.v,0))}</p>`:'');
   // conti
   const ba={};for(const t of TT){ba[t.conto]=(ba[t.conto]||0)+ct(t.importo)}const accs=Object.entries(ba).map(([id,v])=>({n:A[id]?.nome||'Senza conto',v})).sort((a,b)=>b.v-a.v);
   $('#aAcc').innerHTML=hbars(accs.map(x=>({...x,n:`${x.n} · ${Math.round(x.v/(aCat?selV:tot)*100)}%`})),accs[0]?.v||1,'var(--c-out)');
@@ -1081,7 +1081,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='13 dic 2026, 11:03';
+const APPV='13 dic 2026, 11:07';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
