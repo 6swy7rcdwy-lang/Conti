@@ -33,11 +33,11 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
   // 4) la sezione in Home
   await p.evaluate(()=>{T_.ev("mode='local';cur='2026-11';renderAll()")});await p.waitForTimeout(300);
   const h=await p.evaluate(()=>{const b=document.querySelector('#ricBox');return{vis:!b.hidden,txt:b.innerText,groups:[...b.querySelectorAll('details.rg .rgl b')].map(x=>x.textContent)}});
-  t.ok(h.vis&&/Movimenti ricorrenti/.test(h.txt),'Home: sezione Movimenti ricorrenti visibile');
+  t.ok(h.vis&&/Scadenze di/.test(h.txt),'Home: sezione Scadenze (ricorrenti) visibile');
   t.eq(h.groups,['Settimanali','Mensili','Bimestrali','Trimestrali'],'Home: gruppi per periodicità nell\'ordine giusto');
   t.ok(/Pagato/.test(h.txt)&&/Ricevuto/.test(h.txt),'Home: stato pagato/ricevuto');
   const order=await p.evaluate(()=>[...document.querySelectorAll('.view[data-v=home] .hero>*')].filter(e=>!e.hidden).map(e=>e.id||e.className.split(' ')[0]));
-  t.ok(order.indexOf('ricBox')===order.indexOf('figs')+1,'Home: subito sotto grafico e riepiloghi ('+order.join(', ')+')');
+  t.ok(order.indexOf('ricBox')===order.indexOf('planBox')+1&&order.indexOf('planBox')===order.indexOf('figs')+1,'Home: scadenze subito sotto il riquadro Come chiudi il mese ('+order.join(', ')+')');
   t.eq(await p.evaluate(()=>[...document.querySelectorAll('.tabs a')].map(a=>a.textContent.trim())),['Home','Spese','Movimenti','Aggiungi','Conti'],'menu nell\'ordine Home, Spese, Movimenti, Aggiungi, Conti')
   // 5) ricorrenza aggiunta a mano dalla Home, abbinata da sola ai movimenti importati
   await p.evaluate(()=>{const {S}=T_.g();const E=T_.ev;for(const m of ['09','10','11'])S.tx.push({id:'aff'+m,data:`2026-${m}-01`,tipo:'uscita',importo:750,descrizione:'Bonifico SEPA a favore di Rossi Immobiliare canone',categoria:'Casa',conto:'A'});E("cur='2026-11';renderAll()")});await p.waitForTimeout(200);
@@ -98,7 +98,7 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
   const rt2=await p.evaluate(()=>{const E=T_.ev;const it=E('ricAll')().find(x=>/Divano/.test(x.name));const q=E('ricRate')(it);return{end:it.end,q:[q.n,q.paid,q.left,q.resid/100]}});
   t.ok(/Pagate 5 di 15, ne restano 10 \(1000,00.€\)/.test(info),'il modulo calcola subito: '+info);t.eq(rt2.q,[15,5,10,1000],'1500 € a 100 € = 15 rate: 2 prima + 3 abbinate = 5 pagate, residuo 1000 €');t.eq(rt2.end,'2027-09-10','ultima rata ricalcolata: 13 rate dal 10 settembre 2026');
   // 9) spese non fisse stimate: stessi numeri della previsione "Quanto puoi ancora spendere"
-  const vb=await p.evaluate(()=>{const E=T_.ev;const {S}=T_.g();S.tx.push({id:'off1',data:E('today')().slice(0,8)+'01',tipo:'uscita',importo:400,descrizione:'Officina Prova tagliando',categoria:'Manutenzione auto',conto:'X'});T_.ev("cur=today().slice(0,7);renderAll()");const R=E('ricAll')(),VA=E('varAvg')(R),P=E('monthPlan')(R,VA),T=E('ricMonth')(R,E('today')().slice(0,7)).T;const txt=document.querySelector('#ricBox .rvar')?.innerText||'';
-    return{txt,ok:txt.includes(E('fm')(P.varSpent))&&txt.includes(E('fm')(P.varRest))&&txt.includes(E('fm')(P.st.out+P.outExp+P.varRest)),tot:P.st.out+P.outExp+P.varRest,end:P.end,inc:P.st.inc+P.inExp}});
-  t.ok(/Spese non fisse/.test(vb.txt)&&/stima/.test(vb.txt)&&vb.ok,'Home: spese non fisse stimate, già spese + previste e totale del mese, coerenti con la previsione');
+  const vb=await p.evaluate(()=>{const E=T_.ev;const {S}=T_.g();S.tx.push({id:'off1',data:E('today')().slice(0,8)+'01',tipo:'uscita',importo:400,descrizione:'Officina Prova tagliando',categoria:'Manutenzione auto',conto:'X'});T_.ev("cur=today().slice(0,7);renderAll()");const R=E('ricAll')(),VA=E('varAvg')(R),P=E('monthPlan')(R,VA),T=E('ricMonth')(R,E('today')().slice(0,7)).T;const txt=document.querySelector('#planBox')?.innerText||'';const H=E('homePlan')(E('today')().slice(0,7));
+    return{txt,H:[H.outT,H.end,H.inT],ok:txt.includes(E('fm')(P.varSpent))&&txt.includes(E('fm')(P.varRest))&&txt.includes(E('fm')(P.st.out+P.outExp+P.varRest)),tot:P.st.out+P.outExp+P.varRest,end:P.end,inc:P.st.inc+P.inExp}});
+  t.ok(/Non fisse ancora previste/.test(vb.txt)&&/stima/.test(vb.txt)&&vb.ok,'Home: un solo riquadro con già spese, previste e totale del mese, dallo stesso calcolo della previsione');t.eq(vb.H,[vb.tot,vb.end,vb.inc],'homePlan dà gli stessi totali di monthPlan');
   t.eq(vb.inc-vb.tot,vb.end,'entrate previste meno totale uscite previste = "chiudi il mese a" della previsione')};

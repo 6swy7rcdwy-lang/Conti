@@ -192,8 +192,7 @@ function renderFigs(){const unk=S.acc.filter(a=>!ZERO()&&a.noto===false&&S.tx.so
   const saved=s.inc-s.out,rate=s.inc?saved/s.inc:null,spent=s.inc?s.out/s.inc:null,w=worthAt(cur),wp=worthAt(addM(cur,-1));const mn=MNL[+cur.slice(5)-1];
   const dl_=(a,b)=>{if(!b)return'';const d=Math.round((a-b)/b*100);return`<span class="${d>0?'up':'dn'}">${d>0?'+':''}${d}%</span>`};
   const dIn=p[0].inc?dl_(s.inc,p[0].inc).replace(/class="(up|dn)"/,(m,c)=>`class="${c==='up'?'dn':'up'}"`)+' sul mese prima':'';const dOut=avg?dl_(s.out,avg)+' sulla media':'';
-  $('#figs').innerHTML=`<div class="tile" data-st="in"><span class="tl"><i style="background:var(--g-in)"></i>Entrate</span><b>${fm(s.inc)}</b><small>${dIn||'&nbsp;'}</small></div><div class="tile" data-st="out"><span class="tl"><i style="background:var(--g-out)"></i>Uscite</span><b>${fm(s.out)}</b><small>${dOut||'&nbsp;'}</small></div>
-  <div class="tile wide" data-st="save"><div>${saved<0?ring(Math.min(1,spent||1),'rg2',spent==null?'—':Math.round(spent*100)+'%',C_OUT):ring(rate||0,'rg2',rate==null?'—':Math.round(rate*100)+'%',C_SAVE)}</div><div><span class="tl">${saved<0?'Speso più delle entrate':'Ti sono rimasti'}</span><b style="color:${saved<0?'var(--t-neg)':'var(--t-pos)'}">${s.inc||s.out?(saved<0?'−':'+')+fm(Math.abs(saved)):'—'}</b><small>${s.inc?(saved<0?`uscite al ${Math.round(spent*100)}% delle entrate`:`il ${Math.round(rate*100)}% delle entrate`):'Nessuna entrata nel mese'}${s.toSave?`<br>${fm(s.toSave)} in risparmi e investimenti`:''}</small></div><span class="more">›</span></div>`;}
+  $('#figs').innerHTML=`<div class="tile" data-st="in"><span class="tl"><i style="background:var(--g-in)"></i>Entrate</span><b>${fm(s.inc)}</b><small>${dIn||'&nbsp;'}</small></div><div class="tile" data-st="out"><span class="tl"><i style="background:var(--g-out)"></i>Uscite</span><b>${fm(s.out)}</b><small>${dOut||'&nbsp;'}</small></div>`;}
 const svg=$('#chart');
 function chartMonths(){const ds=S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)).sort();if(!ds.length)return[addM(cur,-2),addM(cur,-1),cur];let last=[ds.at(-1),cur].sort().at(-1),first=ds[0];if(first>cur)first=cur;
   if(first<addM(last,-11))first=addM(last,-11);const o=[];for(let m=first;m<=last;m=addM(m,1))o.push(m);while(o.length<3)o.unshift(addM(o[0],-1));return o}
@@ -218,10 +217,11 @@ const chartRO=new ResizeObserver(drawChart);chartRO.observe(svg);
 function fullMonth(m,ref){const a=new Set(S.tx.filter(t=>t.data.startsWith(m)).map(t=>t.conto));const r=[...new Set(S.tx.filter(t=>t.data.startsWith(ref)).map(t=>t.conto))];return a.size>0&&r.every(c=>a.has(c))}
 function renderShare(){const s=monthStats(cur),pm=[1,2,3].map(k=>addM(cur,-k)).filter(m=>fullMonth(m,cur)),p=pm.map(monthStats);const base=Math.max(s.inc,s.out)||1;
   const cats=Object.keys(s.cat).sort((a,b)=>s.cat[b]-s.cat[a]);const saved=Math.max(0,s.inc-s.out);
-  const tot=s.out||1;$('#shareTitle').textContent=`Spese di ${MNL[+cur.slice(5)-1]} per categoria`;
+  const tot=s.out||1;if($('#share')){$('#shareTitle').textContent=`Spese di ${MNL[+cur.slice(5)-1]} per categoria`;
   $('#share').innerHTML=cats.map(c=>`<i style="width:${s.cat[c]/tot*100}%;background:${colOf(c)}" title="${esc(c)}"></i>`).join('');
   const top=cats.slice(0,5),rest=cats.slice(5),rv=rest.reduce((a,c)=>a+s.cat[c],0);
   $('#shareLeg').innerHTML=cats.length?top.map(c=>`<div class="srow"><span><i class="dot" style="background:${colOf(c)}"></i>${esc(c)}</span><b>${fm(s.cat[c])}</b><small>${Math.round(s.cat[c]/tot*100)}%</small></div>`).join('')+(rest.length?`<div class="srow"><span><i class="dot" style="background:var(--mute)"></i>Altre ${rest.length} categorie</span><b>${fm(rv)}</b><small>${Math.round(rv/tot*100)}%</small></div>`:''):'<p class="note">Nessuna spesa in questo mese.</p>';
+  }
   const budC=S.bud.map(b=>b.categoria);const rows=[...new Set([...cats,...budC])];const mx=Math.max(1,...rows.map(c=>s.cat[c]||0));let tb=0,ts=0;
   $('#catTable').innerHTML=`<thead><tr><th>Categoria</th><th class="n">Speso</th><th class="n">Sulla media</th><th>Budget mensile (€)</th><th>Avanzamento</th></tr></thead><tbody>`+(rows.length?rows.map(c=>{const v=s.cat[c]||0,a=p.length?p.reduce((x,q)=>x+(q.cat[c]||0),0)/p.length:0,b=S.bud.find(x=>x.categoria===c),bv=b?ct(b.mensile):0;if(bv){tb+=bv;ts+=v}const d=a?Math.round((v-a)/a*100):null;const w=bv?Math.min(100,v/bv*100):v/mx*100;
     return`<tr><td><i class="dot" style="background:${colOf(c)}"></i>${esc(c)}</td><td class="n">${fm(v)}</td><td class="n">${d==null?'—':`<span class="${d>0?'up':'dn'}">${d>0?'+':''}${d}%</span>`}</td><td><input class="bud" data-c="${esc(c)}" inputmode="decimal" value="${bv?String(bv/100).replace('.',','):''}" placeholder="Budget" aria-label="Budget ${esc(c)}" style="max-width:8em"></td><td><div class="bar ${bv&&v>bv?'over':''}" title="${bv?fm(v)+' di '+fm(bv):''}"><i style="width:${w}%;background:${bv?`linear-gradient(90deg,${colOf(c)}88,${colOf(c)})`:'var(--mute)'};opacity:${bv?1:.35}"></i></div>${bv?`<small>${v>bv?'Sforato di '+fm(v-bv):'Restano '+fm(bv-v)}</small>`:''}</td></tr>`}).join(''):`<tr><td colspan="5" class="empty">Nessuna uscita in questo mese.</td></tr>`)+(tb?`<tr><td><b>Totale con budget</b></td><td class="n"><b>${fm(ts)}</b></td><td></td><td>${fm(tb)}</td><td><div class="bar ${ts>tb?'over':''}"><i style="width:${Math.min(100,ts/tb*100)}%;background:var(--grad)"></i></div></td></tr>`:'')+'</tbody>';
@@ -357,13 +357,6 @@ function ricMonth(R,m){const from=m+'-01',to=addM(m,1)+'-01',td=today();const T=
     const d=occ.length?(occ.find(o=>!o.paid)||occ.at(-1)).d:ricNext(it,to);
     if(occ.length&&cnt){if(it.tipo==='uscita'){T.dueOut+=due;T.paidOut+=paidC}else{T.dueIn+=due;T.paidIn+=paidC}}
     return{it,occ,due,paidC,st,d,cnt,amb:amb?amb.d:''}});return{items,T}}
-function ricVarBox(R,m,T){const VA=varAvg(R);if(!VA.n)return'';const cm=today().slice(0,7),mon=MNL[+m.slice(5,7)-1].toLowerCase();let src='media di '+usedLab(VA);
-  let head,hv,lines,tot,totLab;
-  if(m===cm){const P=monthPlan(R,VA);if(P.B)src='per il resto del mese conta il tuo budget';hv=P.varSpent+P.varRest;head=fm(hv);const fx=Math.max(0,P.st.out-P.varSpent-P.oneM)+P.outExp;lines=[['Già spese a '+mon,fm(P.varSpent)],[P.B?'Previste ancora (resto del budget)':'Previste ancora',fm(P.varRest),1],...(P.oneM?[['Spese straordinarie già fatte (da '+fm(ONEOFF)+' in su)',fm(P.oneM)]]:[]),['Spese fisse del mese, pagate e da pagare',fm(fx)]];tot=P.st.out+P.outExp+P.varRest;totLab=`Totale uscite previste a ${mon}`}
-  else if(m<cm){const fx=S.tx.filter(t=>t.data.startsWith(m)&&VA.fixed.has(t.id)).reduce((a,t)=>a+ct(t.importo),0),v=Math.max(0,monthStats(m).out-fx-oneOff(m,VA.fixed));hv=v;head=fm(v);lines=[['Media dei mesi usati per la stima',fm(VA.v)]];tot=monthStats(m).out;totLab=`Uscite di ${mon}`}
-  else{hv=VA.v;head=fm(VA.v);lines=[];tot=T.dueOut+VA.v;totLab=`Totale uscite previste a ${mon}`}
-  return`<div class="rvar"><div class="rvh"><span class="rgl"><b>Spese non fisse${m<cm?'':' <i class="est">stima</i>'}</b><small>Spesa, ristoranti, trasporti e simili · ${esc(src)}${VA.rough?', storico ancora corto':''}</small></span><span class="rvr"><b class="rvt">${head}</b>${tot>0?`<small class="rvp">${Math.round(hv/tot*100)}% delle uscite</small>`:''}</span></div>
-    ${lines.map(([a,b,e])=>`<div class="rvl${e?' e':''}"><span>${a}</span><b>${b}</b></div>`).join('')}<div class="rvl tot"><span>${totLab}</span><b>${fm(tot)}</b></div></div>`}
 function renderRic(){const el=$('#ricBox');if(!el)return;if(mode==='demo'||!S.tx.length){el.hidden=true;return}const R=ricAll(),off=ricMatch(ricMan()).filter(it=>!it.on);el.hidden=false;
   const m=cur,{items,T}=ricMonth(R,m),A=accBy(),mon=MNL[+m.slice(5,7)-1].toLowerCase();
   const stc={Pagato:'ok',Ricevuto:'ok',Scaduto:'ko','Non ancora arrivato':'ko','Da confermare':'q','Quale movimento?':'q','In parte':'',Previsto:''};
@@ -377,10 +370,8 @@ function renderRic(){const el=$('#ricBox');if(!el)return;if(mode==='demo'||!S.tx
     L.sort((a,b)=>(b.occ.length>0)-(a.occ.length>0)||(a.d<b.d?-1:1));const key=u+n;const open=ricOpen?ricOpen.has(key):D.length>0;
     return`<details class="rg" data-g="${key}"${open?' open':''}><summary><span class="rgl"><b>${lab}</b><small>${D.length?`${D.length} ${D.length===1?'scadenza':'scadenze'} a ${mon}`:`nessuna scadenza a ${mon}`} · ${L.length} ${L.length===1?'voce':'voci'}</small></span>
       <span class="rgt">${so?`<b>${fm(so)}</b>`:''}${si?`<b class="in">+${fm(si)}</b>`:''}${!so&&!si?'<b class="mu">—</b>':''}</span></summary><div class="rrl">${L.map(row).join('')}</div></details>`}).join('');
-  el.innerHTML=`<div class="rhd"><h3>Movimenti ricorrenti</h3><span class="note">${esc(mLab(m))}</span><button type="button" class="ghost radd" id="ricNew">+ Nuova</button></div>
-    <div class="rsum"><div><small>Uscite dovute</small><b>${fm(T.dueOut)}</b></div><div><small>Già pagate</small><b>${fm(T.paidOut)}</b></div><div><small>Da pagare</small><b class="${T.dueOut-T.paidOut>0?'warn':''}">${fm(Math.max(0,T.dueOut-T.paidOut))}</b></div><div><small>Entrate previste</small><b class="in">${fm(T.dueIn)}</b><small>${T.dueIn?(T.paidIn>=T.dueIn?'tutte arrivate':`arrivate ${fm(T.paidIn)}`):''}</small></div></div>
+  el.innerHTML=`<div class="rhd"><h3>Scadenze di ${mon}</h3><button type="button" class="ghost radd" id="ricNew">+ Nuova</button></div>
     ${groups||'<p class="empty">Ancora nessuna ricorrenza: servono almeno due mesi di estratti, oppure aggiungine una con «+ Nuova».</p>'}
-    ${ricVarBox(R,m,T)}
     ${off.length?`<details class="rg"><summary><span class="rgl"><b>Disattivate</b><small>${off.length} ${off.length===1?'voce':'voci'}: non contano nei totali</small></span></summary><div class="rrl">${off.map(it=>`<div class="rr off" data-rk="${esc(it.k)}" role="button" tabindex="0"><div class="rn"><b>${esc(it.name)}</b><small>${esc(perLab(it,1))}</small></div><div class="rd"></div><b class="rv">${fm(it.amt)}</b></div>`).join('')}</div></details>`:''}
     <p class="note" style="margin:12px 0 0">Riconosciuti dagli estratti o aggiunti da te. Contano nel mese solo le voci che scadono in questo mese. Tocca una voce per correggerla, scorrila verso sinistra per toglierla.</p>`;
   el.querySelectorAll('details.rg[data-g]').forEach(d=>d.ontoggle=()=>{ricOpen=new Set([...el.querySelectorAll('details.rg[open][data-g]')].map(x=>x.dataset.g))});
@@ -437,30 +428,32 @@ function ricEdit(k){const R=ricAll(),man=ricMatch(ricMan()),it=k?(man.find(x=>x.
     if(isMan){const old=it?(S.ric||[]).find(x=>x.k===k)?.r:null;if($('#rfO'))r.on=$('#rfO').checked;if(old&&old.a0===a0&&JSON.stringify(old.per)===JSON.stringify(r.per))r.links=old.links;ricPut(k||'man:'+nid(),'man',r)}
     else ricPut(k,'si',r);
     closeSheet();toast(it?'Ricorrenza aggiornata':'Ricorrenza aggiunta')}}
-function renderForecast(){const el=$('#prev');if(!el)return;if(mode==='demo'||!S.tx.length){el.parentElement.hidden=true;return}el.parentElement.hidden=false;
-  const R=ricAll(),VA=varAvg(R),td=today(),m=td.slice(0,7);let per='m';try{per=localStorage.getItem('conti.prev')||'m'}catch(e){}
-  const last=S.tx.reduce((a,t)=>t.data>a?t.data:a,'');const stale=last&&last<isoAdd(td,-10);
-  const IN=R.filter(it=>it.tipo==='entrata'&&it.sure),OUT=R.filter(it=>it.tipo==='uscita');
-  let from=td,to,head='',rows='',big=0,bigLab='',sub='';
-  const occ=(L,a,b)=>L.flatMap(it=>ricDates(it,a,b).map(d=>({d,it}))).sort((x,y)=>x.d<y.d?-1:1);
-  if(per==='m'){const P=monthPlan(R,VA);to=P.to;const st=P.st,eout=P.eout,inExp=P.inExp,outExp=P.outExp,daysLeft=P.daysLeft;big=P.big<0?Math.min(P.big,P.end):P.big;
-    bigLab=big>=0?`Per chiudere ${MNL[+m.slice(5,7)-1].toLowerCase()} in pari puoi spendere ancora`:`A fine ${MNL[+m.slice(5,7)-1].toLowerCase()} rischi di andare sotto di`;
-    sub=(big>0?`Circa ${fm(Math.round(big/daysLeft))} al giorno per i ${daysLeft} giorni che restano. `:'')+planText(P,VA);
-    head=`<div class="pl"><span>Entrate arrivate</span><b>${fm(st.inc)}</b></div><div class="pl est"><span>Entrate in arrivo <i>stima</i></span><b>${fm(inExp)}</b></div><div class="pl"><span>Già speso</span><b>${st.out?"−":""}${fm(st.out)}</b></div><div class="pl est"><span>Spese fisse da pagare <i>stima</i></span><b>−${fm(outExp)}</b></div>`;
-    const paid=OUT.filter(it=>it.ms.has(m));
-    rows=eout.map(o=>`<div class="sc"><span class="sd">${dLab(o.d)}</span><span class="sn">${esc(o.it.name)}${o.it.sure?'':' <i>da confermare</i>'}${o.d<today()?' <i>non ancora negli estratti</i>':''}</span><b>${fm(o.it.amt)}</b></div>`).join('')+paid.map(it=>`<div class="sc ok"><span class="sd">✓</span><span class="sn">${esc(it.name)} <i>pagata</i></span><b>${fm(S.tx.filter(t=>it.ids.has(t.id)&&t.data.startsWith(m)).reduce((s,t)=>s+ct(t.importo),0))}</b></div>`).join('');
-    rows=rows?`<h4>Scadenze di ${MNL[+m.slice(5,7)-1].toLowerCase()}</h4>${rows}`:'';
-  }else{const days=per==='90'?90:30;to=isoAdd(td,days);const ein=occ(IN,from,to),eout=occ(OUT,from,to);
-    const inExp=ein.reduce((s,o)=>s+o.it.amt,0),outExp=eout.reduce((s,o)=>s+o.it.amt,0),vexp=Math.round(VA.v*days/30);big=inExp-outExp-vexp;
-    bigLab=big>=0?`Nei prossimi ${days} giorni dovresti mettere da parte circa`:`Nei prossimi ${days} giorni rischi di andare sotto di`;
-    head=`<div class="pl est"><span>Entrate previste</span><b>${fm(inExp)}</b></div><div class="pl est"><span>Spese fisse previste</span><b>−${fm(outExp)}</b></div><div class="pl est"><span>Altre spese, al tuo ritmo</span><b>−${fm(vexp)}</b></div>`;
-    sub=`Per le spese non fisse hai circa <b>${fm(Math.max(0,inExp-outExp))}</b>; di solito ne spendi ${fm(VA.v)} al mese.`;
-    rows=eout.slice(0,10).map(o=>`<div class="sc"><span class="sd">${dLab(o.d)}</span><span class="sn">${esc(o.it.name)}${o.it.sure?'':' <i>da confermare</i>'}${o.d<today()?' <i>non ancora negli estratti</i>':''}</span><b>${fm(o.it.amt)}</b></div>`).join('')+(eout.length>10?`<p class="note" style="margin:6px 0 0">e altre ${eout.length-10} scadenze</p>`:'');
-    rows=rows?`<h4>Prossime scadenze</h4>${rows}`:''}
-  el.innerHTML=`<div class="seg" role="radiogroup" aria-label="Periodo della previsione" style="margin-bottom:12px">${[['m','Questo mese'],['30','30 giorni'],['90','90 giorni']].map(([v,l])=>`<label><input type="radio" name="prevp" value="${v}"${v===per?' checked':''}><span>${l}</span></label>`).join('')}</div>
-    ${R.length?`<div class="pgrid"><div class="pmain"><p class="pbl">${bigLab}</p><p class="pbig" style="color:var(${big>=0?'--t-pos':'--t-neg'})">${fm(Math.abs(big))}</p>${sub?`<p class="note" style="margin:2px 0 12px">${sub}</p>`:''}<div class="plist">${head}</div></div><div class="prows">${rows}</div></div>
-    <p class="note" style="margin:12px 0 0">Le voci con <i>stima</i> sono calcolate dalle entrate e dalle spese che si ripetono${VA.rough?', con pochi mesi completi di dati: più estratti importi, più è precisa':''}. ${stale?`Gli ultimi movimenti importati sono del ${dLab(last)}: importa gli estratti nuovi per un calcolo più preciso.`:''}</p>`
-    :'<p class="empty">Servono almeno due mesi di estratti per riconoscere stipendio e spese fisse e fare una previsione.</p>'}`;
+/* Un solo calcolo per la Home: entrate e uscite del mese, già successe e previste. Lo usano il riquadro "Come chiudi il mese" e le prove. */
+function homePlan(m){const R=ricAll(),VA=varAvg(R),cm=today().slice(0,7);const fxOf=mm=>S.tx.filter(t=>t.data.startsWith(mm)&&VA.fixed.has(t.id)).reduce((a,t)=>a+ct(t.importo),0);let o;
+  if(m===cm){const P=monthPlan(R,VA);o={k:'now',P,inA:P.st.inc,inE:P.inExp,outA:P.st.out,fxPaid:Math.max(0,P.st.out-P.varSpent-P.oneM),varSpent:P.varSpent,oneM:P.oneM,fxE:P.outExp,varE:P.varRest,B:P.B}}
+  else if(m<cm){const st=monthStats(m),fx=fxOf(m),one=oneOff(m,VA.fixed);o={k:'past',inA:st.inc,inE:0,outA:st.out,fxPaid:Math.min(fx,st.out),varSpent:Math.max(0,st.out-fx-one),oneM:Math.min(one,Math.max(0,st.out-fx)),fxE:0,varE:0}}
+  else{const {T}=ricMonth(R,m);o={k:'next',inA:0,inE:T.dueIn,outA:0,fxPaid:0,varSpent:0,oneM:0,fxE:T.dueOut,varE:VA.n?VA.v:0}}
+  o.R=R;o.VA=VA;o.m=m;o.inT=o.inA+o.inE;o.outT=o.outA+o.fxE+o.varE;o.end=o.inT-o.outT;o.fx=o.fxPaid+o.fxE;o.vr=o.varSpent+o.varE;return o}
+function renderForecast(){const el=$('#planBox');if(!el)return;if(mode==='demo'||!S.tx.length){el.hidden=true;return}el.hidden=false;
+  const m=cur,td=today(),cm=td.slice(0,7),mon=MNL[+m.slice(5,7)-1].toLowerCase();let per='m';try{per=localStorage.getItem('conti.prev')||'m'}catch(e){}if(m!==cm)per='m';
+  const H=homePlan(m),{R,VA}=H;const last=S.tx.reduce((a,t)=>t.data>a?t.data:a,'');const stale=m===cm&&last&&last<isoAdd(td,-10);
+  const L=(a,b,c='')=>`<div class="pl${c}"><span>${a}</span><b>${b}</b></div>`,est=' <i>stima</i>',pc=v=>H.outT?Math.round(v/H.outT*100):0;
+  const sgn=v=>`<b class="pbig" style="color:var(${v>=0?'--t-pos':'--t-neg'})">${v>=0?'+':'−'}${fm(Math.abs(v))}</b>`;
+  let title,bigLab,big,sub='',lines='';
+  if(per!=='m'){const days=per==='90'?90:30,to=isoAdd(td,days),occ=(Lx)=>Lx.flatMap(it=>ricDates(it,td,to).map(d=>({d,it})));
+    const inE=occ(R.filter(it=>it.tipo==='entrata'&&it.sure)).reduce((s,o)=>s+o.it.amt,0),fxE=occ(R.filter(it=>it.tipo==='uscita')).reduce((s,o)=>s+o.it.amt,0),vE=Math.round(VA.v*days/30);
+    title=`I prossimi ${days} giorni`;bigLab=`Dovresti ${inE-fxE-vE>=0?'mettere da parte':'andare sotto di'} circa`;big=inE-fxE-vE;
+    lines=L('Entrate previste'+est,fm(inE),' est')+L('Spese fisse previste'+est,fm(fxE),' est')+L('Spese non fisse, al tuo ritmo'+est,fm(vE),' est')+L('Totale',`<span style="color:var(${big>=0?'--t-pos':'--t-neg'})">${big>=0?'+':'−'}${fm(Math.abs(big))}</span>`,' t')}
+  else{title=H.k==='past'?`Com'è andato ${mon}`:`Come chiudi ${mon}`;bigLab=H.k==='past'?'Hai chiuso il mese a':H.k==='now'?'Se va come al solito, chiudi il mese a circa':'Se va come al solito, dovresti chiudere il mese a circa';big=H.end;
+    if(H.k==='now'){const P=H.P;sub=(P.big>0&&H.end<0?`Per restare in pari puoi spendere ancora <b>${fm(P.big)}</b>, circa ${fm(Math.round(P.big/P.daysLeft))} al giorno. `:'')+planText(P,VA)}
+    const fut=H.k!=='past';
+    lines=`<h4>Entrate</h4>`+(H.k==='past'?L('Arrivate',fm(H.inA)):H.k==='now'?L('Arrivate',fm(H.inA))+L('In arrivo'+est,fm(H.inE),' est'):L('Previste'+est,fm(H.inE),' est'))+L('Totale entrate',`<span style="color:var(--t-in)">${fm(H.inT)}</span>`,' t')+
+      `<h4>Uscite</h4>`+(H.k!=='next'?L(H.k==='past'?'Spese del mese':'Già spese',fm(H.outA))+L('fisse',fm(H.fxPaid),' s')+L('non fisse',fm(H.varSpent),' s')+(H.oneM?L(`straordinarie (da ${fm(ONEOFF)} in su)`,fm(H.oneM),' s'):''):'')+
+      (fut?L((H.k==='now'?'Fisse ancora da pagare':'Spese fisse previste')+est,fm(H.fxE),' est')+L((H.k==='now'?'Non fisse ancora previste':'Spese non fisse, al tuo ritmo')+est,fm(H.varE),' est'):'')+
+      L(`Totale uscite<small>fisse ${pc(H.fx)}% · non fisse ${pc(H.vr)}%${H.oneM?` · straordinarie ${pc(H.oneM)}%`:''}</small>`,`<span style="color:var(--t-out)">${fm(H.outT)}</span>`,' t')}
+  el.innerHTML=`<h3>${title}</h3>${m===cm?`<div class="seg" role="radiogroup" aria-label="Periodo della previsione" style="margin:12px 0">${[['m','Questo mese'],['30','30 giorni'],['90','90 giorni']].map(([v,l])=>`<label><input type="radio" name="prevp" value="${v}"${v===per?' checked':''}><span>${l}</span></label>`).join('')}</div>`:''}
+    <p class="pbl">${bigLab}</p><p style="margin:0">${sgn(big)}</p>${sub?`<p class="note" style="margin:6px 0 4px">${sub}</p>`:''}<div class="plist hplan">${lines}</div>
+    ${m>=cm?`<p class="note" style="margin:12px 0 0">Le voci con <i>stima</i> vengono dalle scadenze qui sotto e da quanto spendi di solito${VA.rough?', con pochi mesi completi di dati: più estratti importi, più è precisa':''}.${stale?` Gli ultimi movimenti importati sono del ${dLab(last)}: importa gli estratti nuovi per un calcolo più preciso.`:''}</p>`:''}`;
   el.querySelectorAll('[name=prevp]').forEach(i=>i.onchange=()=>{try{localStorage.setItem('conti.prev',i.value)}catch(e){}renderForecast()})}
 /* scorri verso sinistra per togliere, come in Mail */
 function swCol(r,p){p=Math.max(0,Math.min(1,p));const b=r.querySelector('.swa button');const h=50-46*p,l=62-4*p;b.style.background=`linear-gradient(90deg,hsl(${Math.min(52,h+16)} 96% ${l+6}%),hsl(${h} 90% ${l}%))`;b.style.color=h>28?'#4a3600':'#fff'}
@@ -1081,7 +1074,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='13 dic 2026, 11:07';
+const APPV='13 dic 2026, 11:18';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
