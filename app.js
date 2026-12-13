@@ -358,11 +358,11 @@ function ricMonth(R,m){const from=m+'-01',to=addM(m,1)+'-01',td=today();const T=
     if(occ.length&&cnt){if(it.tipo==='uscita'){T.dueOut+=due;T.paidOut+=paidC}else{T.dueIn+=due;T.paidIn+=paidC}}
     return{it,occ,due,paidC,st,d,cnt,amb:amb?amb.d:''}});return{items,T}}
 function ricVarBox(R,m,T){const VA=varAvg(R);if(!VA.n)return'';const cm=today().slice(0,7),mon=MNL[+m.slice(5,7)-1].toLowerCase();let src='media di '+usedLab(VA);
-  let head,lines,tot,totLab;
-  if(m===cm){const P=monthPlan(R,VA);if(P.B)src='per il resto del mese conta il tuo budget';head=fm(P.varSpent+P.varRest);const fx=Math.max(0,P.st.out-P.varSpent-P.oneM)+P.outExp;lines=[['Già spese a '+mon,fm(P.varSpent)],[P.B?'Previste ancora (resto del budget)':'Previste ancora',fm(P.varRest),1],...(P.oneM?[['Spese straordinarie già fatte (da '+fm(ONEOFF)+' in su)',fm(P.oneM)]]:[]),['Spese fisse del mese, pagate e da pagare',fm(fx)]];tot=P.st.out+P.outExp+P.varRest;totLab=`Totale uscite previste a ${mon}`}
-  else if(m<cm){const fx=S.tx.filter(t=>t.data.startsWith(m)&&VA.fixed.has(t.id)).reduce((a,t)=>a+ct(t.importo),0),v=Math.max(0,monthStats(m).out-fx-oneOff(m,VA.fixed));head=fm(v);lines=[['Media dei mesi usati per la stima',fm(VA.v)]];tot=monthStats(m).out;totLab=`Uscite di ${mon}`}
-  else{head=fm(VA.v);lines=[];tot=T.dueOut+VA.v;totLab=`Totale uscite previste a ${mon}`}
-  return`<div class="rvar"><div class="rvh"><span class="rgl"><b>Spese non fisse${m<cm?'':' <i class="est">stima</i>'}</b><small>Spesa, ristoranti, trasporti e simili · ${esc(src)}${VA.rough?', storico ancora corto':''}</small></span><b class="rvt">${head}</b></div>
+  let head,hv,lines,tot,totLab;
+  if(m===cm){const P=monthPlan(R,VA);if(P.B)src='per il resto del mese conta il tuo budget';hv=P.varSpent+P.varRest;head=fm(hv);const fx=Math.max(0,P.st.out-P.varSpent-P.oneM)+P.outExp;lines=[['Già spese a '+mon,fm(P.varSpent)],[P.B?'Previste ancora (resto del budget)':'Previste ancora',fm(P.varRest),1],...(P.oneM?[['Spese straordinarie già fatte (da '+fm(ONEOFF)+' in su)',fm(P.oneM)]]:[]),['Spese fisse del mese, pagate e da pagare',fm(fx)]];tot=P.st.out+P.outExp+P.varRest;totLab=`Totale uscite previste a ${mon}`}
+  else if(m<cm){const fx=S.tx.filter(t=>t.data.startsWith(m)&&VA.fixed.has(t.id)).reduce((a,t)=>a+ct(t.importo),0),v=Math.max(0,monthStats(m).out-fx-oneOff(m,VA.fixed));hv=v;head=fm(v);lines=[['Media dei mesi usati per la stima',fm(VA.v)]];tot=monthStats(m).out;totLab=`Uscite di ${mon}`}
+  else{hv=VA.v;head=fm(VA.v);lines=[];tot=T.dueOut+VA.v;totLab=`Totale uscite previste a ${mon}`}
+  return`<div class="rvar"><div class="rvh"><span class="rgl"><b>Spese non fisse${m<cm?'':' <i class="est">stima</i>'}</b><small>Spesa, ristoranti, trasporti e simili · ${esc(src)}${VA.rough?', storico ancora corto':''}</small></span><span class="rvr"><b class="rvt">${head}</b>${tot>0?`<small class="rvp">${Math.round(hv/tot*100)}% delle uscite</small>`:''}</span></div>
     ${lines.map(([a,b,e])=>`<div class="rvl${e?' e':''}"><span>${a}</span><b>${b}</b></div>`).join('')}<div class="rvl tot"><span>${totLab}</span><b>${fm(tot)}</b></div></div>`}
 function renderRic(){const el=$('#ricBox');if(!el)return;if(mode==='demo'||!S.tx.length){el.hidden=true;return}const R=ricAll(),off=ricMatch(ricMan()).filter(it=>!it.on);el.hidden=false;
   const m=cur,{items,T}=ricMonth(R,m),A=accBy(),mon=MNL[+m.slice(5,7)-1].toLowerCase();
@@ -484,7 +484,7 @@ function renderRecur(){const el=$('#recur');if(!el)return;const R=ricAll(),VA=va
   const nNo=(S.ric||[]).filter(r=>r.v==='no').length;
   el.innerHTML=`<p class="note" style="margin:-6px 0 12px">Riconosciute da sole guardando cosa si ripete e ogni quanto. Le voci che non arrivano ogni mese contano in media al mese. Se una voce non è fissa, scorrila verso sinistra per toglierla.</p>
     <div class="fvbar" role="img" aria-label="Spese fisse ${fm(F)} al mese, altre spese ${fm(V)} al mese"><i style="flex:${F||0.0001}"></i><i style="flex:${V||0.0001}"></i></div>
-    <div class="fvleg"><span><i class="dot" style="background:var(--c-out)"></i>Fisse <b>${fm(F)}</b> in media al mese (${pf}%)</span><span><i class="dot" style="background:var(--c-out);opacity:.4"></i>Variabili <b>${fm(V)}</b> in media al mese</span></div>
+    <div class="fvleg"><span><i class="dot" style="background:var(--c-out)"></i>Fisse <b>${fm(F)}</b> in media al mese (${pf}%)</span><span><i class="dot" style="background:var(--c-out);opacity:.4"></i>Variabili <b>${fm(V)}</b> in media al mese (${100-pf}%)</span></div>
     <h4>Spese fisse</h4>${OUT.map(srow).join('')||'<p class="note">Nessuna.</p>'}
     ${IN.length?`<h4>Entrate che si ripetono</h4>${IN.map(srow).join('')}`:''}
     ${nNo?`<p style="margin:10px 0 0"><button type="button" class="link" id="rRes" style="background:none;border:0;padding:0">Rimetti le ${nNo} voci tolte</button></p>`:''}`;
@@ -1079,7 +1079,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='13 dic 2026, 10:39';
+const APPV='13 dic 2026, 10:49';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};

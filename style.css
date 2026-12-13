@@ -390,3 +390,4 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 #analisi{padding-top:0!important}
 .spie>h3{font-size:21px;line-height:1.2}
 @media(min-width:1024px){#aKpi{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+.rvr{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.rvp{color:var(--mute);font-size:12px;white-space:nowrap}
