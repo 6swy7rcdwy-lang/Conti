@@ -942,9 +942,9 @@ function syncRng(){for(const k of['a','r']){const on=(document.querySelector(`[n
 function aRange(){const ds=S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)).sort();return ds.length?[ds[0],ds.at(-1)]:[curRef(),curRef()]}
 function aMonths(){const [lo,hi]=aRange();let cur=aEnd||curRef();if(cur>hi)cur=hi;if(cur<lo)cur=lo;const v=(document.querySelector('[name=aper]:checked')||{}).value||'m';if(v==='c')return rngMonths();if(v==='m')return[cur];if(v==='all'){const ds=S.tx.filter(t=>t.data>=START_).map(t=>t.data.slice(0,7)).sort();if(!ds.length)return[cur];const o=[];for(let m=ds[0];m<=ds.at(-1);m=addM(m,1))o.push(m);return o}const n=+v,o=[];for(let k=n-1;k>=0;k--){const m=addM(cur,-k);if(m>=lo)o.push(m)}if(!o.length)o.push(cur);return o}
 function spendTx(ms,all){const set=new Set(ms);return S.tx.filter(t=>(all||t.data>=START_)&&set.has(t.data.slice(0,7))&&t.tipo==='uscita'&&!internal(t))}
-const showTip=(e,t)=>{const b=$('#tipBox');if(!b)return;if(!t){b.style.display='none';return}b.textContent=t;b.style.display='block';b.style.whiteSpace='normal';b.style.maxWidth=(innerWidth-24)+'px';const w=b.offsetWidth;b.style.left=Math.min(innerWidth-12-w/2,Math.max(12+w/2,e.clientX))+'px';b.style.top=e.clientY+'px'};
+let tipT;const showTip=(e,t)=>{const b=$('#tipBox');if(!b)return;if(!t){b.style.display='none';return}b.textContent=t;b.style.display='block';b.style.whiteSpace='nowrap';b.style.maxWidth=(innerWidth-24)+'px';if(b.scrollWidth>innerWidth-24)b.style.whiteSpace='normal';const w=b.offsetWidth;clearTimeout(tipT);if(e.pointerType&&e.pointerType!=='mouse')tipT=setTimeout(()=>showTip(e,''),2500);b.style.left=Math.min(innerWidth-12-w/2,Math.max(12+w/2,e.clientX))+'px';b.style.top=e.clientY+'px'};
 document.addEventListener('pointermove',e=>{const el=e.target.closest?.('[data-tip]');showTip(e,el?el.dataset.tip:'')});
-document.addEventListener('pointerdown',e=>{const el=e.target.closest?.('[data-tip]');showTip(e,el?el.dataset.tip:'')});
+document.addEventListener('pointerdown',e=>{const el=e.target.closest?.('[data-tip]');showTip(e,el?el.dataset.tip:'')});addEventListener('scroll',()=>showTip({},''),{passive:true,capture:true});
 function pieSvg(parts,tot,center,sub){const R=80,r=54,C=95;let a=-Math.PI/2,o='';const gap=parts.length>1?0.012:0;
   const MINF=parts.length>1?0.022:0,vis=parts.filter(p=>p.v>0),raw=vis.map(p=>p.v/tot),big=raw.filter(f=>f>=MINF).reduce((x,y)=>x+y,0),nSm=raw.filter(f=>f<MINF).length,k=big>0?(1-nSm*MINF)/big:1;
   for(const p of vis){const f=p.v/tot,fd=f<MINF?MINF:f*k;const a2=a+fd*2*Math.PI;if(f>=.999){o+=`<circle cx="${C}" cy="${C}" r="${(R+r)/2}" fill="none" stroke="${p.c}" stroke-width="${R-r}" data-tip="${esc(p.n)}: ${fm(p.v)} (100%)"/>`;break}
@@ -1079,7 +1079,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='12 dic 2026, 14:54';
+const APPV='13 dic 2026, 10:39';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};

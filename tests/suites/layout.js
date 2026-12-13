@@ -27,5 +27,5 @@ module.exports=async t=>{
       const bad=m.gaps.filter(g=>Math.abs(g[3]-16)>1);t.ok(!bad.length,`PC ${W} ${v}: distanze tra riquadri 16 px`+(bad.length?' → '+bad.map(g=>g.join(' ')).join('; '):''));
       t.ok(m.tabs.l===16,`PC ${W} ${v}: pannello laterale a 16 px dal bordo`)}
     await p.goto(t.url+'#spese');await p.waitForTimeout(700);
-    const col=await p.evaluate(()=>{const f=s=>[...document.querySelectorAll(s)].slice(0,3).map(e=>{const b=e.getBoundingClientRect();return Math.round(b.left)+'-'+Math.round(b.right)});return[f('#aKpi .kpi'),f('.agrid>.panel'),document.querySelectorAll('#aKpi .kpi').length]});
-    t.eq(col[0],col[1],`PC ${W} spese: riquadri in alto allineati alle colonne sotto`);t.eq(col[2],3,`PC ${W} spese: 3 riquadri in alto`)}};
+    const col=await p.evaluate(()=>{const f=s=>[...document.querySelectorAll(s)].slice(0,3).map(e=>{const b=e.getBoundingClientRect();return Math.round(b.left)+'-'+Math.round(b.right)});const K=[...document.querySelectorAll('#aKpi .kpi')].map(e=>e.getBoundingClientRect()),P=[document.querySelector('.spie'),...document.querySelectorAll('[data-v=spese] .sec')].map(e=>e.getBoundingClientRect()).filter(b=>b.width);return[[Math.round(K[0].left),Math.round(K.at(-1).right)],P.map(b=>[Math.round(b.left),Math.round(b.right)]),K.length]});
+    t.ok(col[1].every(x=>x[0]===col[0][0]&&x[1]===col[0][1]),`PC ${W} spese: riquadri in alto larghi come la torta e le sezioni sotto`+JSON.stringify(col));t.eq(col[2],3,`PC ${W} spese: 3 riquadri in alto`)}};
