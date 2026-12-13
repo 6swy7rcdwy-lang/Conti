@@ -101,4 +101,12 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
   const vb=await p.evaluate(()=>{const E=T_.ev;const {S}=T_.g();S.tx.push({id:'off1',data:E('today')().slice(0,8)+'01',tipo:'uscita',importo:400,descrizione:'Officina Prova tagliando',categoria:'Manutenzione auto',conto:'X'});T_.ev("cur=today().slice(0,7);renderAll()");const R=E('ricAll')(),VA=E('varAvg')(R),P=E('monthPlan')(R,VA),T=E('ricMonth')(R,E('today')().slice(0,7)).T;const txt=document.querySelector('#planBox')?.innerText||'';const H=E('homePlan')(E('today')().slice(0,7));
     return{txt,H:[H.outT,H.end,H.inT],ok:txt.includes(E('fm')(P.varSpent))&&txt.includes(E('fm')(P.varRest))&&txt.includes(E('fm')(P.st.out+P.outExp+P.varRest)),tot:P.st.out+P.outExp+P.varRest,end:P.end,inc:P.st.inc+P.inExp}});
   t.ok(/Non fisse ancora previste/.test(vb.txt)&&/stima/.test(vb.txt)&&vb.ok,'Home: un solo riquadro con già spese, previste e totale del mese, dallo stesso calcolo della previsione');t.eq(vb.H,[vb.tot,vb.end,vb.inc],'homePlan dà gli stessi totali di monthPlan');
-  t.eq(vb.inc-vb.tot,vb.end,'entrate previste meno totale uscite previste = "chiudi il mese a" della previsione')};
+  t.eq(vb.inc-vb.tot,vb.end,'entrate previste meno totale uscite previste = "chiudi il mese a" della previsione');
+  // 10) una spesa fissa bimestrale pesa solo nei mesi in cui scade, sia in "Come chiudi" sia in Scadenze
+  const bim=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g(),cm=E('today')().slice(0,7),add=E('addM');const ms=[cm,add(cm,1),add(cm,2),add(cm,3)];
+    const before=ms.map(m=>E('homePlan')(m).fxE);S.ric.push({k:'man:bim',v:'man',r:{name:'Acquedotto Prova',tipo:'uscita',amt:12000,vari:false,per:{u:'m',n:2},a0:cm+'-28',end:'',conto:'X',cat:'Bollette',on:true,links:{}}});
+    const after=ms.map(m=>E('homePlan')(m).fxE);T_.ev(`cur='${cm}';renderAll()`);const inList=/Acquedotto Prova/.test(document.querySelector('#ricBox').innerText);
+    T_.ev(`cur='${add(cm,1)}';renderAll()`);const row=document.querySelector('#ricBox .rr[data-rk="man:bim"]');const due1=row?row.classList.contains('off')&&/prossima/.test(row.innerText):null;
+    S.ric=S.ric.filter(x=>x.k!=='man:bim');T_.ev(`cur='${cm}';renderAll()`);return{d:after.map((v,i)=>Math.round(v-before[i])),inList,due1}});
+  t.eq(bim.d,[12000,0,12000,0],'bimestrale da 120 €: conta questo mese, non il prossimo, di nuovo fra due mesi');
+  t.ok(bim.inList&&bim.due1===true,'Scadenze: la bimestrale è nella lista del mese in cui scade e il mese dopo è grigia con «prossima …» '+JSON.stringify([bim.inList,bim.due1]))};
