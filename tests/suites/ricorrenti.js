@@ -114,8 +114,9 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
   const sv=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g();const VA=E('varAvg')(E('ricAll')());const m=VA.use.at(-1);if(!m)return null;
     for(const mm of VA.use)for(let i=0;i<12;i++)S.tx.push({id:'bar'+i+mm,data:mm+'-'+String(i+2).padStart(2,'0'),tipo:'uscita',importo:4.5,descrizione:'Bar Prova '+i,categoria:'Ristoranti',conto:'X'});
     for(let i=0;i<6;i++)S.tx.push({id:'ca'+i,data:m+'-'+String(i+2).padStart(2,'0'),tipo:'uscita',importo:9,descrizione:'Ferramenta Prova '+i,categoria:'Casa',conto:'X'});
-    const a=E('saveTips')();const bar=a.tips.find(x=>x.id==='bar');S.ric.push({k:'tip:bar',v:'no'});const b=E('saveTips')();
+    const a=E('saveTips')('l');const lvT=['l','m','a'].map(l=>E('saveTips')(l).tips.reduce((x,y)=>x+y.v,0));const bar=a.tips.find(x=>x.id==='bar');S.ric.push({k:'tip:bar',v:'no'});const b=E('saveTips')();
     S.tx=S.tx.filter(t=>!/^(bar|ca)\d/.test(t.id));S.ric=S.ric.filter(x=>x.k!=='tip:bar');
-    return{bar:!!bar,v:bar&&bar.v,casa:a.tips.some(x=>x.c==='Casa'),no:b.tips.find(x=>x.id==='bar')?.no,n:VA.use.length}});
+    return{lvT,bar:!!bar,v:bar&&bar.v,casa:a.tips.some(x=>x.c==='Casa'),no:b.tips.find(x=>x.id==='bar')?.no,n:VA.use.length}});
   t.ok(sv&&sv.bar&&sv.v>0&&!sv.casa,'risparmio: le piccole spese al bar diventano un consiglio, la Casa mai '+JSON.stringify(sv));
-  t.ok(sv&&sv.no===true,'risparmio: «Non fa per me» viene ricordato e la voce esce dal totale')};
+  t.ok(sv&&sv.no===true,'risparmio: «Non fa per me» viene ricordato e la voce esce dal totale');
+  t.ok(sv&&sv.lvT[0]<sv.lvT[1]&&sv.lvT[1]<sv.lvT[2],'risparmio: livello Leggero < Medio < Alto '+JSON.stringify(sv&&sv.lvT))};

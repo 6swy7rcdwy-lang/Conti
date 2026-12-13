@@ -398,7 +398,12 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .hplan .pl{padding:6px 0;font-size:14.5px}.hplan .pl b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hplan .pl.s{padding:2px 0 2px 14px;font-size:13px;color:var(--mute)}.hplan .pl.s b{font-weight:500}
 .hplan .pl.t{border-top:1px solid var(--line);margin-top:4px;padding-top:9px;font-weight:600}.hplan .pl.t small{display:block;font-weight:500;font-size:12px;color:var(--mute);margin-top:2px}
-@media(min-width:1024px){.hero>.chartbox{grid-row:span 2}.hero>.planbox{grid-column:2}.hero>.figs{grid-template-rows:auto!important;align-content:start}}
+@media(min-width:1024px){.hero>.planbox{grid-column:1/-1;order:2}.hero>.ricbox{order:3}
+ .hero>.figs{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:1fr 1fr!important;align-content:stretch}
+ .hero>.figs .tile{justify-content:center;padding:20px 24px}.hero>.figs .tile b{font-size:40px}
+ .hero .fig{min-height:340px}
+ .planbox{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);column-gap:48px;align-items:start}.planbox>*{grid-column:1}
+ .planbox>.hplan{grid-column:2;grid-row:1/span 6;margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:32px;align-items:start}.planbox>.hplan h4:first-child{margin-top:0}.planbox>.note:last-child{grid-column:1}}
 .hplan .pl>span{min-width:0}.hplan .pl>b{flex:none}
 /* iPad verticale (701-1023 px): menu largo come i riquadri, 16 px sotto la riga di logo, mese e ingranaggio */
 @media(min-width:701px) and (max-width:1023px){

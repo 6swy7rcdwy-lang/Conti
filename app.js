@@ -447,10 +447,10 @@ function renderForecast(){const el=$('#planBox');if(!el)return;if(mode==='demo'|
   else{title=H.k==='past'?`Com'è andato ${mon}`:`Come chiudi ${mon}`;bigLab=H.k==='past'?'Hai chiuso il mese a':H.k==='now'?'Se va come al solito, chiudi il mese a circa':'Se va come al solito, dovresti chiudere il mese a circa';big=H.end;
     if(H.k==='now'){const P=H.P;sub=(P.big>0&&H.end<0?`Per restare in pari puoi spendere ancora <b>${fm(P.big)}</b>, circa ${fm(Math.round(P.big/P.daysLeft))} al giorno. `:'')+planText(P,VA)}
     const fut=H.k!=='past';
-    lines=`<h4>Entrate</h4>`+(H.k==='past'?L('Arrivate',fm(H.inA)):H.k==='now'?L('Arrivate',fm(H.inA))+L('In arrivo'+est,fm(H.inE),' est'):L('Previste'+est,fm(H.inE),' est'))+L('Totale entrate',`<span style="color:var(--t-in)">${fm(H.inT)}</span>`,' t')+
-      `<h4>Uscite</h4>`+(H.k!=='next'?L(H.k==='past'?'Spese del mese':'Già spese',fm(H.outA))+L('fisse',fm(H.fxPaid),' s')+L('non fisse',fm(H.varSpent),' s')+(H.oneM?L(`straordinarie (da ${fm(ONEOFF)} in su)`,fm(H.oneM),' s'):''):'')+
+    lines=`<div class="hpc"><h4>Entrate</h4>`+(H.k==='past'?L('Arrivate',fm(H.inA)):H.k==='now'?L('Arrivate',fm(H.inA))+L('In arrivo'+est,fm(H.inE),' est'):L('Previste'+est,fm(H.inE),' est'))+L('Totale entrate',`<span style="color:var(--t-in)">${fm(H.inT)}</span>`,' t')+
+      `</div><div class="hpc"><h4>Uscite</h4>`+(H.k!=='next'?L(H.k==='past'?'Spese del mese':'Già spese',fm(H.outA))+L('fisse',fm(H.fxPaid),' s')+L('non fisse',fm(H.varSpent),' s')+(H.oneM?L(`straordinarie (da ${fm(ONEOFF)} in su)`,fm(H.oneM),' s'):''):'')+
       (fut?L((H.k==='now'?'Fisse ancora da pagare':'Spese fisse previste')+est,fm(H.fxE),' est')+L((H.k==='now'?'Non fisse ancora previste':'Spese non fisse, al tuo ritmo')+est,fm(H.varE),' est'):'')+
-      L(`Totale uscite<small>fisse ${pc(H.fx)}% · non fisse ${pc(H.vr)}%${H.oneM?` · straordinarie ${pc(H.oneM)}%`:''}</small>`,`<span style="color:var(--t-out)">${fm(H.outT)}</span>`,' t')}
+      L(`Totale uscite<small>fisse ${pc(H.fx)}% · non fisse ${pc(H.vr)}%${H.oneM?` · straordinarie ${pc(H.oneM)}%`:''}</small>`,`<span style="color:var(--t-out)">${fm(H.outT)}</span>`,' t')+'</div>'}
   el.innerHTML=`<h3>${title}</h3>${m===cm?`<div class="seg" role="radiogroup" aria-label="Periodo della previsione" style="margin:12px 0">${[['m','Questo mese'],['30','30 giorni'],['90','90 giorni']].map(([v,l])=>`<label><input type="radio" name="prevp" value="${v}"${v===per?' checked':''}><span>${l}</span></label>`).join('')}</div>`:''}
     <p class="pbl">${bigLab}</p><p style="margin:0">${sgn(big)}</p>${sub?`<p class="note" style="margin:6px 0 4px">${sub}</p>`:''}<div class="plist hplan">${lines}</div>
     ${m>=cm?`<p class="note" style="margin:12px 0 0">Le voci con <i>stima</i> vengono dalle scadenze qui sotto e da quanto spendi di solito${VA.rough?', con pochi mesi completi di dati: più estratti importi, più è precisa':''}.${stale?` Gli ultimi movimenti importati sono del ${dLab(last)}: importa gli estratti nuovi per un calcolo più preciso.`:''}</p>`:''}`;
@@ -469,34 +469,41 @@ function swipeList(root){if(!root||root._sw)return;root._sw=1;let st=null,justSw
   root.addEventListener('click',e=>{if(Date.now()-justSw<350&&!e.target.closest('.swa')){e.stopPropagation();e.preventDefault();return}if(e.target.closest('.swa'))return;const o=root.querySelector('.sw.open');if(o&&!e.target.closest('.sw.open .swa')){if(!e.target.closest('button')){closeAll(null);e.stopPropagation()}}},true)}
 /* Dove puoi risparmiare: consigli calcolati solo su questo dispositivo, sugli stessi mesi e sulle stesse spese fisse della Home (varAvg). Non toccano mai casa, rate, bollette, tasse, salute e spese una tantum. */
 const TIP_CATS=['Ristoranti','Svago','Shopping','Viaggi','Cura personale','Regali'];
-function saveTips(){const R=ricAll(),VA=varAvg(R),ms=VA.use;if(!ms.length)return{tips:[],ms,VA,inc:0};const n=ms.length,cm=today().slice(0,7);
+const RLV={l:{lab:'Leggero',bar:1/3,bt:'Basta saltarne una su tre.',rN:4,rP:0,ab:1,sh:.1,shMin:8000,sp:0,bo:0},m:{lab:'Medio',bar:1/2,bt:'Basta saltarne una su due.',rN:2,rP:.25,ab:2,sh:.25,shMin:4000,sp:0,bo:0},a:{lab:'Alto',bar:2/3,bt:'Tienine una su tre.',rN:2,rP:.4,ab:9,sh:.4,shMin:2000,sp:.1,bo:.1}};
+const rLevel=()=>{let v='l';try{v=localStorage.getItem('conti.risp')||'l'}catch(e){}return RLV[v]?v:'l'};
+function saveTips(lv){const L=RLV[lv||rLevel()];const R=ricAll(),VA=varAvg(R),ms=VA.use;if(!ms.length)return{tips:[],ms,VA,inc:0};const n=ms.length,cm=today().slice(0,7);
   const T=S.tx.filter(t=>t.tipo==='uscita'&&!internal(t)&&!VA.fixed.has(t.id)&&ct(t.importo)<ONEOFF&&ms.some(m=>t.data.startsWith(m)));
-  const inc=ms.reduce((a,m)=>a+monthStats(m).inc,0)/n,tips=[],r5=v=>Math.max(0,Math.round(v/500)*500);
-  const sm=T.filter(t=>t.categoria==='Ristoranti'&&ct(t.importo)<1500),smN=sm.length/n,smV=sm.reduce((a,t)=>a+ct(t.importo),0)/n;
-  if(smN>=4)tips.push({id:'bar',ic:'☕',c:'Ristoranti',t:'Bar e piccoli pasti',d:`In media ${Math.round(smN)} spese al mese sotto i 15 €, in tutto ${fm(smV)}. Basta saltarne una su tre.`,v:r5(smV/3)});
-  const big=T.filter(t=>t.categoria==='Ristoranti'&&ct(t.importo)>=1500),bN=big.length/n,bV=big.reduce((a,t)=>a+ct(t.importo),0)/n;
-  if(bN>=4)tips.push({id:'rist',ic:'🍽',c:'Ristoranti',t:'Pranzi e cene fuori',d:`In media ${Math.round(bN)} al mese, da circa ${fm(bV/bN)} l'uno. Uno in meno al mese vale:`,v:r5(bV/bN)});
-  const ab=R.filter(it=>it.tipo==='uscita'&&it.cat==='Abbonamenti'),abV=ab.reduce((a,it)=>a+perEq(it),0);
-  if(ab.length>=2){const am=ab.map(perEq).filter(v=>v>=500).sort((a,b)=>a-b);if(am.length)tips.push({id:'abb',ic:'▶',c:'Abbonamenti',t:'Abbonamenti',d:`Ne paghi ${ab.length}, in tutto ${fm(abV)} al mese: ${ab.slice(0,4).map(it=>esc(it.name)).join(', ')}${ab.length>4?'…':''}. Se uno non lo usi più, disdirlo vale circa:`,v:am[Math.floor((am.length-1)/2)]})}
-  const shV=T.filter(t=>['Shopping','Svago'].includes(t.categoria)).reduce((a,t)=>a+ct(t.importo),0)/n;
-  if(shV>=8000)tips.push({id:'shop',ic:'🛍',c:'Shopping',t:'Acquisti e svago',d:`In media ${fm(shV)} al mese, escluse le spese grandi. Aspettare due giorni prima degli acquisti non necessari ne fa risparmiare circa un decimo:`,v:r5(shV/10)});
+  const inc=ms.reduce((a,m)=>a+monthStats(m).inc,0)/n,tips=[],r5=v=>Math.max(0,Math.round(v/500)*500),sum=(A,f)=>A.reduce((a,x)=>a+f(x),0);
+  const sm=T.filter(t=>t.categoria==='Ristoranti'&&ct(t.importo)<1500),smN=sm.length/n,smV=sum(sm,t=>ct(t.importo))/n;
+  if(smN>=4)tips.push({id:'bar',ic:'☕',c:'Ristoranti',t:'Bar e piccoli pasti',d:`In media ${Math.round(smN)} spese al mese sotto i 15 €, in tutto ${fm(smV)}. ${L.bt}`,v:r5(smV*L.bar)});
+  const big=T.filter(t=>t.categoria==='Ristoranti'&&ct(t.importo)>=1500),bN=big.length/n,bV=sum(big,t=>ct(t.importo))/n;
+  if(bN>=L.rN){const v=L.rP?bV*L.rP:bV/bN;tips.push({id:'rist',ic:'🍽',c:'Ristoranti',t:'Pranzi e cene fuori',d:`In media ${Math.round(bN)} al mese, in tutto ${fm(bV)}. ${L.rP?`Uno su ${Math.round(1/L.rP)} cucinato a casa, o un locale più semplice, vale:`:'Uno in meno al mese vale:'}`,v:r5(v)})}
+  const ab=R.filter(it=>it.tipo==='uscita'&&it.cat==='Abbonamenti'),abV=sum(ab,perEq);
+  if(ab.length>=2){const am=ab.map(perEq).filter(v=>v>=500).sort((a,b)=>a-b);if(am.length){const k=Math.min(L.ab,am.length-(L.ab>2?1:0))||1;const v=L.ab===1?am[Math.floor((am.length-1)/2)]:sum(am.slice(0,k),x=>x);
+    tips.push({id:'abb',ic:'▶',c:'Abbonamenti',t:'Abbonamenti',d:`Ne paghi ${ab.length}, in tutto ${fm(abV)} al mese: ${ab.slice(0,4).map(it=>esc(it.name)).join(', ')}${ab.length>4?'…':''}. ${L.ab===1?'Se uno non lo usi più, disdirlo vale circa:':L.ab===2?'Disdire i due che usi meno vale circa:':'Tenere solo quello che usi di più vale circa:'}`,v})}}
+  const shV=sum(T.filter(t=>['Shopping','Svago','Cura personale','Regali'].includes(t.categoria)),t=>ct(t.importo))/n;
+  if(shV>=L.shMin)tips.push({id:'shop',ic:'🛍',c:'Shopping',t:'Acquisti e svago',d:`In media ${fm(shV)} al mese, escluse le spese grandi. ${L.sh<.2?'Aspettare due giorni prima degli acquisti non necessari ne fa risparmiare circa un decimo:':L.sh<.3?'Un tetto mensile e niente acquisti d\'impulso valgono circa un quarto:':'Un budget fisso per lo svago e solo acquisti programmati valgono circa:'}`,v:r5(shV*L.sh)});
+  if(L.sp){const spV=sum(T.filter(t=>t.categoria==='Spesa'),t=>ct(t.importo))/n;if(spV>=15000)tips.push({id:'spesa',ic:'🛒',c:'Spesa',t:'Spesa al supermercato',d:`In media ${fm(spV)} al mese. Lista fissa, offerte e marche del supermercato valgono circa un decimo:`,v:r5(spV*L.sp)})}
+  if(L.bo){const bo=R.filter(it=>it.tipo==='uscita'&&it.cat==='Bollette'),boV=sum(bo,perEq);if(boV>=5000)tips.push({id:'boll',ic:'💡',c:'Bollette',t:'Luce, gas e telefono',d:`Paghi circa ${fm(boV)} al mese di bollette. Confrontare una volta l'anno le offerte (per esempio sul Portale Offerte di ARERA) vale di solito un decimo:`,v:r5(boV*L.bo)})}
   if(n>=3){const last=ms.at(-1),prev=ms.slice(0,-1);for(const c of TIP_CATS){const vOf=m=>T.filter(t=>t.categoria===c&&t.data.startsWith(m)).reduce((a,t)=>a+ct(t.importo),0);const lv=vOf(last),av=prev.reduce((a,m)=>a+vOf(m),0)/prev.length;
     if(av>0&&lv>av*1.3&&lv-av>=3000)tips.push({id:'up:'+c,ic:'↗',c,t:`${c} in crescita`,d:`A ${MNL[+last.slice(5,7)-1].toLowerCase()} ${fm(lv)}, di solito ${fm(av)}: +${Math.round((lv-av)/av*100)}%. Tornare alla tua media vale:`,v:r5(lv-av)})}}
   const st=k=>(S.ric||[]).find(x=>x.k==='tip:'+k);for(const x of tips){const o=st(x.id);x.no=o&&o.v==='no';x.on=o&&o.v==='si'?o.r:null;
-    if(x.on){x.now=S.tx.filter(t=>t.tipo==='uscita'&&!internal(t)&&!VA.fixed.has(t.id)&&ct(t.importo)<ONEOFF&&t.categoria===x.c&&t.data.startsWith(cm)).reduce((a,t)=>a+ct(t.importo),0)}}
+    if(x.on){x.now=S.tx.filter(t=>t.tipo==='uscita'&&!internal(t)&&(!VA.fixed.has(t.id)||x.c==='Bollette')&&ct(t.importo)<ONEOFF&&t.categoria===x.c&&t.data.startsWith(cm)).reduce((a,t)=>a+ct(t.importo),0)}}
   return{tips:tips.filter(x=>x.v>=500),ms,VA,inc}}
 const fe=v=>Math.round(v/100).toLocaleString('it-IT')+' €';
 function renderTips(){const el=$('#tips');if(!el)return;const box=$('#saveBox');if(mode==='demo'||!S.tx.length){box.hidden=true;return}box.hidden=false;
-  const {tips,ms,VA,inc}=saveTips(),act=tips.filter(x=>!x.no),tot=act.reduce((a,x)=>a+x.v,0),mon=MNL[+today().slice(5,7)-1].toLowerCase();
-  $('#tipSum').textContent=tot?`Circa +${fe(tot)} al mese, senza cambiare abitudini`:'Piccoli ritocchi senza cambiare abitudini';
+  const lv=rLevel(),{tips,ms,VA,inc}=saveTips(lv),act=tips.filter(x=>!x.no),tot=act.reduce((a,x)=>a+x.v,0),mon=MNL[+today().slice(5,7)-1].toLowerCase();
+  $('#tipSum').textContent=tot?`Circa +${fe(tot)} al mese · livello ${RLV[lv].lab.toLowerCase()}`:'Piccoli ritocchi senza cambiare abitudini';
   if(!ms.length){el.innerHTML='<p class="empty">Servono almeno due mesi di estratti per darti consigli sulle tue spese.</p>';return}
   const card=x=>`<div class="tip${x.no?' no':''}"><span class="tic">${x.ic}</span><div class="ttx"><b>${esc(x.t)}</b><p>${x.d}</p>${x.on?`<p class="ton">Ci stai provando da ${esc(mLab(x.on.m).toLowerCase())}: a ${mon} finora ${fm(x.now)} in ${esc(x.c)}.</p>`:''}
     <div class="tbt">${x.no?`<button type="button" class="ghost" data-tip="${esc(x.id)}" data-v="">Rimetti</button>`:x.on?`<button type="button" class="ghost" data-tip="${esc(x.id)}" data-v="">Smetti di seguirlo</button>`:`<button type="button" class="tgo" data-tip="${esc(x.id)}" data-v="si">Ci provo</button><button type="button" class="ghost" data-tip="${esc(x.id)}" data-v="no">Non fa per me</button>`}</div></div><span class="tv">−${fe(x.v)}<small>al mese</small></span></div>`;
-  el.innerHTML=(tot?`<p class="pbl" style="margin:0">Senza cambiare le tue abitudini potresti mettere da parte circa</p><p class="pbig" style="color:var(--t-pos);margin:2px 0">+${fe(tot)} al mese</p><p class="note" style="margin:0 0 6px">${inc?`Il ${Math.max(1,Math.round(tot/inc*100))}% delle tue entrate, `:''}${fe(tot*12)} in un anno. Calcolato sulle spese di ${esc(usedLab(VA))}.</p>`:'<p class="note" style="margin:0 0 6px">Per ora non vedo spese di tutti i giorni da ritoccare. Ottimo.</p>')+
+  const seg=`<div class="seg" role="radiogroup" aria-label="Quanto vuoi risparmiare" style="margin:0 0 12px">${Object.entries(RLV).map(([k,o])=>`<label><input type="radio" name="rlv" value="${k}"${k===lv?' checked':''}><span>${o.lab}</span></label>`).join('')}</div>`;
+  el.innerHTML=seg+(tot?`<p class="pbl" style="margin:0">${lv==='l'?'Senza cambiare le tue abitudini':lv==='m'?'Con qualche attenzione in più':'Con un impegno deciso'} potresti mettere da parte circa</p><p class="pbig" style="color:var(--t-pos);margin:2px 0">+${fe(tot)} al mese</p><p class="note" style="margin:0 0 6px">${inc?`Il ${Math.max(1,Math.round(tot/inc*100))}% delle tue entrate, `:''}${fe(tot*12)} in un anno. Calcolato sulle spese di ${esc(usedLab(VA))}.</p>`:'<p class="note" style="margin:0 0 6px">Per ora non vedo spese di tutti i giorni da ritoccare. Ottimo.</p>')+
     `<p class="note tlock">🔒 Calcolato su questo dispositivo: i tuoi movimenti non vengono mandati a nessuno.</p>`+act.map(card).join('')+
     (ms.length<3?`<div class="tip soon"><span class="tic">↗</span><div class="ttx"><b>Spese sopra la tua media</b><p>Con almeno 3 mesi di estratti ti dirò anche quali categorie stanno crescendo rispetto al solito.</p></div></div>`:'')+
     (tips.some(x=>x.no)?`<details class="tnos"><summary>Messi da parte (${tips.filter(x=>x.no).length})</summary>${tips.filter(x=>x.no).map(card).join('')}</details>`:'')+
-    `<p class="note" style="margin:12px 0 0">Non tocco mai mutuo, rate, casa, bollette, tasse, salute e spese una tantum: i consigli riguardano solo le spese di tutti i giorni.</p>`;
+    `<p class="note" style="margin:12px 0 0">Non tocco mai mutuo, rate, casa, tasse, salute e spese una tantum${lv==='a'?'. Al livello Alto guardo anche spesa e bollette':', né le bollette'}.</p>`;
+  el.querySelectorAll('[name=rlv]').forEach(i=>i.onchange=()=>{try{localStorage.setItem('conti.risp',i.value)}catch(e){}renderTips()});
   el.onclick=e=>{const b=e.target.closest('[data-tip]');if(!b)return;const k='tip:'+b.dataset.tip,v=b.dataset.v;S.ric=(S.ric||[]).filter(x=>x.k!==k);if(v==='si')S.ric.push({k,v,r:{m:today().slice(0,7)}});else if(v)S.ric.push({k,v});persist();renderTips()}}
 function renderRecur(){const el=$('#recur');if(!el)return;const R=ricAll(),VA=varAvg(R),td=today();const OUT=R.filter(it=>it.tipo==='uscita'),IN=R.filter(it=>it.tipo==='entrata');
   if(!R.length){el.innerHTML='<p class="empty">Servono almeno due mesi di movimenti per riconoscere abbonamenti, bollette e rate.</p>';return}
@@ -1105,7 +1112,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='13 dic 2026, 11:37';
+const APPV='13 dic 2026, 11:49';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1353,7 +1360,7 @@ window.syncNow=syncNow;window.merge3=merge3;window.mergeFirst=mergeFirst;
 
 /* ---- Copia completa dei dati e cancellazione dell'account ---- */
 async function fullBackup(){const pdf={};for(const d of S.doc){try{const b=await idb.get('pdf:'+d.id);if(b)pdf[d.id]=sb64(b)}catch(e){}}
-  const imp={};for(const k of ['conti.inizio','conti.tema','conti.stile','conti.rng','conti.prev'])try{const v=localStorage.getItem(k);if(v!=null)imp[k]=v}catch(e){}
+  const imp={};for(const k of ['conti.inizio','conti.tema','conti.stile','conti.risp','conti.rng','conti.prev'])try{const v=localStorage.getItem(k);if(v!=null)imp[k]=v}catch(e){}
   const o={app:'Conti',formato:1,esportato:new Date().toISOString(),dati:snap(),pdf,impostazioni:imp};
   return offer('conti-dati-'+today()+'.json',JSON.stringify(o),'application/json')}
 async function restoreBackup(o){const old=S;S={acc:[],tx:[],bud:[],rule:[],doc:[],ric:[],...o.dati};normAll();mode='local';
