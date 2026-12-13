@@ -109,4 +109,13 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
     T_.ev(`cur='${add(cm,1)}';renderAll()`);const row=document.querySelector('#ricBox .rr[data-rk="man:bim"]');const due1=row?row.classList.contains('off')&&/prossima/.test(row.innerText):null;
     S.ric=S.ric.filter(x=>x.k!=='man:bim');T_.ev(`cur='${cm}';renderAll()`);return{d:after.map((v,i)=>Math.round(v-before[i])),inList,due1}});
   t.eq(bim.d,[12000,0,12000,0],'bimestrale da 120 €: conta questo mese, non il prossimo, di nuovo fra due mesi');
-  t.ok(bim.inList&&bim.due1===true,'Scadenze: la bimestrale è nella lista del mese in cui scade e il mese dopo è grigia con «prossima …» '+JSON.stringify([bim.inList,bim.due1]))};
+  t.ok(bim.inList&&bim.due1===true,'Scadenze: la bimestrale è nella lista del mese in cui scade e il mese dopo è grigia con «prossima …» '+JSON.stringify([bim.inList,bim.due1]));
+  // 11) Dove puoi risparmiare: solo spese di tutti i giorni, calcolato sul dispositivo, "Non fa per me" lo toglie dal totale
+  const sv=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g();const VA=E('varAvg')(E('ricAll')());const m=VA.use.at(-1);if(!m)return null;
+    for(const mm of VA.use)for(let i=0;i<12;i++)S.tx.push({id:'bar'+i+mm,data:mm+'-'+String(i+2).padStart(2,'0'),tipo:'uscita',importo:4.5,descrizione:'Bar Prova '+i,categoria:'Ristoranti',conto:'X'});
+    for(let i=0;i<6;i++)S.tx.push({id:'ca'+i,data:m+'-'+String(i+2).padStart(2,'0'),tipo:'uscita',importo:9,descrizione:'Ferramenta Prova '+i,categoria:'Casa',conto:'X'});
+    const a=E('saveTips')();const bar=a.tips.find(x=>x.id==='bar');S.ric.push({k:'tip:bar',v:'no'});const b=E('saveTips')();
+    S.tx=S.tx.filter(t=>!/^(bar|ca)\d/.test(t.id));S.ric=S.ric.filter(x=>x.k!=='tip:bar');
+    return{bar:!!bar,v:bar&&bar.v,casa:a.tips.some(x=>x.c==='Casa'),no:b.tips.find(x=>x.id==='bar')?.no,n:VA.use.length}});
+  t.ok(sv&&sv.bar&&sv.v>0&&!sv.casa,'risparmio: le piccole spese al bar diventano un consiglio, la Casa mai '+JSON.stringify(sv));
+  t.ok(sv&&sv.no===true,'risparmio: «Non fa per me» viene ricordato e la voce esce dal totale')};

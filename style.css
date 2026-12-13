@@ -405,3 +405,11 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
  .top{padding-top:calc(env(safe-area-inset-top) + 16px)!important}
   .tabs{width:auto!important;margin:16px 16px 0!important;justify-content:space-around!important;top:calc(env(safe-area-inset-top) + 10px)!important}
 }
+/* Spese: Dove puoi risparmiare */
+.tip{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--line)}.tip.no{opacity:.6}.tip.soon{opacity:.75}
+.tic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:18px;background:var(--field)}
+.ttx{flex:1;min-width:0}.ttx b{font:600 15.5px Poppins,sans-serif}.ttx p{margin:3px 0 0;font-size:13.5px;color:var(--mute);line-height:1.45}.ttx .ton{color:var(--ink)}
+.tv{flex:none;text-align:right;font:700 17px Poppins,sans-serif;color:var(--t-pos);white-space:nowrap}.tv small{display:block;font:500 11.5px Inter,sans-serif;color:var(--mute)}
+.tbt{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.tbt button{min-height:34px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600}.tbt .tgo{background:color-mix(in srgb,var(--c-in) 14%,transparent);color:var(--acc);border:0}
+.tlock{margin:6px 0 4px!important;font-size:12.5px}.tnos{margin-top:8px}.tnos>summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
+.tbt button{width:auto!important;flex:none!important;margin:0!important}
