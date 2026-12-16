@@ -1,2 +1,2 @@
-try{const t=localStorage.getItem('conti.tema');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t;if(localStorage.getItem('conti.stile')==='tipo')document.documentElement.dataset.style='tipo'}catch(e){};
+try{const t=localStorage.getItem('conti.tema');if(t=='light'||t=='dark')document.documentElement.dataset.theme=t;const st=localStorage.getItem('conti.stile');if(st==='tipo'||st==='soft')document.documentElement.dataset.style=st}catch(e){};
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
