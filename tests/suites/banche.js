@@ -56,7 +56,7 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url+'#aggiungi');
     t.ok(it.every(x=>/^2026-11-\d\d$/.test(x.date)),`${c.nome}: date lette (${it.map(x=>x.date).join(', ')})`);
     if(c.desc)t.ok(it.some(x=>x.desc.includes(c.desc)),`${c.nome}: lettere accentate corrette`);
     for(const [k,cat] of Object.entries(c.cat||{})){const x=it.find(x=>x.desc.toUpperCase().includes(k.toUpperCase()));const got=x&&await p.evaluate(([d,tp])=>T_.ev('classify')(d,tp),[x.desc,x.type==='in'?'entrata':'uscita']);t.ok(got===cat,`${c.nome}: "${k}" → ${cat}${got===cat?'':' (ottenuto '+got+')'}`)}}
-  const old=await p.evaluate(async()=>{try{await T_.ev('sheetParse')(new File([new Uint8Array([0xd0,0xcf,0x11,0xe0])],'vecchio.xls'));return''}catch(e){return e.message}});t.ok(/salvalo come \.xlsx o \.csv/.test(old),'file .xls vecchio: spiega come salvarlo');
+  const old=await p.evaluate(async()=>{try{await T_.ev('sheetParse')(new File([new Uint8Array([0xd0,0xcf,0x11,0xe0])],'vecchio.xls'));return''}catch(e){return e.message}});t.ok(/danneggiato|non è leggibile/.test(old),'file .xls troncato: messaggio chiaro');
   // PDF di banche non ancora tarate: lettura generica con colonne Dare/Avere, con segno, Entrate/Uscite
   const P=[{nome:'PDF con colonne Dare/Avere e saldi',n:4,inc:1650,out:191.5,quadra:true,rows:[[40,60,'BANCA DI PROVA S.p.A.'],[40,75,'Estratto conto corrente al 30/11/2026'],[40,130,'Data'],[95,130,'Valuta'],[150,130,'Descrizione operazioni'],[430,130,'Dare'],[500,130,'Avere'],[40,150,'SALDO INIZIALE'],[500,150,'1.000,00'],
       [40,165,'03/11/2026'],[95,165,'03/11/2026'],[150,165,'PAGAMENTO POS ESSELUNGA MILANO'],[430,165,'23,40'],[40,180,'05/11/2026'],[95,180,'05/11/2026'],[150,180,'BONIFICO DA ACME SRL STIPENDIO'],[500,180,'1.650,00'],

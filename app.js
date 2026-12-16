@@ -356,11 +356,17 @@ function ricGone(it,C,P){if(it.end||it.man||(P||ricPrefs())['fine:'+it.k]==='no'
   if(miss.length>=RIC_GONE_N(it.per.u)){it.gone=it.last;it.end=after}}
 function ricDates(it,from,to){return ricOcc(it,from,to).filter(o=>!o.paid&&o.d>=from&&o.d<to).map(o=>o.d)}
 function isoAdd(iso,days){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10)}
+// spese fisse per natura (rate, mutuo, affitto, bollette, assicurazioni): mai tra le non fisse, anche se non abbinate a una ricorrenza
+const FIXNAT=/\bmutu[oi]\b|\brat[ae]\b|finanziament|prestit[oi]|affitt|locazion|canone|assicura|polizz|condomin|\brc ?auto\b/i;
+const fixNat=t=>t.tipo==='uscita'&&!internal(t)&&ct(t.importo)<ONEOFF*20&&(t.categoria==='Rate e prestiti'||t.categoria==='Bollette'||FIXNAT.test(t.descrizione||''));
 function varAvg(R){const fixed=new Set();for(const it of R)if(it.tipo==='uscita')for(const id of it.ids)fixed.add(id);const cm=today().slice(0,7);
-  const months=[...new Set(S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)))].filter(m=>m<cm).sort();if(!months.length)return{v:0,f:0,n:0,rough:true,fixed,use:[]};
+  const nat=new Set();for(const t of S.tx)if(!fixed.has(t.id)&&fixNat(t)){nat.add(t.id);fixed.add(t.id)}
+  const months=[...new Set(S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)))].filter(m=>m<cm).sort();if(!months.length)return{v:0,f:0,n:0,xf:0,xl:[],nat,rough:true,fixed,use:[]};
   const ref=months.at(-1);let use=months.filter(m=>fullMonth(m,ref)).slice(-6),rough=false;if(!use.length){use=months.slice(-6);rough=true}if(use.length<2)rough=true;
   let v=0,f=0,oo=0;for(const m of use){const fx=S.tx.filter(t=>t.data.startsWith(m)&&fixed.has(t.id)).reduce((s,t)=>s+ct(t.importo),0),o=oneOff(m,fixed);v+=Math.max(0,monthStats(m).out-fx-o);f+=fx;oo+=o}
-  return{v:Math.round(v/use.length),f:Math.round(f/use.length),oo:Math.round(oo/use.length),n:use.length,rough,fixed,use}}
+  const xg={};for(const t of S.tx)if(nat.has(t.id)&&use.some(m=>t.data.startsWith(m))){const k=ricMerch(t.descrizione);(xg[k]||={name:k,cat:t.categoria||'Altro',v:0,n:0}).v+=ct(t.importo);xg[k].n++}
+  const xl=Object.values(xg).map(x=>({...x,v:Math.round(x.v/use.length),n:x.n/use.length})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  return{v:Math.round(v/use.length),f:Math.round(f/use.length),oo:Math.round(oo/use.length),n:use.length,xf:xl.reduce((a,x)=>a+x.v,0),xl,nat,rough,fixed,use}}
 function varCats(VA){const out={},use=VA.use||[],n=use.length;if(!n)return[];
   for(const m of use){const cat=Object.assign({},monthStats(m).cat);for(const t of S.tx){if(!t.data.startsWith(m)||t.tipo!=='uscita'||internal(t))continue;const c=t.categoria||'Altro',v=ct(t.importo);if(VA.fixed.has(t.id)||v>=ONEOFF){if(c in cat)cat[c]-=v;continue}const o=(out[c]||={v:0,n:0,sh:{}});o.n++;const k=merch(t.descrizione)||t.descrizione;o.sh[k]=(o.sh[k]||0)+v}
     for(const c in cat){(out[c]||={v:0,n:0,sh:{}}).v+=cat[c]}}
@@ -375,10 +381,11 @@ function monthBudget(m,fixed){const L=[];for(const t of S.tx){if(!internal(t))co
   return{acc,amt,when,spent,left:amt-spent,name:accBy()[acc]?.nome||''}}
 function monthPlan(R,VA){const td=today(),m=td.slice(0,7),to=addM(m,1)+'-01';const IN=R.filter(it=>it.tipo==='entrata'&&it.sure),OUT=R.filter(it=>it.tipo==='uscita');
   const occ=(L)=>L.flatMap(it=>ricDates(it,m+'-01',to).map(d=>({d,it}))).sort((x,y)=>x.d<y.d?-1:1);const st=monthStats(m),ein=occ(IN),eout=occ(OUT);
-  const inExp=ein.reduce((s,o)=>s+o.it.amt,0),outExp=eout.reduce((s,o)=>s+o.it.amt,0),big=st.inc+inExp-st.out-outExp;
+  const inExp=ein.reduce((s,o)=>s+o.it.amt,0);let outExp=eout.reduce((s,o)=>s+o.it.amt,0);
   const daysLeft=Math.max(1,Math.round((new Date(to+'T12:00:00')-new Date(td+'T12:00:00'))/864e5));
   const fxPaid=S.tx.filter(t=>t.data.startsWith(m)&&VA.fixed.has(t.id)).reduce((s,t)=>s+ct(t.importo),0);const oneM=oneOff(m,VA.fixed),varSpent=Math.max(0,st.out-fxPaid-oneM);const varRest=Math.max(0,VA.v-varSpent);
-  const B=monthBudget(m,VA.fixed);const vr=B?Math.max(0,B.left):varRest;return{m,to,st,ein,eout,inExp,outExp,big,daysLeft,varSpent,varRest:vr,oneM,B,end:big-vr,OUT,mon:MNL[+m.slice(5,7)-1].toLowerCase()}}
+  const natPaid=S.tx.filter(t=>t.data.startsWith(m)&&VA.nat&&VA.nat.has(t.id)).reduce((s,t)=>s+ct(t.importo),0),natRest=Math.max(0,(VA.xf||0)-natPaid);
+  const B=monthBudget(m,VA.fixed);const vr=B?Math.max(0,B.left):varRest;outExp+=natRest;const big=st.inc+inExp-st.out-outExp;return{m,to,st,ein,eout,inExp,outExp,big,daysLeft,varSpent,varRest:vr,oneM,B,end:big-vr,OUT,mon:MNL[+m.slice(5,7)-1].toLowerCase()}}
 const usedLab=VA=>VA.use.length?(VA.use.length===1?mLab(VA.use[0]).split(' ')[0].toLowerCase():MNL[+VA.use[0].slice(5,7)-1].slice(0,3).toLowerCase()+'–'+MNL[+VA.use.at(-1).slice(5,7)-1].slice(0,3).toLowerCase()):'';
 function planText(P,VA){if(P.B){const B=P.B,head=`Il ${dLab(B.when)} hai spostato <b>${fm(B.amt)}</b> su ${esc(B.name)} per le spese di ${P.mon}: finora ne hai usati <b>${fm(B.spent)}</b>`;
     if(B.left<0)return`${head} e li hai superati di <b style="color:var(--t-neg)">${fm(-B.left)}</b>. Così chiudi il mese a <b style="color:var(${P.end>=0?'--t-pos':'--t-neg'})">${P.end>=0?'+':'−'}${fm(Math.abs(P.end))}</b>.`;
@@ -480,7 +487,7 @@ function ricEdit(k){const R=ricAll(),man=ricMatch(ricMan()),it=k?(man.find(x=>x.
 function homePlan(m){const R=ricAll(),VA=varAvg(R),cm=today().slice(0,7);const fxOf=mm=>S.tx.filter(t=>t.data.startsWith(mm)&&VA.fixed.has(t.id)).reduce((a,t)=>a+ct(t.importo),0);let o;
   if(m===cm){const P=monthPlan(R,VA);o={k:'now',P,inA:P.st.inc,inE:P.inExp,outA:P.st.out,fxPaid:Math.max(0,P.st.out-P.varSpent-P.oneM),varSpent:P.varSpent,oneM:P.oneM,fxE:P.outExp,varE:P.varRest,B:P.B}}
   else if(m<cm){const st=monthStats(m),fx=fxOf(m),one=oneOff(m,VA.fixed);o={k:'past',inA:st.inc,inE:0,outA:st.out,fxPaid:Math.min(fx,st.out),varSpent:Math.max(0,st.out-fx-one),oneM:Math.min(one,Math.max(0,st.out-fx)),fxE:0,varE:0}}
-  else{const {T}=ricMonth(R,m);o={k:'next',inA:0,inE:T.dueIn,outA:0,fxPaid:0,varSpent:0,oneM:0,fxE:T.dueOut,varE:VA.n?VA.v:0}}
+  else{const {T}=ricMonth(R,m);o={k:'next',inA:0,inE:T.dueIn,outA:0,fxPaid:0,varSpent:0,oneM:0,fxE:T.dueOut+(VA.xf||0),varE:VA.n?VA.v:0}}
   o.R=R;o.VA=VA;o.m=m;o.inT=o.inA+o.inE;o.outT=o.outA+o.fxE+o.varE;o.end=o.inT-o.outT;o.fx=o.fxPaid+o.fxE;o.vr=o.varSpent+o.varE;return o}
 function renderForecast(){const el=$('#planBox');if(!el)return;if(mode==='demo'||!S.tx.length){el.hidden=true;return}el.hidden=false;
   const m=cur,td=today(),cm=td.slice(0,7),mon=MNL[+m.slice(5,7)-1].toLowerCase();let per='m';try{per=localStorage.getItem('conti.prev')||'m'}catch(e){}if(m!==cm)per='m';
@@ -489,7 +496,7 @@ function renderForecast(){const el=$('#planBox');if(!el)return;if(mode==='demo'|
   const sgn=v=>`<b class="pbig" style="color:var(${v>=0?'--t-pos':'--t-neg'})">${v>=0?'+':'−'}${fm(Math.abs(v))}</b>`;
   let title,bigLab,big,sub='',lines='';
   if(per!=='m'){const days=per==='90'?90:30,to=isoAdd(td,days),occ=(Lx)=>Lx.flatMap(it=>ricDates(it,td,to).map(d=>({d,it})));
-    const inE=occ(R.filter(it=>it.tipo==='entrata'&&it.sure)).reduce((s,o)=>s+o.it.amt,0),fxE=occ(R.filter(it=>it.tipo==='uscita')).reduce((s,o)=>s+o.it.amt,0),vE=Math.round(VA.v*days/30);
+    const inE=occ(R.filter(it=>it.tipo==='entrata'&&it.sure)).reduce((s,o)=>s+o.it.amt,0),fxE=occ(R.filter(it=>it.tipo==='uscita')).reduce((s,o)=>s+o.it.amt,0)+Math.round((VA.xf||0)*days/30),vE=Math.round(VA.v*days/30);
     title=`I prossimi ${days} giorni`;bigLab=`Dovresti ${inE-fxE-vE>=0?'mettere da parte':'andare sotto di'} circa`;big=inE-fxE-vE;
     lines=L('Entrate previste'+est,fm(inE),' est')+L('Spese fisse previste'+est,fm(fxE),' est')+L('Spese non fisse, al tuo ritmo'+est,fm(vE),' est')+L('Totale',`<span style="color:var(${big>=0?'--t-pos':'--t-neg'})">${big>=0?'+':'−'}${fm(Math.abs(big))}</span>`,' t')}
   else{title=H.k==='past'?`Com'è andato ${mon}`:`Come chiudi ${mon}`;bigLab=H.k==='past'?'Hai chiuso il mese a':H.k==='now'?'Se va come al solito, chiudi il mese a circa':'Se va come al solito, dovresti chiudere il mese a circa';big=H.end;
@@ -555,21 +562,23 @@ function renderTips(){const el=$('#tips');if(!el)return;const box=$('#saveBox');
   el.onclick=e=>{const b=e.target.closest('[data-tip]');if(!b)return;const k='tip:'+b.dataset.tip,v=b.dataset.v;S.ric=(S.ric||[]).filter(x=>x.k!==k);if(v==='si')S.ric.push({k,v,r:{m:today().slice(0,7)}});else if(v)S.ric.push({k,v});persist();renderTips()}}
 let rKind='f',rSel='';function renderRecur(){const el=$('#recur');if(!el)return;const RA=ricAll(),VA=varAvg(RA),td=today(),R=RA.filter(it=>!it.gone);const OUT=R.filter(it=>it.tipo==='uscita'),IN=R.filter(it=>it.tipo==='entrata');
   if(!R.length){el.innerHTML='<p class="empty">Servono almeno due mesi di movimenti per riconoscere abbonamenti, bollette e rate.</p>';return}
-  const F=OUT.reduce((s,it)=>s+perEq(it),0),V=VA.v,tot=F+V||1,pf=Math.round(F/tot*100);
+  const XL=VA.xl||[],F=OUT.reduce((s,it)=>s+perEq(it),0)+(VA.xf||0),V=VA.v,tot=F+V||1,pf=Math.round(F/tot*100);
   const next=it=>{const d=ricNext(it,td);return d&&d<isoAdd(td,400)?'prossima '+dLab(d):''};
   const art=d=>[1,8,11].includes(d)?"l'"+d:'il '+d;
   const row=it=>`<div class="rc"><div><b>${esc(it.name)}</b><small>${esc(it.cat||'')} · ${perLab(it)}${next(it)?' · '+next(it):''}</small>${it.sure?'':`<span class="rq">Si ripete ${perLab(it,1)}? <button type="button" class="ghost" data-rsi="${esc(it.k)}">Sì</button><button type="button" class="ghost" data-rno="${esc(it.k)}">No</button></span>`}</div><span class="ra">${fm(it.amt)}${it.per.u==='m'&&it.per.n===1?'':`<small>${fm(perEq(it))} al mese</small>`}</span>${it.sure?`<button type="button" class="ghost rxh" data-rno="${esc(it.k)}" aria-label="Non è fissa: togli ${esc(it.name)}">Togli</button>`:''}</div>`;
   const srow=it=>`<div class="sw"><div class="swa"><button type="button" data-rno="${esc(it.k)}" tabindex="-1">Togli</button></div><div class="swf">${row(it)}</div></div>`;
   const nNo=(S.ric||[]).filter(r=>r.v==='no').length;
   const VC=varCats(VA),nf=rKind==='v',FP=i=>`hsl(${[18,345,300,262,32,325,280,245][i%8]} ${82-(i>>3)*6}% ${62-(i>>3)*10}%)`;
-  const OS=OUT.slice().sort((a,b)=>perEq(b)-perEq(a)),parts=nf?VC.map(x=>({id:x.c,n:x.c,v:x.v,c:colOf(x.c)})):OS.map((it,i)=>({id:it.k,n:it.name,v:perEq(it),c:FP(i)}));
+  const OS=OUT.slice().sort((a,b)=>perEq(b)-perEq(a)),parts=nf?VC.map(x=>({id:x.c,n:x.c,v:x.v,c:colOf(x.c)})):[...OS.map(it=>({id:it.k,n:it.name,v:perEq(it)})),...XL.map(x=>({id:'nat:'+x.name,n:x.name,v:x.v}))].sort((a,b)=>b.v-a.v).map((x,i)=>({...x,c:FP(i)}));
   if(rSel&&!parts.some(x=>x.id===rSel))rSel='';const ptot=parts.reduce((a,x)=>a+x.v,0)||1,sp=parts.find(x=>x.id===rSel);
   const ap=x=>x<0.75?'meno di un pagamento al mese':Math.round(x)===1?'circa un pagamento al mese':`circa ${Math.round(x)} pagamenti al mese`;
   const vrow=x=>`<div class="rc"><div><b>${esc(x.c)}</b><small>${ap(x.n)}${x.sh.length?' · '+x.sh.map(esc).join(', '):''}</small></div><span class="ra">${fm(x.v)}<small>${Math.round(x.v/ptot*100)}% delle non fisse</small></span></div>`;
   const seg=`<div class="seg" role="radiogroup" aria-label="Quali spese" style="margin:0 0 14px"><label><input type="radio" name="rkind" value="f"${nf?'':' checked'}><span>Fisse · ${pf}%</span></label><label><input type="radio" name="rkind" value="v"${nf?' checked':''}><span>Non fisse · ${100-pf}%</span></label></div>`;
   const pie=parts.length?`<div class="pie ${rSel?'sel':''}">${pieSvg(parts,ptot,sp?fm(sp.v):fm(nf?V:F),sp?(sp.n.length>22?sp.n.slice(0,21)+'…':sp.n):(nf?'non fisse al mese':'fisse al mese'),rSel)}<div class="leg">${parts.map(x=>`<button type="button" data-rs="${esc(x.id)}" class="${rSel===x.id?'on':''}"><i class="dot" style="background:${x.c}"></i><span>${esc(x.n)}</span><span class="v">${fm(x.v)}</span><span class="pct">${Math.round(x.v/ptot*100)}%</span></button>`).join('')}</div></div>${rSel?`<button type="button" class="allbtn" data-rs="${esc(rSel)}">${nf?'Mostra tutte le categorie':'Mostra tutte le voci'}</button>`:`<p class="note" style="margin:10px 0 0">${nf?'Tocca una categoria per vedere dove spendi.':'Tocca una voce per vedere il dettaglio.'}</p>`}`:'';
   let body;if(nf){const L=rSel?VC.filter(x=>x.c===rSel):VC;body=`<h4>${rSel?esc(rSel):'Spese non fisse (stima)'}</h4><p class="note" style="margin:0 0 4px">Media al mese di ${esc(usedLab(VA))}${VA.rough?', stima ancora grezza':''}. Le spese una tantum sopra ${fe(ONEOFF)} non contano.</p>`+(L.map(vrow).join('')||'<p class="note">Nessuna.</p>')+(rSel&&L[0]?`<h4>Dove spendi, in media al mese</h4>`+hbars(L[0].shv.slice(0,8),L[0].shv[0]?.v||1,colOf(rSel)):'')}
-  else{const L=rSel?OUT.filter(it=>it.k===rSel):OUT;body=`<h4>${rSel?'Dettaglio':'Spese fisse'}</h4>`+(L.map(srow).join('')||'<p class="note">Nessuna.</p>')}
+  else{const L=rSel?OUT.filter(it=>it.k===rSel):OUT,X=rSel?XL.filter(x=>'nat:'+x.name===rSel):XL;
+    const xrow=x=>`<div class="rc"><div><b>${esc(x.name)}</b><small>${esc(x.cat)} · fissa per natura, scadenza non ancora riconosciuta</small></div><span class="ra">${fm(x.v)}<small>in media al mese</small></span></div>`;
+    body=`<h4>${rSel?'Dettaglio':'Spese fisse'}</h4>`+((L.map(srow).join('')+X.map(xrow).join(''))||'<p class="note">Nessuna.</p>')}
   el.innerHTML=`<p class="note" style="margin:-6px 0 12px">Riconosciute da sole guardando cosa si ripete e ogni quanto. Le voci che non arrivano ogni mese contano in media al mese. Se una voce non è fissa, scorrila verso sinistra per toglierla.</p>
     ${seg}${pie}${body}
     ${IN.length&&!rSel?`<h4>Entrate che si ripetono</h4>${IN.map(srow).join('')}`:''}
@@ -906,7 +915,7 @@ function renderImports(){const opts=j=>S.acc.map(a=>`<option value="${esc(a.id)}
   const cats=[...new Set([...CAT_OUT,...CAT_IN,'Giroconto',...S.tx.map(t=>t.categoria)])].filter(Boolean);
   const A=accBy();const fin=imports.filter(j=>j.done||j.error).length;
   $('#imports').innerHTML=(fin>1?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" data-clear="1" style="min-height:0">Pulisci elenco</button></div>`:'')+imports.map(j=>j.done?`<div class="imp done" data-j="${j.id}"><div class="dh"><span class="ok">✓</span><div style="min-width:0"><b>${esc(A[j.done.acc]?.nome||j.name)}</b><small>${esc(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(j.name)?[j.kind==='carta'?'Estratto carta':'Estratto',j.period].filter(Boolean).join(' · ')||'Estratto conto':j.name)}</small></div></div>
-   <p class="meta" style="margin:8px 0 4px">${j.done.already?(/\.(csv|txt)$/i.test(j.name)?'Questo CSV':'Questo PDF')+' era già stato importato: nessun movimento nuovo'+(j.done.back?'. Il file è tornato nell\'elenco dei documenti':''):`${j.done.n} moviment${j.done.n===1?'o':'i'} importat${j.done.n===1?'o':'i'}`}${j.done.dup&&!j.done.already?` · ${j.done.dup} già presenti, saltati`:''}${j.done.already?'':` · entrate ${fm(j.done.inc)} · uscite ${fm(j.done.out)}`}</p>${j.done.already?'':j.done.chk.st==='ok'?`<p class="chk ok">✓ ${esc(j.done.chk.msg)}</p>`:j.done.chk.st==='ko'?`<p class="chk ko">⚠ ${esc(j.done.chk.msg)}</p>`:`<p class="chk">${/\.(csv|txt)$/i.test(j.name)?'Il CSV non ha totali da confrontare':'Questo PDF non riporta totali da confrontare'}</p>`}
+   <p class="meta" style="margin:8px 0 4px">${j.done.already?(/\.(csv|txt)$/i.test(j.name)?'Questo CSV':/\.xlsx?$/i.test(j.name)?'Questo file Excel':'Questo PDF')+' era già stato importato: nessun movimento nuovo'+(j.done.back?'. Il file è tornato nell\'elenco dei documenti':''):`${j.done.n} moviment${j.done.n===1?'o':'i'} importat${j.done.n===1?'o':'i'}`}${j.done.dup&&!j.done.already?` · ${j.done.dup} già presenti, saltati`:''}${j.done.already?'':` · entrate ${fm(j.done.inc)} · uscite ${fm(j.done.out)}`}</p>${j.done.already?'':j.done.chk.st==='ok'?`<p class="chk ok">✓ ${esc(j.done.chk.msg)}</p>`:j.done.chk.st==='ko'?`<p class="chk ko">⚠ ${esc(j.done.chk.msg)}</p>`:`<p class="chk">${/\.(csv|txt|xlsx?)$/i.test(j.name)?'Il file non ha totali da confrontare':'Questo PDF non riporta totali da confrontare'}</p>`}
    <div class="row" style="margin-top:8px"><button class="ghost" data-det="1">Vedi dettaglio</button>${j.done.already?'':'<button class="ghost" data-undo="1">Annulla import</button>'}</div></div>`:`<div class="imp" data-j="${j.id}"><h3>${esc(j.name)}</h3>`+(j.status?`<p class="meta">${esc(j.status)}</p>`:j.error?`<p class="msg">${esc(j.error)}</p><button data-x="1">Chiudi</button>`:
    `<p class="meta">${esc([j.kind,j.issuer,j.period].filter(Boolean).join(' · '))} · ${j.items.length} movimenti trovati${j.simple?' con la lettura semplice: controlla segni e categorie':''}</p>${j.warn?`<p class="msg">${esc(j.warn)}</p>`:''}${!j.items.length?`<p class="msg">Non ho riconosciuto movimenti in questo file. Premi "Copia il testo letto" e incollalo a chi ti aiuta con l'app, oppure attiva la lettura più precisa in Conti, poi Altre opzioni.</p><div class="row"><button data-copy="1">Copia il testo letto</button><button data-x="1">Scarta</button></div>`:`
    <label style="max-width:22em">Conto<select data-acc="1">${opts(j)}</select></label>
@@ -948,8 +957,87 @@ async function xlsxRows(bytes){const get=await unzipEntries(bytes);const P=x=>ne
       const val=t==='s'?ss[+v]??'':t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):t==='b'?(v==='1'?'VERO':'FALSO'):v;const i=c.getAttribute('r')?colN(c.getAttribute('r')):row.length;row[i]=val}
     rows.push(Array.from(row,x=>x??''))}
   return rows.filter(r=>r.some(x=>String(x).trim()))}
+/* Excel vecchio (.xls). Le banche chiamano ".xls" tre cose diverse: il vero formato binario di Excel 97-2003 (BIFF dentro un contenitore OLE),
+   una pagina HTML con una tabella, oppure un XML "SpreadsheetML". Li riconosco dal contenuto e li leggo tutti qui, senza librerie e senza mandare nulla fuori dal dispositivo. */
+function cfbStream(bytes,names){const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);const bad=()=>{throw new Error('Il file Excel è danneggiato o non è leggibile.')};
+  if(bytes.length<512)bad();const ssz=1<<dv.getUint16(30,true),msz=1<<dv.getUint16(32,true);if(ssz<128||ssz>65536||msz>ssz)bad();
+  const nSec=Math.floor((bytes.length-ssz)/ssz)+1,sec=s=>{const o=(s+1)*ssz;if(s<0||o+ssz>bytes.length+ssz||o>=bytes.length)bad();return bytes.subarray(o,Math.min(o+ssz,bytes.length))};
+  const u32=(b,i)=>new DataView(b.buffer,b.byteOffset,b.byteLength).getUint32(i,true);
+  const difat=[];for(let i=0;i<109;i++)difat.push(dv.getUint32(76+i*4,true));
+  for(let s=dv.getUint32(68,true),n=0;s<0xFFFFFFFA&&n<nSec;n++){const b=sec(s);for(let i=0;i<ssz/4-1;i++)difat.push(u32(b,i*4));s=u32(b,ssz-4)}
+  const fat=[];for(const s of difat){if(s>=0xFFFFFFFA)continue;const b=sec(s);for(let i=0;i<ssz/4;i++)fat.push(u32(b,i*4))}
+  const chain=(s,t)=>{const out=[];while(s<0xFFFFFFFA){if(out.length>t.length)bad();out.push(s);s=t[s];if(s===undefined)bad()}return out};
+  const read=(s,size)=>{const out=new Uint8Array(chain(s,fat).length*ssz);let o=0;for(const c of chain(s,fat)){const b=sec(c);out.set(b,o);o+=ssz}return size==null?out:out.subarray(0,size)};
+  const dir=read(dv.getUint32(48,true)),dd=new DataView(dir.buffer,dir.byteOffset,dir.byteLength),ents=[];
+  for(let o=0;o+128<=dir.length;o+=128){const nl=dd.getUint16(o+64,true);ents.push({name:String.fromCharCode(...new Uint16Array(dir.slice(o,o+Math.max(0,nl-2)).buffer)),type:dir[o+66],start:dd.getUint32(o+116,true),size:dd.getUint32(o+120,true)})}
+  const root=ents.find(e=>e.type===5),cut=dv.getUint32(56,true);
+  const e=ents.find(x=>x.type===2&&names.includes(x.name));if(!e)return null;
+  if(e.size>=cut)return read(e.start,e.size);
+  const mfat=[];if(dv.getUint32(60,true)<0xFFFFFFFA){const m=read(dv.getUint32(60,true));for(let i=0;i+4<=m.length;i+=4)mfat.push(u32(m,i))}
+  const ms=read(root.start,root.size),out=new Uint8Array(chain(e.start,mfat).length*msz);let o=0;for(const c of chain(e.start,mfat)){out.set(ms.subarray(c*msz,c*msz+msz),o);o+=msz}return out.subarray(0,e.size)}
+function biffRows(wb){const dv=new DataView(wb.buffer,wb.byteOffset,wb.byteLength);const recs=[];
+  for(let o=0;o+4<=wb.length;){const t=dv.getUint16(o,true),l=dv.getUint16(o+2,true);recs.push({t,o:o+4,l});o+=4+l}
+  let ver=0x600,d1904=false,cp=new TextDecoder('windows-1252');const sst=[],xf=[],fmts={},sheets=[];let cur=null,inGlobals=false,pendStr=null;
+  const isDateFmt=id=>{if((id>=14&&id<=22)||(id>=45&&id<=47)||(id>=27&&id<=36)||(id>=50&&id<=58))return true;const f=fmts[id];if(!f)return false;const s=f.replace(/"[^"]*"|\[[^\]]*\]|\\./g,'');if(/general|standard/i.test(s))return false;return /[dy]/i.test(s)||/m/i.test(s)&&!/^[#0.,%\s]*$/.test(s)&&!/h|s/i.test(s)};
+  const serial=v=>{const d=new Date(Date.UTC(1899,11,30)+(Math.floor(v)+(d1904?1462:0))*864e5);return isNaN(d)?String(v):p2(d.getUTCDate())+'/'+p2(d.getUTCMonth()+1)+'/'+d.getUTCFullYear()};
+  const num=(x,v)=>isFinite(v)&&isDateFmt(xf[x]??0)&&v>0&&v<200000?serial(v):String(Math.round(v*1e8)/1e8);
+  const rk=r=>{let v;if(r&2)v=r>>2;else{const b=new DataView(new ArrayBuffer(8));b.setUint32(4,r&0xFFFFFFFC,true);v=b.getFloat64(0,true)}return r&1?v/100:v};
+  // stringa Unicode di BIFF8; segs = confini dei record CONTINUE, dove ricompare il byte delle opzioni
+  const ustr=(buf,o,segs,len16=true)=>{const b=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);const cch=len16?b.getUint16(o,true):buf[o];o+=len16?2:1;
+    if(ver<0x600){return{s:cp.decode(buf.subarray(o,o+cch)),o:o+cch}}
+    let fl=buf[o++];let runs=0,ext=0;if(fl&8){runs=b.getUint16(o,true);o+=2}if(fl&4){ext=b.getUint32(o,true);o+=4}
+    let s='',left=cch;while(left>0){const end=segs?(segs.find(x=>x>o)??buf.length):buf.length;const w=fl&1?2:1;const n=Math.min(left,Math.floor((end-o)/w));
+      if(fl&1)for(let i=0;i<n;i++)s+=String.fromCharCode(b.getUint16(o+i*2,true));else for(let i=0;i<n;i++)s+=String.fromCharCode(buf[o+i]);o+=n*w;left-=n;if(left>0){if(o>=buf.length)break;fl=buf[o++]}}
+    return{s,o:o+runs*4+ext}};
+  const sub=r=>wb.subarray(r.o,r.o+r.l),D=r=>new DataView(wb.buffer,wb.byteOffset+r.o,r.l);
+  const set=(r,c,v)=>{if(!cur)return;(cur[r]||(cur[r]=[]))[c]=v};
+  for(let i=0;i<recs.length;i++){const r=recs[i],d=D(r);
+    switch(r.t){
+      case 0x0809:case 0x0409:case 0x0209:case 0x0009:{ver=r.l>=2?d.getUint16(0,true):0x200;const dt=r.l>=4?d.getUint16(2,true):0x10;if(dt===5){inGlobals=true;cur=null}else{inGlobals=false;cur=dt===0x10?[]:null}break}
+      case 0x000A:if(cur)sheets.push(cur);cur=null;break;
+      case 0x002F:if(inGlobals)throw new Error('Il file Excel è protetto da password: aprilo, togli la password e importalo di nuovo.');break;
+      case 0x0042:if(r.l>=2){const c=d.getUint16(0,true);try{cp=new TextDecoder(c===1200?'utf-16le':c===65001?'utf-8':'windows-'+(c===32768||c===367||c===0x8000?1252:c))}catch(e){}}break;
+      case 0x0022:d1904=r.l>=2&&d.getUint16(0,true)===1;break;
+      case 0x00E0:case 0x0043:xf.push(r.l>=4?d.getUint16(2,true):0);break;
+      case 0x041E:case 0x001E:{if(ver>=0x600){fmts[d.getUint16(0,true)]=ustr(sub(r),2).s}else if(r.t===0x041E){fmts[d.getUint16(0,true)]=cp.decode(sub(r).subarray(3,3+sub(r)[2]))}break}
+      case 0x00FC:{const parts=[sub(r)];let j=i+1;while(recs[j]&&recs[j].t===0x003C){parts.push(sub(recs[j]));j++}i=j-1;
+        const buf=new Uint8Array(parts.reduce((a,p)=>a+p.length,0)),segs=[];let o=0;for(const p of parts){if(o)segs.push(o);buf.set(p,o);o+=p.length}
+        const n=new DataView(buf.buffer).getUint32(4,true);o=8;for(let k=0;k<n&&o<buf.length;k++){const x=ustr(buf,o,segs);sst.push(x.s);o=x.o}break}
+      case 0x00FD:set(d.getUint16(0,true),d.getUint16(2,true),sst[d.getUint32(6,true)]??'');break;
+      case 0x0204:case 0x00D6:set(d.getUint16(0,true),d.getUint16(2,true),ustr(sub(r),6).s);break;
+      case 0x0203:set(d.getUint16(0,true),d.getUint16(2,true),num(d.getUint16(4,true),d.getFloat64(6,true)));break;
+      case 0x027E:set(d.getUint16(0,true),d.getUint16(2,true),num(d.getUint16(4,true),rk(d.getUint32(6,true))));break;
+      case 0x00BD:{const row=d.getUint16(0,true),c0=d.getUint16(2,true),n=(r.l-6)/6;for(let k=0;k<n;k++)set(row,c0+k,num(d.getUint16(4+k*6,true),rk(d.getUint32(6+k*6,true))));break}
+      case 0x0205:set(d.getUint16(0,true),d.getUint16(2,true),d.getUint8(7)?'':d.getUint8(6)?'VERO':'FALSO');break;
+      case 0x0006:{const row=d.getUint16(0,true),col=d.getUint16(2,true);if(d.getUint16(12,true)===0xFFFF){const k=d.getUint8(6);if(k===0)pendStr=[row,col];else if(k===1)set(row,col,d.getUint8(8)?'VERO':'FALSO')}else set(row,col,num(d.getUint16(4,true),d.getFloat64(6,true)));break}
+      case 0x0207:if(pendStr){set(pendStr[0],pendStr[1],ver>=0x600?ustr(sub(r),0).s:cp.decode(sub(r).subarray(2,2+d.getUint16(0,true))));pendStr=null}break;
+    }}
+  if(cur)sheets.push(cur);
+  const sh=sheets.find(s=>s.some(r=>r&&r.some(x=>String(x??'').trim())));if(!sh)throw new Error('Nel file Excel non trovo il foglio dei movimenti.');
+  return Array.from(sh,r=>Array.from(r||[],x=>x??'')).filter(r=>r.some(x=>String(x).trim()))}
+function htmlRows(txt){const doc=new DOMParser().parseFromString(txt,'text/html');const rows=[];
+  for(const tb of doc.querySelectorAll('table')){if(tb.querySelector('table'))continue;
+    for(const tr of tb.rows){const row=[];for(const c of tr.cells){row.push(c.textContent.replace(/ /g,' ').replace(/\s+/g,' ').trim());for(let k=1;k<Math.min(+c.colSpan||1,50);k++)row.push('')}if(row.some(x=>x))rows.push(row)}}
+  return rows}
+function xmlRows(txt){const doc=new DOMParser().parseFromString(txt,'application/xml');if(doc.getElementsByTagName('parsererror').length)throw new Error('Il file Excel non è leggibile.');
+  const SS='urn:schemas-microsoft-com:office:spreadsheet';const ws=[...doc.getElementsByTagNameNS('*','Worksheet')];const rows=[];
+  for(const w of ws.length?ws:[doc]){let y=0;for(const r of w.getElementsByTagNameNS('*','Row')){const ri=+(r.getAttributeNS(SS,'Index')||r.getAttribute('ss:Index')||0);if(ri)y=ri-1;const row=[];let x=0;
+      for(const c of r.getElementsByTagNameNS('*','Cell')){const ci=+(c.getAttributeNS(SS,'Index')||c.getAttribute('ss:Index')||0);if(ci)x=ci-1;const dEl=c.getElementsByTagNameNS('*','Data')[0];
+        let v=dEl?dEl.textContent.trim():'';const ty=dEl&&(dEl.getAttributeNS(SS,'Type')||dEl.getAttribute('ss:Type'));if(ty==='DateTime')v=v.slice(0,10);row[x]=v;x+=1+(+(c.getAttributeNS(SS,'MergeAcross')||c.getAttribute('ss:MergeAcross')||0))}
+      rows[y]=Array.from(row,v=>v??'');y++}
+    if(rows.some(r=>r&&r.some(x=>x)))break}
+  return Array.from(rows,r=>r||[]).filter(r=>r.some(x=>String(x).trim()))}
+const decodeText=buf=>{if(buf[0]===0xFF&&buf[1]===0xFE)return new TextDecoder('utf-16le').decode(buf);if(buf[0]===0xFE&&buf[1]===0xFF)return new TextDecoder('utf-16be').decode(buf);
+  let t=new TextDecoder('utf-8').decode(buf);if(t.includes('�'))t=new TextDecoder('windows-1252').decode(buf);return t.replace(/^﻿/,'')};
+async function xlsParse(bytes,fname){
+  if(bytes[0]===0xD0&&bytes[1]===0xCF&&bytes[2]===0x11&&bytes[3]===0xE0){const wb=cfbStream(bytes,['Workbook','Book','WORKBOOK','BOOK']);if(!wb)throw new Error('Nel file Excel non trovo il foglio dei movimenti.');return rowsParse(biffRows(wb),fname)}
+  if(bytes[0]===0x50&&bytes[1]===0x4B)return rowsParse(await xlsxRows(bytes),fname);
+  const txt=decodeText(bytes),t0=txt.slice(0,4000);
+  if(/<\?xml|<Workbook|urn:schemas-microsoft-com:office:spreadsheet/i.test(t0)&&/<(ss:)?Row[\s>]/.test(txt)&&!/<html/i.test(t0))return rowsParse(xmlRows(txt),fname);
+  if(/<(table|tr|html)[\s>]/i.test(txt))return rowsParse(htmlRows(txt),fname);
+  return csvParse(txt,fname)}
 async function sheetParse(f){const nm=f.name.toLowerCase();
-  if(/\.xls$/.test(nm))throw new Error('I file .xls del vecchio Excel non si leggono: aprilo e salvalo come .xlsx o .csv, poi importalo.');
+  if(/\.xls$/.test(nm))return xlsParse(new Uint8Array(await f.arrayBuffer()),f.name);
   if(/\.xlsx$/.test(nm))return rowsParse(await xlsxRows(new Uint8Array(await f.arrayBuffer())),f.name);
   const buf=new Uint8Array(await f.arrayBuffer());let txt=new TextDecoder('utf-8').decode(buf);if(txt.includes('\uFFFD'))txt=new TextDecoder('windows-1252').decode(buf);return csvParse(txt,f.name)}
 function csvParse(txt,fname){txt=txt.replace(/^﻿/,'');const first=txt.split(/\r?\n/).find(l=>/data|date/i.test(l))||txt.split('\n')[0];
@@ -961,32 +1049,35 @@ function rowsParse(rows,fname){rows=rows.map(r=>r.map(x=>String(x??'')));
   const hi=rows.findIndex(r=>{const h=low(r);return h.some(x=>/^(data|date|started date|completed date|data operazione|data contabile|data valuta|data registrazione|giorno)/.test(x))&&h.some(x=>/importo|amount|ammontare|entrate|uscite|dare|avere|addebit|accredit|debit|credit|movimento/.test(x))});
   if(hi<0)throw new Error('Non trovo le colonne con data e importo. Servono almeno una colonna "Data" e una "Importo" (o "Entrate" e "Uscite").');
   const h=low(rows[hi]);const col=(...re)=>{for(const r of re){const i=h.findIndex(x=>r.test(x));if(i>=0)return i}return -1};
-  const iD=col(/^data (operazione|contabile|registrazione)/,/^started date/,/^completed date/,/^data$/,/^date$/,/^data/,/date/,/giorno/);
+  const cardL=h.some(x=>/^data acquisto/.test(x))&&h.some(x=>/^importo.*eur/.test(x));
+  const iD=cardL?col(/^data acquisto/):col(/^data (operazione|contabile|registrazione)/,/^started date/,/^completed date/,/^data$/,/^date$/,/^data/,/date/,/giorno/);
   const iDe=col(/^descrizione( operazione)?$/,/^description$/,/causale|descr|dettagl|operazione|beneficiar|esercente|merchant|controparte|narrative|memo|note/);
   const iPy=col(/payee|beneficiar|controparte|counterparty|ordinante|esercente|merchant|^nome$|^name$|^partner/),iRf=col(/payment reference|riferimento|^reference$|descrizione.?(completa|estesa)|causale|^memo$|^note$|^dettagli/),iTx=col(/transaction type|tipo (operazione|transazione|movimento)|tipologia/);
   const both=x=>/addebit.*accredit|accredit.*addebit|dare.*avere|avere.*dare|entrate.*uscite|uscite.*entrate/.test(x);
   const colN=(...re)=>{for(const r of re){const i=h.findIndex(x=>r.test(x)&&!both(x));if(i>=0)return i}return -1};
   const iIn=colN(/^entrate/,/^avere/,/accredit/,/^credit/,/importo entrate/,/^in$/);
   const iOut=colN(/^uscite/,/^dare/,/addebit/,/^debit/,/importo uscite/,/^out$/);
-  const iA=col(/^importo$/,/^amount$/,/^ammontare$/,/importo/,/amount/,/movimento/,{test:both});
+  const iA=col(/^importo.*\beur/,/^importo$/,/^amount$/,/^ammontare$/,/importo/,/amount/,/movimento/,{test:both});
   const iFee=col(/^fee$/,/commission/);const iSt=col(/^state$/,/^stato$/);const iT=col(/^tipo$/,/^type$/,/segno/);const iCo=col(/^conto$/,/^account$/,/^product$/);const iCat=col(/^categoria$/,/^category$/);
   if(iD<0||(iA<0&&iIn<0&&iOut<0))throw new Error('Non trovo le colonne con data e importo.');
   const hay=(fname.replace(/[_.-]+/g,' ')+' '+rows.slice(0,hi+1).flat().join(' ')).toLowerCase();
   let issuer=(CSV_BANKS.find(([k])=>new RegExp('(^|[^a-z])'+k+'([^a-z]|$)').test(hay))||[])[1]||'';
   if(!issuer&&h.includes('started date')&&h.includes('product'))issuer='Revolut';
   const items=[];
-  for(const r of rows.slice(hi+1)){const data=csvDate(r[iD]);if(!data)continue;if(iSt>=0&&/revert|declin|pending|annullat|rifiutat/i.test(r[iSt]||''))continue;
+  for(const r of rows.slice(hi+1)){const t1=r.map(x=>String(x).trim()).filter(Boolean);if(t1.length&&t1.length<=2&&/^(lista |elenco )?(autorizzazion|movimenti (non contabilizzati|in attesa))/i.test(t1[0]))break;
+    const data=csvDate(r[iD]);if(!data)continue;if(iSt>=0&&/revert|declin|pending|annullat|rifiutat/i.test(r[iSt]||''))continue;
     let v;if(iIn>=0||iOut>=0){const a=iIn>=0?Math.abs(csvAmt(r[iIn])||0):0,b=iOut>=0?Math.abs(csvAmt(r[iOut])||0):0;v=a-b;if(!a&&!b&&iA>=0)v=csvAmt(r[iA])}else v=csvAmt(r[iA]);
     if(!isFinite(v)||!v)continue;if(iT>=0&&/^(d|dare|addebito|uscita|debit|-)$/i.test(String(r[iT]).trim()))v=-Math.abs(v);if(iT>=0&&/^(a|avere|accredito|entrata|credit|\+)$/i.test(String(r[iT]).trim()))v=Math.abs(v);
-    const fee=iFee>=0?Math.abs(csvAmt(r[iFee])||0):0;let desc='';for(const ix of [iPy,iDe,iRf]){if(ix<0)continue;const x=String(r[ix]||'').replace(/\s+/g,' ').trim();if(!x)continue;const dl=desc.toLowerCase(),xl=x.toLowerCase();if(dl.includes(xl))continue;desc=xl.includes(dl)&&dl?x:(desc?desc+' ':'')+x}
+    let fee=iFee>=0?Math.abs(csvAmt(r[iFee])||0):0;if(cardL&&fee){v=v<0?v-fee:v+fee;fee=0}let desc='';for(const ix of [iPy,iDe,iRf]){if(ix<0)continue;const x=String(r[ix]||'').replace(/\s+/g,' ').trim();if(!x)continue;const dl=desc.toLowerCase(),xl=x.toLowerCase();if(dl.includes(xl))continue;desc=xl.includes(dl)&&dl?x:(desc?desc+' ':'')+x}
     if(iTx>=0){const ty=String(r[iTx]||'').trim();if(/refund|rimbors|storno|reso|transfer|bonific|ricarica|top.?up|withdraw|prelievo|direct debit|addebito diretto|sdd/i.test(ty)&&!desc.toLowerCase().includes(ty.toLowerCase()))desc+=(desc?' · ':'')+ty}
     desc=desc.slice(0,140)||'Movimento';
     items.push({date:data,desc,type:v>0?'in':'out',amount:Math.abs(v),category:iCat>=0?String(r[iCat]||'').trim():''});
     if(fee)items.push({date:data,desc:'Commissione '+desc.slice(0,60),type:'out',amount:fee,category:'Tasse'})}
+  const iHo=col(/^titolare$/,/^intestatario$/,/^cardholder$/);const hos=iHo>=0?[...new Set(rows.slice(hi+1).map(r=>String(r[iHo]||'').replace(/\s+/g,' ').trim()).filter(Boolean))]:[];
   const accN=iCo>=0?[...new Set(rows.slice(hi+1).map(r=>String(r[iCo]||'').trim()).filter(Boolean))]:[];
-  const hint=issuer||(accN.length===1&&!/^current|^savings$/i.test(accN[0])?accN[0]:'')||fname.replace(/\.(csv|txt|xlsx)$/i,'').replace(/[_-]+/g,' ').replace(/\b\d[\d ]*\b/g,'').replace(/\b(movimenti|estratto|conto|export|lista|elenco|transazioni|transactions|statement)\b/gi,'').replace(/[<>"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
+  const hint=issuer||(accN.length===1&&!/^current|^savings$/i.test(accN[0])?accN[0]:'')||fname.replace(/\.(csv|txt|xlsx?)$/i,'').replace(/[_-]+/g,' ').replace(/\b\d[\d ]*\b/g,'').replace(/\b(movimenti|estratto|conto|export|lista|elenco|transazioni|transactions|statement)\b/gi,'').replace(/[<>"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
   const ds=items.map(x=>x.date).sort();
-  return{kind:/carta|card/i.test(hay)?'carta':'csv',issuer,period:ds.length?dLab(ds[0])+' – '+dLab(ds.at(-1)):'',account_hint:hint||'Conto importato',items}}
+  return{kind:cardL||/carta|card/i.test(hay)?'carta':'csv',issuer,period:ds.length?dLab(ds[0])+' – '+dLab(ds.at(-1)):'',account_hint:cardL&&!issuer?'Carta di credito':hint||'Conto importato',...(hos.length===1&&/^[a-zà-ù' ]{5,60}$/i.test(hos[0])?{holder:hos[0]}:{}),items}}
 async function openJson(files){const N={acc:[],tx:[],bud:[],rule:[],doc:[]};let ok=0;for(const f of files){const k=Object.keys(FILES).find(k=>f.name.toLowerCase().startsWith(FILES[k][0].replace('.json','')));if(!k)continue;try{N[k]=readList(await f.text(),k);ok++}catch(e){toast(f.name+': '+e.message)}}
   if(!ok)return toast('Nessun file riconosciuto: usa conti.json, movimenti.json, budget.json, regole.json, documenti.json');S=N;normAll();mode='local';dirty=false;persist();if(dirH)for(const k in FILES)writeFile(k);renderAll();toast(`Aperti ${ok} file`)}
 const mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1173,7 +1264,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='16 dic 2026, 19:20';
+const APPV='16 dic 2026, 19:35';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
