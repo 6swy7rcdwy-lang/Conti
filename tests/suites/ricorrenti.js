@@ -168,4 +168,18 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
     for(let k=8;k>=3;k--)tx(M(k),'05',150,'Addebito rata finanziamento Auto Prova','Rate e prestiti');   // 2 saltate: resta
     for(let k=8;k>=4;k--)tx(M(k),'06',80,'Addebito rata prestito Divano Prova','Rate e prestiti');      // 3 saltate: finita
     const R=E('ricDetect')(true),f=n=>R.find(x=>new RegExp(n,'i').test(x.name));const a=R.find(x=>x.amt===15000),d=R.find(x=>x.amt===8000);return{auto:!!a?.gone,div:!!d?.gone,n:[!!a,!!d]}});
-  t.eq(lo,{auto:false,div:true,n:[true,true]},'rate e finanziamenti: 2 scadenze saltate non bastano, con 3 la voce si chiude')};
+  t.eq(lo,{auto:false,div:true,n:[true,true]},'rate e finanziamenti: 2 scadenze saltate non bastano, con 3 la voce si chiude');
+  // un abbonamento noto (Sky, Netflix…) è fisso già dal primo pagamento, senza «Si ripete?»; un negozio qualsiasi no
+  const sk=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g(),cm=E('today')().slice(0,7),add=E('addM');S.tx.length=0;S.ric.length=0;S.acc.length=0;S.acc.push({id:'S',nome:'Banca Sky',tipo:'corrente'});let i=0;
+    const tx=(m,d,imp,desc,tipo)=>{tipo=tipo||'uscita';S.tx.push({id:'sk'+(++i),data:m+'-'+d,tipo,importo:imp,descrizione:desc,categoria:E('guessCat')(desc,tipo),conto:'S'})};
+    tx(add(cm,-1),'03',29.9,'Sky Pagamento Canoni Sca, Www.sky.it');tx(add(cm,-1),'05',18,'Pagamento POS Ferramenta Rossi');tx(add(cm,-1),'08',7.99,'Paramount+ abbonamento mensile');
+    const R=E('ricAll')(),f=n=>R.find(x=>new RegExp(n,'i').test(x.name));return{sky:f('sky')?.sure,cat:f('sky')?.cat,par:f('paramount')?.sure,fer:f('ferramenta')?.sure||false}});
+  t.eq(sk,{sky:true,cat:'Abbonamenti',par:true,fer:false},'Sky e Paramount+ sono fissi dal primo pagamento, la ferramenta no');
+  // «Delle entrate» nel mese in corso conta anche le entrate previste (come la Home), non solo quelle già arrivate
+  const kp=await p.evaluate(async()=>{const E=T_.ev,{S}=T_.g(),cm=E('today')().slice(0,7),add=E('addM');S.tx.length=0;S.ric.length=0;S.acc.length=0;S.acc.push({id:'K',nome:'Banca KPI',tipo:'corrente'});let i=0;
+    const tx=(m,d,imp,desc,tipo,cat)=>S.tx.push({id:'kp'+(++i),data:m+'-'+d,tipo,importo:imp,descrizione:desc,categoria:cat,conto:'K'});
+    for(let k=3;k>=1;k--){tx(add(cm,-k),'27',2000,'Accredito stipendio ACME','entrata','Stipendio');tx(add(cm,-k),'10',300,'Pagamento POS Supermercato','uscita','Spesa')}
+    tx(cm,'01',500,'Pagamento POS Supermercato','uscita','Spesa');E("cur=today().slice(0,7);renderAll()");location.hash='#spese';await new Promise(r=>setTimeout(r,400));
+    return[...document.querySelectorAll('#aKpi .kpi')].map(k=>k.innerText.replace(/\s+/g,' ').trim()).join(' | ')});
+  t.ok(/Delle entrate 25% ?stima/i.test(kp),'mese in corso: «Delle entrate» con stima = 500 € su 2000 € di stipendio previsto ('+kp+')')};
+

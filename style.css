@@ -418,3 +418,4 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .tbt{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.tbt button{min-height:34px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600}.tbt .tgo{background:color-mix(in srgb,var(--c-in) 14%,transparent);color:var(--acc);border:0}
 .tlock{margin:6px 0 4px!important;font-size:12.5px}.tnos{margin-top:8px}.tnos>summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
 .tbt button{width:auto!important;flex:none!important;margin:0!important}
+.kpi b .est{white-space:nowrap;font:500 11px Inter,sans-serif;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,currentColor 10%,transparent);margin-left:6px;opacity:.8;vertical-align:5px;letter-spacing:0}
