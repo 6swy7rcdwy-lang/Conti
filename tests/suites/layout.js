@@ -11,7 +11,7 @@ const MISURA=()=>{const v=document.querySelector('.view:not([hidden])');
     if(o.t>=a.b&&o.l<a.r&&o.r>a.l&&o.t-a.b<40&&![...R,...notes].some(m=>m!==a&&m!==o&&m.t>=a.b&&m.b<=o.t&&m.l<a.r&&m.r>a.l))gaps.push(['vert.',a.c,o.c,o.t-a.b])}
   const tabs=document.querySelector('.tabs').getBoundingClientRect();
   return{L:Math.min(...R.map(x=>x.l)),R:innerWidth-Math.max(...R.map(x=>x.r)),gaps,tabs:{l:Math.round(tabs.left),r:Math.round(innerWidth-tabs.right),t:Math.round(tabs.top),b:Math.round(innerHeight-tabs.bottom)}}};
-const run=async(T,ST)=>{const X=ST?' · stile '+ST:'';const W8=ST==='soft'?1100:700;const t=Object.assign(Object.create(T),{ok:(c,m)=>T.ok(c,m+X),eq:(a,b,m)=>T.eq(a,b,m+X)});
+const run=async(T,ST)=>{const X=ST?' · stile '+ST:'';const W8=1100;const t=Object.assign(Object.create(T),{ok:(c,m)=>T.ok(c,m+X),eq:(a,b,m)=>T.eq(a,b,m+X)});
   const st=async p=>{if(ST){await p.evaluate((s)=>{localStorage.setItem('conti.stile',s);document.querySelector(`[name=stile][value=${s}]`).click()},ST);await p.waitForTimeout(300);t.ok(await p.evaluate(s=>document.documentElement.dataset.style===s,ST),'lo stile scelto si applica')}};
   const seed=async p=>{await p.goto(t.url+'#aggiungi');await p.waitForTimeout(1200);for(const f of ['fineco_movimenti.csv','n26-csv-transactions.csv']){await p.setInputFiles('#pdfIn',path.join(t.dati,f));await p.waitForTimeout(1500)}};
   for(const W of [390,430]){const p=await t.page({viewport:{width:W,height:900},isMobile:true,hasTouch:true});await seed(p);await st(p);

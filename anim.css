@@ -1,0 +1,37 @@
+/* Animazioni comuni a tutti gli stili (Classico, Tipografico, Soft). Lo stile Soft aggiunge le sue in soft.css.
+   Chi ha chiesto meno movimento nelle impostazioni del telefono non le vede. */
+@media (prefers-reduced-motion:no-preference){
+/* I riquadri entrano dal basso quando cambi pagina */
+.view:not([hidden]) :is(.hero>*,.figs>*,.wrap>.panel,.wrap>details,.kpis>*,.agrid>*,.risp>*,.wrap>.chartbox,.wrap>.xtw){animation:an-in .6s cubic-bezier(.22,1,.36,1) both}
+.view:not([hidden]) .figs>*:nth-child(2),.view:not([hidden]) .kpis>*:nth-child(2){animation-delay:.06s}
+.view:not([hidden]) .figs>*:nth-child(3),.view:not([hidden]) .kpis>*:nth-child(3){animation-delay:.12s}
+@keyframes an-in{from{opacity:0;transform:translateY(14px)}}
+/* Grafico: le colonne salgono; torta e anelli si aprono; barre che si riempiono */
+#chart path[data-tip]{transform-box:fill-box;transform-origin:bottom;animation:an-rise 1.1s cubic-bezier(.22,1,.36,1) both}
+#chart path[data-tip]:nth-of-type(2n){animation-delay:.08s}
+@keyframes an-rise{from{transform:scaleY(0)}}
+.pie svg,.ring{animation:an-pop .9s cubic-bezier(.34,1.4,.64,1) both}
+@keyframes an-pop{from{transform:rotate(-90deg) scale(.82);opacity:0}}
+.bar i,.fvbar i,#share i{transform-origin:left;animation:an-grow 1.2s cubic-bezier(.22,1,.36,1) both}
+@keyframes an-grow{from{transform:scaleX(0)}}
+/* Al tocco i pulsanti si schiacciano un poco */
+button,.gear,.obtn,.chip{transition:transform .2s ease,box-shadow .2s ease,background .25s ease,color .25s}
+:is(button,.gear,.obtn,.chip):active{transform:scale(.96)}
+.seg span{transition:background .3s ease,color .3s,box-shadow .3s ease}
+/* Menu: la voce scelta si illumina e l'icona fa un piccolo salto */
+.tabs a{transition:background .35s ease,color .3s,box-shadow .35s ease}
+.tabs a svg{transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
+.tabs a.on svg{transform:translateY(-1px) scale(1.1)}
+.tabs a.on{animation:an-tab .45s cubic-bezier(.34,1.56,.64,1)}
+@keyframes an-tab{from{transform:scale(.9)}}
+/* Cifra grande del mese: compare morbida */
+:is(.rhero .big,.pbig,.tile.wide b){animation:an-fade .8s .15s ease both}
+@keyframes an-fade{from{opacity:0;transform:translateY(6px)}}
+/* Tipografico: niente riquadri, quindi solo dissolvenza; il punto magenta del menu "rimbalza" */
+:root[data-style=tipo] .view:not([hidden]) :is(.hero>*,.figs>*,.wrap>.panel,.wrap>details,.kpis>*,.agrid>*,.risp>*,.wrap>.chartbox,.wrap>.xtw){animation-name:an-tipo}
+@keyframes an-tipo{from{opacity:0;transform:translateY(6px)}}
+:root[data-style=tipo] .tabs a.on{animation:none}
+:root[data-style=tipo] .tabs a.on::before{animation:an-dot .5s cubic-bezier(.34,1.8,.64,1) both}
+@keyframes an-dot{from{transform:scale(0)}}
+:root[data-style=tipo] .tabs a.on svg{transform:none}
+}
