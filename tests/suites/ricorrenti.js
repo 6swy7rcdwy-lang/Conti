@@ -119,4 +119,33 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
     return{lvT,bar:!!bar,v:bar&&bar.v,casa:a.tips.some(x=>x.c==='Casa'),no:b.tips.find(x=>x.id==='bar')?.no,n:VA.use.length}});
   t.ok(sv&&sv.bar&&sv.v>0&&!sv.casa,'risparmio: le piccole spese al bar diventano un consiglio, la Casa mai '+JSON.stringify(sv));
   t.ok(sv&&sv.no===true,'risparmio: «Non fa per me» viene ricordato e la voce esce dal totale');
-  t.ok(sv&&sv.lvT[0]<sv.lvT[1]&&sv.lvT[1]<sv.lvT[2],'risparmio: livello Leggero < Medio < Alto '+JSON.stringify(sv&&sv.lvT))};
+  t.ok(sv&&sv.lvT[0]<sv.lvT[1]&&sv.lvT[1]<sv.lvT[2],'risparmio: livello Leggero < Medio < Alto '+JSON.stringify(sv&&sv.lvT));
+  // 12) ricorrenze finite: 2 scadenze saltate di fila, con l'estratto che copre quelle date, e la voce si chiude da sola
+  const gn=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g(),cm=E('today')().slice(0,7),add=E('addM');S.tx.length=0;S.ric.length=0;S.acc.length=0;
+    S.acc.push({id:'G',nome:'Banca Uno',tipo:'corrente'},{id:'H',nome:'Banca Due',tipo:'corrente'});let i=0;const tx=(c,m,d,imp,desc,cat)=>S.tx.push({id:'g'+(++i),data:m+'-'+d,tipo:'uscita',importo:imp,descrizione:desc,categoria:cat,conto:c});
+    const M=k=>add(cm,-k);
+    for(let k=8;k>=1;k--)tx('G',M(k),'20',20+k,'Pagamento POS Supermercato Prova','Spesa');           // estratti della Banca Uno fino al mese scorso
+    for(let k=8;k>=3;k--)tx('G',M(k),'05',12.99,'Netflix.com','Abbonamenti');                         // smette 3 mesi fa: 2 scadenze saltate
+    for(let k=8;k>=2;k--)tx('G',M(k),'07',9.99,'Spotify AB','Abbonamenti');                           // smette 2 mesi fa: 1 sola scadenza saltata
+    for(let k=8;k>=3;k--)tx('H',M(k),'09',35,'Palestra Prova abbonamento','Svago');                   // Banca Due: estratti fermi 3 mesi fa
+    E("cur=today().slice(0,7);go('home');renderAll()");
+    const R=E('ricAll')(),f=n=>R.find(x=>new RegExp(n,'i').test(x.name));const nf=f('netflix'),sp=f('spotify'),gy=f('palestra');
+    const box=document.querySelector('#ricBox'),fin=box.querySelector('details[data-gone]');
+    const plan=E('homePlan')(cm).fxE,spese=document.querySelector('#recur')?.innerText||'';
+    const past=E('ricMonth')(R,M(4)).items.find(x=>x.it===nf);
+    return{nf:nf&&nf.gone,nfEnd:nf&&nf.end,sp:sp&&sp.gone,gy:gy&&gy.gone,inFin:fin?fin.textContent:'',nfCur:E('ricMonth')(R,cm).items.find(x=>x.it===nf).occ.length,past:past&&past.st,plan,
+      last:M(3)+'-05',inSpese:/Netflix/.test(spese),spSpese:/Spotify/.test(spese)}});
+  t.eq(gn.nf,gn.last,'Netflix non pagato da 2 mesi (estratti presenti): ricorrenza finita, ultimo pagamento '+gn.last);
+  t.ok(!gn.sp,'Spotify saltato un solo mese: resta tra le ricorrenti');
+  t.ok(!gn.gy,'palestra su un conto con gli estratti fermi: non si chiude, potrebbe solo mancare l\'import');
+  t.ok(/Finite/.test(gn.inFin)&&/Netflix/.test(gn.inFin)&&!/Spotify/.test(gn.inFin)&&/È ancora attiva/.test(gn.inFin),'Home: Netflix nel gruppo chiuso «Finite» con «È ancora attiva»');
+  t.eq(gn.nfCur,0,'questo mese Netflix non ha più scadenze né importi da pagare');t.eq(gn.past,'Pagato','i mesi passati restano com\'erano: Netflix pagato 4 mesi fa');
+  t.ok(!gn.inSpese&&gn.spSpese,'Spese fisse: Netflix tolto, Spotify resta');
+  // «È ancora attiva»: resta tra le ricorrenti e non si chiude più da sola
+  await p.evaluate(()=>document.querySelector('#ricBox details[data-gone]').open=true);await p.click('#ricBox [data-alive]');await p.waitForTimeout(200);
+  const al=await p.evaluate(()=>{const it=T_.ev('ricAll')().find(x=>/netflix/i.test(x.name));return{gone:!!it.gone,end:it.end||'',fin:!!document.querySelector('#ricBox details[data-gone]'),saved:T_.g().S.ric.some(r=>r.k==='fine:'+it.k&&r.v==='no')}});
+  t.eq(al,{gone:false,end:'',fin:false,saved:true},'«È ancora attiva»: torna tra le ricorrenti e la scelta si salva (si sincronizza)');
+  // una data di fine scelta da te vale sempre
+  const ue=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g();S.ric=S.ric.filter(r=>!r.k.startsWith('fine:'));const it=E('ricAll')().find(x=>/netflix/i.test(x.name));const e='2099-01-31';
+    S.ric.push({k:it.k,v:'si',r:{name:it.name,amt:it.amt,per:it.per,a0:it.a0,end:e}});const it2=E('ricAll')().find(x=>x.k===it.k);S.ric=S.ric.filter(r=>r.k!==it.k);return{gone:!!it2.gone,end:it2.end}});
+  t.eq(ue,{gone:false,end:'2099-01-31'},'con una tua data «Fino al» non si chiude da sola')};

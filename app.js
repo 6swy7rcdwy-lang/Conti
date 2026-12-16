@@ -307,12 +307,21 @@ function ricDetect(){const P=ricPrefs(),g=new Map();
       const amts=C.map(t=>t.importo),mA=med(amts);const first=C.reduce((a,b)=>a.data<b.data?a:b);
       const day=Math.round(med(C.map(t=>isEom(t.data)&&+t.data.slice(8,10)>=28?31:+t.data.slice(8,10))));
       const ov=(S.ric||[]).find(r=>r.k===k&&r.r);
-      if(ov){const o=ov.r;out.push({k,name:o.name||nm2,tipo:t0.tipo,cat:o.cat||t0.categoria,conto:o.conto||t0.conto,amt:o.amt||amt,day:+o.a0?.slice(8,10)||Math.round(med(C.map(t=>+t.data.slice(8,10)))),last:t0.data,a0:o.a0||first0(C),per:o.per||ricPer(C,kw),vari:!!o.vari,end:o.end||'',rate:o.rate||null,sure:true,edited:true,ms,ids:new Set(C.map(t=>t.id)),txs:C.map(t=>({id:t.id,data:t.data,c:ct(t.importo)}))});continue}
+      if(ov){const o=ov.r;out.push({k,name:o.name||nm2,tipo:t0.tipo,cat:o.cat||t0.categoria,conto:o.conto||t0.conto,amt:o.amt||amt,day:+o.a0?.slice(8,10)||Math.round(med(C.map(t=>+t.data.slice(8,10)))),last:t0.data,a0:o.a0||first0(C),per:o.per||ricPer(C,kw),vari:!!o.vari,end:o.end||'',rate:o.rate||null,sure:true,edited:true,ms,ids:new Set(C.map(t=>t.id)),txs:C.map(t=>({id:t.id,data:t.data,c:ct(t.importo)}))});ricGone(out.at(-1),C,P);continue}
       out.push({k,name:nm2,tipo:t0.tipo,cat:t0.categoria,conto:t0.conto,amt:per.u==='w'?Math.round(med(C.map(t=>ct(t.importo)))):amt,day,last:t0.data,a0:first.data,per,vari:util||(Math.max(...amts)-Math.min(...amts))>mA*0.1,
-        sure:nm>=2||P[k]==='si'||(per.u==='w'&&C.length>=4),ms,ids:new Set(C.map(t=>t.id)),txs:C.map(t=>({id:t.id,data:t.data,c:ct(t.importo)}))})}}
+        sure:nm>=2||P[k]==='si'||(per.u==='w'&&C.length>=4),ms,ids:new Set(C.map(t=>t.id)),txs:C.map(t=>({id:t.id,data:t.data,c:ct(t.importo)}))});ricGone(out.at(-1),C,P)}}
   const seen={};for(const it of out){seen[it.name]=(seen[it.name]||0)+1}
   for(const it of out)if(seen[it.name]>1)it.name+=' ('+fm(it.amt).replace(/\s/g,' ')+')';
   return out.sort((a,b)=>b.amt-a.amt)}
+/* Ricorrenze finite: dopo l'ultimo pagamento sono passate 2 scadenze di fila senza pagamento (4 se settimanale)
+   e per quel conto l'estratto copre già quelle date (altrimenti potrebbe solo mancare l'import): la voce si chiude da sola.
+   Vale per le riconosciute dagli estratti, anche se corrette; non se hai messo tu una data di fine o hai detto «È ancora attiva».
+   Le scadenze si fermano dopo l'ultimo pagamento, così i mesi passati restano com'erano. */
+const RIC_GONE_N=u=>u==='w'?4:2;
+function ricGone(it,C,P){if(it.end||it.man||(P||ricPrefs())['fine:'+it.k]==='no')return;const win=it.per.u==='w'?3:10,accs=new Set([...C.map(t=>t.conto),it.conto]);
+  let cov='';for(const t of S.tx)if(accs.has(t.conto)&&t.data>cov)cov=t.data;const td=today(),lim=cov<td?cov:td,after=isoAdd(it.last,win);
+  const miss=ricOcc({...it,txs:[],end:''},isoAdd(after,1),isoAdd(lim,1)).filter(o=>o.d>after&&isoAdd(o.d,win)<=lim);
+  if(miss.length>=RIC_GONE_N(it.per.u)){it.gone=it.last;it.end=after}}
 function ricDates(it,from,to){return ricOcc(it,from,to).filter(o=>!o.paid&&o.d>=from&&o.d<to).map(o=>o.d)}
 function isoAdd(iso,days){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10)}
 function varAvg(R){const fixed=new Set();for(const it of R)if(it.tipo==='uscita')for(const id of it.ids)fixed.add(id);const cm=today().slice(0,7);
@@ -358,7 +367,8 @@ function ricMonth(R,m){const from=m+'-01',to=addM(m,1)+'-01',td=today();const T=
     if(occ.length&&cnt){if(it.tipo==='uscita'){T.dueOut+=due;T.paidOut+=paidC}else{T.dueIn+=due;T.paidIn+=paidC}}
     return{it,occ,due,paidC,st,d,cnt,amb:amb?amb.d:''}});return{items,T}}
 function renderRic(){const el=$('#ricBox');if(!el)return;if(mode==='demo'||!S.tx.length){el.hidden=true;return}const R=ricAll(),off=ricMatch(ricMan()).filter(it=>!it.on);el.hidden=false;
-  const m=cur,{items,T}=ricMonth(R,m),A=accBy(),mon=MNL[+m.slice(5,7)-1].toLowerCase();
+  const m=cur,{items:all,T}=ricMonth(R,m),A=accBy(),mon=MNL[+m.slice(5,7)-1].toLowerCase();
+  const gone=all.filter(x=>x.it.gone&&!x.occ.length&&x.it.gone<m+'-01'),items=all.filter(x=>!gone.includes(x));
   const stc={Pagato:'ok',Ricevuto:'ok',Scaduto:'ko','Non ancora arrivato':'ko','Da confermare':'q','Quale movimento?':'q','In parte':'',Previsto:''};
   const row=x=>{const it=x.it,inn=it.tipo==='entrata';const amt=x.occ.length?x.due:it.amt;
     const r=`<div class="rr${x.occ.length?'':' off'}" data-rk="${esc(it.k)}" role="button" tabindex="0"><div class="rn"><b>${esc(it.name)}${it.man?'<i class="rman">a mano</i>':''}</b><small>${esc(it.cat||'')}${A[it.conto]?' · '+esc(A[it.conto].nome):''}${x.occ.length>1?' · '+x.occ.length+' volte':''}</small>${(q=>q?`<small class="rrate">Rata ${Math.min(q.n,q.paid+(x.occ.length&&!x.occ.every(o=>o.paid)?1:0))} di ${q.n} · ${q.left?`restano ${q.left} (${fm(q.resid)})${q.end?' fino a '+esc(mLab(q.end.slice(0,7)).toLowerCase()):''}`:'finite'}</small>`:'')(ricRate(it))}</div>
@@ -373,10 +383,12 @@ function renderRic(){const el=$('#ricBox');if(!el)return;if(mode==='demo'||!S.tx
   el.innerHTML=`<div class="rhd"><h3>Scadenze di ${mon}</h3><button type="button" class="ghost radd" id="ricNew">+ Nuova</button></div>
     ${groups||'<p class="empty">Ancora nessuna ricorrenza: servono almeno due mesi di estratti, oppure aggiungine una con «+ Nuova».</p>'}
     ${off.length?`<details class="rg"><summary><span class="rgl"><b>Disattivate</b><small>${off.length} ${off.length===1?'voce':'voci'}: non contano nei totali</small></span></summary><div class="rrl">${off.map(it=>`<div class="rr off" data-rk="${esc(it.k)}" role="button" tabindex="0"><div class="rn"><b>${esc(it.name)}</b><small>${esc(perLab(it,1))}</small></div><div class="rd"></div><b class="rv">${fm(it.amt)}</b></div>`).join('')}</div></details>`:''}
+    ${gone.length?`<details class="rg" data-gone><summary><span class="rgl"><b>Finite</b><small>${gone.length} ${gone.length===1?'voce':'voci'} non più pagate da ${gone.length===1?'2 scadenze':'almeno 2 scadenze'}: non contano più</small></span></summary><div class="rrl">${gone.map(({it})=>`<div class="rr off" data-rk="${esc(it.k)}" role="button" tabindex="0"><div class="rn"><b>${esc(it.name)}</b><small>pagata fino al ${dLab(it.gone)}</small></div><div class="rd"><button type="button" class="rpick" data-alive="${esc(it.k)}">È ancora attiva</button></div><b class="rv${it.tipo==='entrata'?' in':''}">${it.tipo==='entrata'?'+':''}${fm(it.amt)}</b></div>`).join('')}</div></details>`:''}
     <p class="note" style="margin:12px 0 0">Riconosciuti dagli estratti o aggiunti da te. Contano nel mese solo le voci che scadono in questo mese. Tocca una voce per correggerla, scorrila verso sinistra per toglierla.</p>`;
   el.querySelectorAll('details.rg[data-g]').forEach(d=>d.ontoggle=()=>{ricOpen=new Set([...el.querySelectorAll('details.rg[open][data-g]')].map(x=>x.dataset.g))});
   swipeList(el);
   el.onclick=e=>{if(e.target.id==='ricNew')return ricEdit(null);const pk=e.target.closest('[data-pick]');if(pk)return ricPick(pk.dataset.pick,pk.dataset.due);
+    const al=e.target.closest('[data-alive]');if(al){ricSet('fine:'+al.dataset.alive,'no');return toast('Va bene: resta tra le ricorrenti')}
     const dl=e.target.closest('[data-rdel]');if(dl)return ricRemove(dl.dataset.rdel);const r=e.target.closest('[data-rk]');if(r)ricEdit(r.dataset.rk)};
   el.onkeydown=e=>{if(e.key==='Enter'){const r=e.target.closest('[data-rk]');if(r)ricEdit(r.dataset.rk)}}}
 const RIC_PER_OPT=[['w1','Ogni settimana'],['m1','Ogni mese'],['m2','Ogni 2 mesi (bimestrale)'],['m3','Ogni 3 mesi (trimestrale)'],['m4','Ogni 4 mesi (quadrimestrale)'],['m6','Ogni 6 mesi (semestrale)'],['m12','Ogni anno']];
@@ -391,7 +403,7 @@ function ricPick(k,due){const it=ricMatch(ricMan()).find(x=>x.k===k);if(!it||!it
   $('#sheet').hidden=false;document.body.style.overflow='hidden';
   $('#shBody').querySelectorAll('.rpk').forEach(b=>b.onclick=()=>{const e=(S.ric||[]).find(x=>x.k===k);if(!e)return;e.r.links={...(e.r.links||{}),[due]:b.dataset.id};closeSheet();persist();renderAll();toast(b.dataset.id==='-'?'Va bene: la scadenza resta da pagare':'Abbinato')})}
 function ricEdit(k){const R=ricAll(),man=ricMatch(ricMan()),it=k?(man.find(x=>x.k===k)||R.find(x=>x.k===k)):null;const isMan=!it||it.man;const td=today();
-  const v=it?{name:it.name,tipo:it.tipo,amt:it.amt,vari:it.vari,per:it.per.u+it.per.n,a0:it.man?it.a0:(ricNext(it,addM(td.slice(0,7),0)+'-01')||it.a0),end:it.end||'',conto:it.conto||'',cat:it.cat||'',on:it.on!==false,rate:it.rate||null}
+  const v=it?{name:it.name,tipo:it.tipo,amt:it.amt,vari:it.vari,per:it.per.u+it.per.n,a0:it.man?it.a0:(ricNext(it,addM(td.slice(0,7),0)+'-01')||it.a0),end:it.gone?'':it.end||'',conto:it.conto||'',cat:it.cat||'',on:it.on!==false,rate:it.rate||null}
     :{name:'',tipo:'uscita',amt:0,vari:false,per:'m1',a0:td,end:'',conto:S.acc[0]?.id||'',cat:'',on:true,rate:null};
   const before=it&&!it.man?(it.txs||[]).filter(t=>t.data<v.a0).length:0;const rP=v.rate?(v.rate.prev||0)+before:before;
   const cats=t=>[...new Set([...(t==='entrata'?CAT_IN:CAT_OUT),...S.tx.filter(x=>x.tipo===t).map(x=>x.categoria)])].filter(c=>c&&c!=='Giroconto');
@@ -478,13 +490,13 @@ function saveTips(lv){const L=RLV[lv||rLevel()];const R=ricAll(),VA=varAvg(R),ms
   if(smN>=4)tips.push({id:'bar',ic:'☕',c:'Ristoranti',t:'Bar e piccoli pasti',d:`In media ${Math.round(smN)} spese al mese sotto i 15 €, in tutto ${fm(smV)}. ${L.bt}`,v:r5(smV*L.bar)});
   const big=T.filter(t=>t.categoria==='Ristoranti'&&ct(t.importo)>=1500),bN=big.length/n,bV=sum(big,t=>ct(t.importo))/n;
   if(bN>=L.rN){const v=L.rP?bV*L.rP:bV/bN;tips.push({id:'rist',ic:'🍽',c:'Ristoranti',t:'Pranzi e cene fuori',d:`In media ${Math.round(bN)} al mese, in tutto ${fm(bV)}. ${L.rP?`Uno su ${Math.round(1/L.rP)} cucinato a casa, o un locale più semplice, vale:`:'Uno in meno al mese vale:'}`,v:r5(v)})}
-  const ab=R.filter(it=>it.tipo==='uscita'&&it.cat==='Abbonamenti'),abV=sum(ab,perEq);
+  const ab=R.filter(it=>it.tipo==='uscita'&&!it.gone&&it.cat==='Abbonamenti'),abV=sum(ab,perEq);
   if(ab.length>=2){const am=ab.map(perEq).filter(v=>v>=500).sort((a,b)=>a-b);if(am.length){const k=Math.min(L.ab,am.length-(L.ab>2?1:0))||1;const v=L.ab===1?am[Math.floor((am.length-1)/2)]:sum(am.slice(0,k),x=>x);
     tips.push({id:'abb',ic:'▶',c:'Abbonamenti',t:'Abbonamenti',d:`Ne paghi ${ab.length}, in tutto ${fm(abV)} al mese: ${ab.slice(0,4).map(it=>esc(it.name)).join(', ')}${ab.length>4?'…':''}. ${L.ab===1?'Se uno non lo usi più, disdirlo vale circa:':L.ab===2?'Disdire i due che usi meno vale circa:':'Tenere solo quello che usi di più vale circa:'}`,v})}}
   const shV=sum(T.filter(t=>['Shopping','Svago','Cura personale','Regali'].includes(t.categoria)),t=>ct(t.importo))/n;
   if(shV>=L.shMin)tips.push({id:'shop',ic:'🛍',c:'Shopping',t:'Acquisti e svago',d:`In media ${fm(shV)} al mese, escluse le spese grandi. ${L.sh<.2?'Aspettare due giorni prima degli acquisti non necessari ne fa risparmiare circa un decimo:':L.sh<.3?'Un tetto mensile e niente acquisti d\'impulso valgono circa un quarto:':'Un budget fisso per lo svago e solo acquisti programmati valgono circa:'}`,v:r5(shV*L.sh)});
   if(L.sp){const spV=sum(T.filter(t=>t.categoria==='Spesa'),t=>ct(t.importo))/n;if(spV>=15000)tips.push({id:'spesa',ic:'🛒',c:'Spesa',t:'Spesa al supermercato',d:`In media ${fm(spV)} al mese. Lista fissa, offerte e marche del supermercato valgono circa un decimo:`,v:r5(spV*L.sp)})}
-  if(L.bo){const bo=R.filter(it=>it.tipo==='uscita'&&it.cat==='Bollette'),boV=sum(bo,perEq);if(boV>=5000)tips.push({id:'boll',ic:'💡',c:'Bollette',t:'Luce, gas e telefono',d:`Paghi circa ${fm(boV)} al mese di bollette. Confrontare una volta l'anno le offerte (per esempio sul Portale Offerte di ARERA) vale di solito un decimo:`,v:r5(boV*L.bo)})}
+  if(L.bo){const bo=R.filter(it=>it.tipo==='uscita'&&!it.gone&&it.cat==='Bollette'),boV=sum(bo,perEq);if(boV>=5000)tips.push({id:'boll',ic:'💡',c:'Bollette',t:'Luce, gas e telefono',d:`Paghi circa ${fm(boV)} al mese di bollette. Confrontare una volta l'anno le offerte (per esempio sul Portale Offerte di ARERA) vale di solito un decimo:`,v:r5(boV*L.bo)})}
   if(n>=3){const last=ms.at(-1),prev=ms.slice(0,-1);for(const c of TIP_CATS){const vOf=m=>T.filter(t=>t.categoria===c&&t.data.startsWith(m)).reduce((a,t)=>a+ct(t.importo),0);const lv=vOf(last),av=prev.reduce((a,m)=>a+vOf(m),0)/prev.length;
     if(av>0&&lv>av*1.3&&lv-av>=3000)tips.push({id:'up:'+c,ic:'↗',c,t:`${c} in crescita`,d:`A ${MNL[+last.slice(5,7)-1].toLowerCase()} ${fm(lv)}, di solito ${fm(av)}: +${Math.round((lv-av)/av*100)}%. Tornare alla tua media vale:`,v:r5(lv-av)})}}
   const st=k=>(S.ric||[]).find(x=>x.k==='tip:'+k);for(const x of tips){const o=st(x.id);x.no=o&&o.v==='no';x.on=o&&o.v==='si'?o.r:null;
@@ -505,7 +517,7 @@ function renderTips(){const el=$('#tips');if(!el)return;const box=$('#saveBox');
     `<p class="note" style="margin:12px 0 0">Non tocco mai mutuo, rate, casa, tasse, salute e spese una tantum${lv==='a'?'. Al livello Alto guardo anche spesa e bollette':', né le bollette'}.</p>`;
   el.querySelectorAll('[name=rlv]').forEach(i=>i.onchange=()=>{try{localStorage.setItem('conti.risp',i.value)}catch(e){}renderTips()});
   el.onclick=e=>{const b=e.target.closest('[data-tip]');if(!b)return;const k='tip:'+b.dataset.tip,v=b.dataset.v;S.ric=(S.ric||[]).filter(x=>x.k!==k);if(v==='si')S.ric.push({k,v,r:{m:today().slice(0,7)}});else if(v)S.ric.push({k,v});persist();renderTips()}}
-function renderRecur(){const el=$('#recur');if(!el)return;const R=ricAll(),VA=varAvg(R),td=today();const OUT=R.filter(it=>it.tipo==='uscita'),IN=R.filter(it=>it.tipo==='entrata');
+function renderRecur(){const el=$('#recur');if(!el)return;const RA=ricAll(),VA=varAvg(RA),td=today(),R=RA.filter(it=>!it.gone);const OUT=R.filter(it=>it.tipo==='uscita'),IN=R.filter(it=>it.tipo==='entrata');
   if(!R.length){el.innerHTML='<p class="empty">Servono almeno due mesi di movimenti per riconoscere abbonamenti, bollette e rate.</p>';return}
   const F=OUT.reduce((s,it)=>s+perEq(it),0),V=VA.v,tot=F+V||1,pf=Math.round(F/tot*100);
   const next=it=>{const d=ricNext(it,td);return d&&d<isoAdd(td,400)?'prossima '+dLab(d):''};
@@ -1112,7 +1124,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='16 dic 2026, 17:55';
+const APPV='16 dic 2026, 18:55';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
