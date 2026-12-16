@@ -329,6 +329,10 @@ function varAvg(R){const fixed=new Set();for(const it of R)if(it.tipo==='uscita'
   const ref=months.at(-1);let use=months.filter(m=>fullMonth(m,ref)).slice(-6),rough=false;if(!use.length){use=months.slice(-6);rough=true}if(use.length<2)rough=true;
   let v=0,f=0,oo=0;for(const m of use){const fx=S.tx.filter(t=>t.data.startsWith(m)&&fixed.has(t.id)).reduce((s,t)=>s+ct(t.importo),0),o=oneOff(m,fixed);v+=Math.max(0,monthStats(m).out-fx-o);f+=fx;oo+=o}
   return{v:Math.round(v/use.length),f:Math.round(f/use.length),oo:Math.round(oo/use.length),n:use.length,rough,fixed,use}}
+function varCats(VA){const out={},use=VA.use||[],n=use.length;if(!n)return[];
+  for(const m of use){const cat=Object.assign({},monthStats(m).cat);for(const t of S.tx){if(!t.data.startsWith(m)||t.tipo!=='uscita'||internal(t))continue;const c=t.categoria||'Altro',v=ct(t.importo);if(VA.fixed.has(t.id)||v>=ONEOFF){if(c in cat)cat[c]-=v;continue}const o=(out[c]||={v:0,n:0,sh:{}});o.n++;const k=merch(t.descrizione)||t.descrizione;o.sh[k]=(o.sh[k]||0)+v}
+    for(const c in cat){(out[c]||={v:0,n:0,sh:{}}).v+=cat[c]}}
+  return Object.entries(out).map(([c,o])=>({c,v:Math.round(o.v/n),n:o.n/n,sh:Object.entries(o.sh).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0])})).filter(x=>x.v>=100).sort((a,b)=>b.v-a.v)}
 const ONEOFF=30000;function oneOff(m,fixed){return S.tx.filter(t=>t.data.startsWith(m)&&t.tipo==='uscita'&&!internal(t)&&!fixed.has(t.id)&&ct(t.importo)>=ONEOFF).reduce((s,t)=>s+ct(t.importo),0)}
 const MRE='gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre';
 function monthBudget(m,fixed){const L=[];for(const t of S.tx){if(!internal(t))continue;const r=String(t.descrizione).toLowerCase().match(new RegExp('(?:spese|budget)\\s+(?:del\\s+|di\\s+)?(?:mese\\s+(?:di\\s+)?)?('+MRE+')'));if(!r)continue;
@@ -527,8 +531,10 @@ function renderRecur(){const el=$('#recur');if(!el)return;const RA=ricAll(),VA=v
   const nNo=(S.ric||[]).filter(r=>r.v==='no').length;
   el.innerHTML=`<p class="note" style="margin:-6px 0 12px">Riconosciute da sole guardando cosa si ripete e ogni quanto. Le voci che non arrivano ogni mese contano in media al mese. Se una voce non è fissa, scorrila verso sinistra per toglierla.</p>
     <div class="fvbar" role="img" aria-label="Spese fisse ${fm(F)} al mese, altre spese ${fm(V)} al mese"><i style="flex:${F||0.0001}"></i><i style="flex:${V||0.0001}"></i></div>
-    <div class="fvleg"><span><i class="dot" style="background:var(--c-out)"></i>Fisse <b>${fm(F)}</b> in media al mese (${pf}%)</span><span><i class="dot" style="background:var(--c-out);opacity:.4"></i>Variabili <b>${fm(V)}</b> in media al mese (${100-pf}%)</span></div>
+    <div class="fvleg"><span><i class="dot" style="background:var(--c-out)"></i>Fisse <b>${fm(F)}</b> in media al mese (${pf}%)</span><span><i class="dot" style="background:var(--c-out);opacity:.4"></i>Non fisse <b>${fm(V)}</b> in media al mese (${100-pf}%)</span></div>
     <h4>Spese fisse</h4>${OUT.map(srow).join('')||'<p class="note">Nessuna.</p>'}
+    ${(()=>{const L=varCats(VA),tv=L.reduce((a,x)=>a+x.v,0)||1;if(!L.length)return'';const ap=x=>x<0.75?'meno di un pagamento al mese':Math.round(x)===1?'circa un pagamento al mese':`circa ${Math.round(x)} pagamenti al mese`;
+      return`<h4>Spese non fisse (stima)</h4><p class="note" style="margin:0 0 4px">Media al mese di ${esc(usedLab(VA))}${VA.rough?', stima ancora grezza':''}. Le spese una tantum sopra ${fe(ONEOFF)} non contano.</p>`+L.map(x=>`<div class="rc"><div><b>${esc(x.c)}</b><small>${ap(x.n)}${x.sh.length?' · '+x.sh.map(esc).join(', '):''}</small></div><span class="ra">${fm(x.v)}<small>${Math.round(x.v/tv*100)}% delle non fisse</small></span></div>`).join('')})()}
     ${IN.length?`<h4>Entrate che si ripetono</h4>${IN.map(srow).join('')}`:''}
     ${nNo?`<p style="margin:10px 0 0"><button type="button" class="link" id="rRes" style="background:none;border:0;padding:0">Rimetti le ${nNo} voci tolte</button></p>`:''}`;
   swipeList(el);el.onclick=e=>{const a=e.target.closest('[data-rno]'),b=e.target.closest('[data-rsi]');if(a&&a.dataset.rno.startsWith('man:'))return ricRemove(a.dataset.rno);if(a){ricSet(a.dataset.rno,'no');toast('Tolta dalle spese fisse',()=>ricSet(a.dataset.rno,''))}else if(b){ricSet(b.dataset.rsi,'si');toast('Segnata come spesa fissa')}else if(e.target.id==='rRes'){S.ric=(S.ric||[]).filter(r=>r.v!=='no');persist();renderAll()}}}
@@ -1124,7 +1130,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='16 dic 2026, 18:55';
+const APPV='16 dic 2026, 19:00';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
