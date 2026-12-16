@@ -863,7 +863,7 @@ function renderImports(){const opts=j=>S.acc.map(a=>`<option value="${esc(a.id)}
   const cats=[...new Set([...CAT_OUT,...CAT_IN,'Giroconto',...S.tx.map(t=>t.categoria)])].filter(Boolean);
   const A=accBy();const fin=imports.filter(j=>j.done||j.error).length;
   $('#imports').innerHTML=(fin>1?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" data-clear="1" style="min-height:0">Pulisci elenco</button></div>`:'')+imports.map(j=>j.done?`<div class="imp done" data-j="${j.id}"><div class="dh"><span class="ok">✓</span><div style="min-width:0"><b>${esc(A[j.done.acc]?.nome||j.name)}</b><small>${esc(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(j.name)?[j.kind==='carta'?'Estratto carta':'Estratto',j.period].filter(Boolean).join(' · ')||'Estratto conto':j.name)}</small></div></div>
-   <p class="meta" style="margin:8px 0 4px">${j.done.already?(/\.(csv|txt)$/i.test(j.name)?'Questo CSV':'Questo PDF')+' era già stato importato: nessun movimento nuovo'+(j.done.back?'. Il file è tornato nell\'elenco dei documenti':''):`${j.done.n} moviment${j.done.n===1?'o':'i'} importat${j.done.n===1?'o':'i'}`}${j.done.dup&&!j.done.already?` · ${j.done.dup} già presenti, saltati`:''}${j.done.already?'':` · entrate ${fm(j.done.inc)} · uscite ${fm(j.done.out)}`}</p>${j.done.already?'':j.done.chk.st==='ok'?`<p class="chk ok">✓ ${esc(j.done.chk.msg)}</p>`:j.done.chk.st==='ko'?`<p class="chk ko">⚠ ${esc(j.done.chk.msg)}</p>`:`<p class="chk">${/\.(csv|txt)$/i.test(j.name)?'Il CSV non ha totali da confrontare':'Questo PDF non riporta totali da confrontare'}</p>`}
+   <p class="meta" style="margin:8px 0 4px">${j.done.already?(/\.(csv|txt)$/i.test(j.name)?'Questo CSV':/\.xlsx?$/i.test(j.name)?'Questo file Excel':'Questo PDF')+' era già stato importato: nessun movimento nuovo'+(j.done.back?'. Il file è tornato nell\'elenco dei documenti':''):`${j.done.n} moviment${j.done.n===1?'o':'i'} importat${j.done.n===1?'o':'i'}`}${j.done.dup&&!j.done.already?` · ${j.done.dup} già presenti, saltati`:''}${j.done.already?'':` · entrate ${fm(j.done.inc)} · uscite ${fm(j.done.out)}`}</p>${j.done.already?'':j.done.chk.st==='ok'?`<p class="chk ok">✓ ${esc(j.done.chk.msg)}</p>`:j.done.chk.st==='ko'?`<p class="chk ko">⚠ ${esc(j.done.chk.msg)}</p>`:`<p class="chk">${/\.(csv|txt|xlsx?)$/i.test(j.name)?'Il file non ha totali da confrontare':'Questo PDF non riporta totali da confrontare'}</p>`}
    <div class="row" style="margin-top:8px"><button class="ghost" data-det="1">Vedi dettaglio</button>${j.done.already?'':'<button class="ghost" data-undo="1">Annulla import</button>'}</div></div>`:`<div class="imp" data-j="${j.id}"><h3>${esc(j.name)}</h3>`+(j.status?`<p class="meta">${esc(j.status)}</p>`:j.error?`<p class="msg">${esc(j.error)}</p><button data-x="1">Chiudi</button>`:
    `<p class="meta">${esc([j.kind,j.issuer,j.period].filter(Boolean).join(' · '))} · ${j.items.length} movimenti trovati${j.simple?' con la lettura semplice: controlla segni e categorie':''}</p>${j.warn?`<p class="msg">${esc(j.warn)}</p>`:''}${!j.items.length?`<p class="msg">Non ho riconosciuto movimenti in questo file. Premi "Copia il testo letto" e incollalo a chi ti aiuta con l'app, oppure attiva la lettura più precisa in Conti, poi Altre opzioni.</p><div class="row"><button data-copy="1">Copia il testo letto</button><button data-x="1">Scarta</button></div>`:`
    <label style="max-width:22em">Conto<select data-acc="1">${opts(j)}</select></label>
@@ -905,8 +905,87 @@ async function xlsxRows(bytes){const get=await unzipEntries(bytes);const P=x=>ne
       const val=t==='s'?ss[+v]??'':t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):t==='b'?(v==='1'?'VERO':'FALSO'):v;const i=c.getAttribute('r')?colN(c.getAttribute('r')):row.length;row[i]=val}
     rows.push(Array.from(row,x=>x??''))}
   return rows.filter(r=>r.some(x=>String(x).trim()))}
+/* Excel vecchio (.xls). Le banche chiamano ".xls" tre cose diverse: il vero formato binario di Excel 97-2003 (BIFF dentro un contenitore OLE),
+   una pagina HTML con una tabella, oppure un XML "SpreadsheetML". Li riconosco dal contenuto e li leggo tutti qui, senza librerie e senza mandare nulla fuori dal dispositivo. */
+function cfbStream(bytes,names){const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);const bad=()=>{throw new Error('Il file Excel è danneggiato o non è leggibile.')};
+  if(bytes.length<512)bad();const ssz=1<<dv.getUint16(30,true),msz=1<<dv.getUint16(32,true);if(ssz<128||ssz>65536||msz>ssz)bad();
+  const nSec=Math.floor((bytes.length-ssz)/ssz)+1,sec=s=>{const o=(s+1)*ssz;if(s<0||o+ssz>bytes.length+ssz||o>=bytes.length)bad();return bytes.subarray(o,Math.min(o+ssz,bytes.length))};
+  const u32=(b,i)=>new DataView(b.buffer,b.byteOffset,b.byteLength).getUint32(i,true);
+  const difat=[];for(let i=0;i<109;i++)difat.push(dv.getUint32(76+i*4,true));
+  for(let s=dv.getUint32(68,true),n=0;s<0xFFFFFFFA&&n<nSec;n++){const b=sec(s);for(let i=0;i<ssz/4-1;i++)difat.push(u32(b,i*4));s=u32(b,ssz-4)}
+  const fat=[];for(const s of difat){if(s>=0xFFFFFFFA)continue;const b=sec(s);for(let i=0;i<ssz/4;i++)fat.push(u32(b,i*4))}
+  const chain=(s,t)=>{const out=[];while(s<0xFFFFFFFA){if(out.length>t.length)bad();out.push(s);s=t[s];if(s===undefined)bad()}return out};
+  const read=(s,size)=>{const out=new Uint8Array(chain(s,fat).length*ssz);let o=0;for(const c of chain(s,fat)){const b=sec(c);out.set(b,o);o+=ssz}return size==null?out:out.subarray(0,size)};
+  const dir=read(dv.getUint32(48,true)),dd=new DataView(dir.buffer,dir.byteOffset,dir.byteLength),ents=[];
+  for(let o=0;o+128<=dir.length;o+=128){const nl=dd.getUint16(o+64,true);ents.push({name:String.fromCharCode(...new Uint16Array(dir.slice(o,o+Math.max(0,nl-2)).buffer)),type:dir[o+66],start:dd.getUint32(o+116,true),size:dd.getUint32(o+120,true)})}
+  const root=ents.find(e=>e.type===5),cut=dv.getUint32(56,true);
+  const e=ents.find(x=>x.type===2&&names.includes(x.name));if(!e)return null;
+  if(e.size>=cut)return read(e.start,e.size);
+  const mfat=[];if(dv.getUint32(60,true)<0xFFFFFFFA){const m=read(dv.getUint32(60,true));for(let i=0;i+4<=m.length;i+=4)mfat.push(u32(m,i))}
+  const ms=read(root.start,root.size),out=new Uint8Array(chain(e.start,mfat).length*msz);let o=0;for(const c of chain(e.start,mfat)){out.set(ms.subarray(c*msz,c*msz+msz),o);o+=msz}return out.subarray(0,e.size)}
+function biffRows(wb){const dv=new DataView(wb.buffer,wb.byteOffset,wb.byteLength);const recs=[];
+  for(let o=0;o+4<=wb.length;){const t=dv.getUint16(o,true),l=dv.getUint16(o+2,true);recs.push({t,o:o+4,l});o+=4+l}
+  let ver=0x600,d1904=false,cp=new TextDecoder('windows-1252');const sst=[],xf=[],fmts={},sheets=[];let cur=null,inGlobals=false,pendStr=null;
+  const isDateFmt=id=>{if((id>=14&&id<=22)||(id>=45&&id<=47)||(id>=27&&id<=36)||(id>=50&&id<=58))return true;const f=fmts[id];if(!f)return false;const s=f.replace(/"[^"]*"|\[[^\]]*\]|\\./g,'');if(/general|standard/i.test(s))return false;return /[dy]/i.test(s)||/m/i.test(s)&&!/^[#0.,%\s]*$/.test(s)&&!/h|s/i.test(s)};
+  const serial=v=>{const d=new Date(Date.UTC(1899,11,30)+(Math.floor(v)+(d1904?1462:0))*864e5);return isNaN(d)?String(v):p2(d.getUTCDate())+'/'+p2(d.getUTCMonth()+1)+'/'+d.getUTCFullYear()};
+  const num=(x,v)=>isFinite(v)&&isDateFmt(xf[x]??0)&&v>0&&v<200000?serial(v):String(Math.round(v*1e8)/1e8);
+  const rk=r=>{let v;if(r&2)v=r>>2;else{const b=new DataView(new ArrayBuffer(8));b.setUint32(4,r&0xFFFFFFFC,true);v=b.getFloat64(0,true)}return r&1?v/100:v};
+  // stringa Unicode di BIFF8; segs = confini dei record CONTINUE, dove ricompare il byte delle opzioni
+  const ustr=(buf,o,segs,len16=true)=>{const b=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);const cch=len16?b.getUint16(o,true):buf[o];o+=len16?2:1;
+    if(ver<0x600){return{s:cp.decode(buf.subarray(o,o+cch)),o:o+cch}}
+    let fl=buf[o++];let runs=0,ext=0;if(fl&8){runs=b.getUint16(o,true);o+=2}if(fl&4){ext=b.getUint32(o,true);o+=4}
+    let s='',left=cch;while(left>0){const end=segs?(segs.find(x=>x>o)??buf.length):buf.length;const w=fl&1?2:1;const n=Math.min(left,Math.floor((end-o)/w));
+      if(fl&1)for(let i=0;i<n;i++)s+=String.fromCharCode(b.getUint16(o+i*2,true));else for(let i=0;i<n;i++)s+=String.fromCharCode(buf[o+i]);o+=n*w;left-=n;if(left>0){if(o>=buf.length)break;fl=buf[o++]}}
+    return{s,o:o+runs*4+ext}};
+  const sub=r=>wb.subarray(r.o,r.o+r.l),D=r=>new DataView(wb.buffer,wb.byteOffset+r.o,r.l);
+  const set=(r,c,v)=>{if(!cur)return;(cur[r]||(cur[r]=[]))[c]=v};
+  for(let i=0;i<recs.length;i++){const r=recs[i],d=D(r);
+    switch(r.t){
+      case 0x0809:case 0x0409:case 0x0209:case 0x0009:{ver=r.l>=2?d.getUint16(0,true):0x200;const dt=r.l>=4?d.getUint16(2,true):0x10;if(dt===5){inGlobals=true;cur=null}else{inGlobals=false;cur=dt===0x10?[]:null}break}
+      case 0x000A:if(cur)sheets.push(cur);cur=null;break;
+      case 0x002F:if(inGlobals)throw new Error('Il file Excel è protetto da password: aprilo, togli la password e importalo di nuovo.');break;
+      case 0x0042:if(r.l>=2){const c=d.getUint16(0,true);try{cp=new TextDecoder(c===1200?'utf-16le':c===65001?'utf-8':'windows-'+(c===32768||c===367||c===0x8000?1252:c))}catch(e){}}break;
+      case 0x0022:d1904=r.l>=2&&d.getUint16(0,true)===1;break;
+      case 0x00E0:case 0x0043:xf.push(r.l>=4?d.getUint16(2,true):0);break;
+      case 0x041E:case 0x001E:{if(ver>=0x600){fmts[d.getUint16(0,true)]=ustr(sub(r),2).s}else if(r.t===0x041E){fmts[d.getUint16(0,true)]=cp.decode(sub(r).subarray(3,3+sub(r)[2]))}break}
+      case 0x00FC:{const parts=[sub(r)];let j=i+1;while(recs[j]&&recs[j].t===0x003C){parts.push(sub(recs[j]));j++}i=j-1;
+        const buf=new Uint8Array(parts.reduce((a,p)=>a+p.length,0)),segs=[];let o=0;for(const p of parts){if(o)segs.push(o);buf.set(p,o);o+=p.length}
+        const n=new DataView(buf.buffer).getUint32(4,true);o=8;for(let k=0;k<n&&o<buf.length;k++){const x=ustr(buf,o,segs);sst.push(x.s);o=x.o}break}
+      case 0x00FD:set(d.getUint16(0,true),d.getUint16(2,true),sst[d.getUint32(6,true)]??'');break;
+      case 0x0204:case 0x00D6:set(d.getUint16(0,true),d.getUint16(2,true),ustr(sub(r),6).s);break;
+      case 0x0203:set(d.getUint16(0,true),d.getUint16(2,true),num(d.getUint16(4,true),d.getFloat64(6,true)));break;
+      case 0x027E:set(d.getUint16(0,true),d.getUint16(2,true),num(d.getUint16(4,true),rk(d.getUint32(6,true))));break;
+      case 0x00BD:{const row=d.getUint16(0,true),c0=d.getUint16(2,true),n=(r.l-6)/6;for(let k=0;k<n;k++)set(row,c0+k,num(d.getUint16(4+k*6,true),rk(d.getUint32(6+k*6,true))));break}
+      case 0x0205:set(d.getUint16(0,true),d.getUint16(2,true),d.getUint8(7)?'':d.getUint8(6)?'VERO':'FALSO');break;
+      case 0x0006:{const row=d.getUint16(0,true),col=d.getUint16(2,true);if(d.getUint16(12,true)===0xFFFF){const k=d.getUint8(6);if(k===0)pendStr=[row,col];else if(k===1)set(row,col,d.getUint8(8)?'VERO':'FALSO')}else set(row,col,num(d.getUint16(4,true),d.getFloat64(6,true)));break}
+      case 0x0207:if(pendStr){set(pendStr[0],pendStr[1],ver>=0x600?ustr(sub(r),0).s:cp.decode(sub(r).subarray(2,2+d.getUint16(0,true))));pendStr=null}break;
+    }}
+  if(cur)sheets.push(cur);
+  const sh=sheets.find(s=>s.some(r=>r&&r.some(x=>String(x??'').trim())));if(!sh)throw new Error('Nel file Excel non trovo il foglio dei movimenti.');
+  return Array.from(sh,r=>Array.from(r||[],x=>x??'')).filter(r=>r.some(x=>String(x).trim()))}
+function htmlRows(txt){const doc=new DOMParser().parseFromString(txt,'text/html');const rows=[];
+  for(const tb of doc.querySelectorAll('table')){if(tb.querySelector('table'))continue;
+    for(const tr of tb.rows){const row=[];for(const c of tr.cells){row.push(c.textContent.replace(/ /g,' ').replace(/\s+/g,' ').trim());for(let k=1;k<Math.min(+c.colSpan||1,50);k++)row.push('')}if(row.some(x=>x))rows.push(row)}}
+  return rows}
+function xmlRows(txt){const doc=new DOMParser().parseFromString(txt,'application/xml');if(doc.getElementsByTagName('parsererror').length)throw new Error('Il file Excel non è leggibile.');
+  const SS='urn:schemas-microsoft-com:office:spreadsheet';const ws=[...doc.getElementsByTagNameNS('*','Worksheet')];const rows=[];
+  for(const w of ws.length?ws:[doc]){let y=0;for(const r of w.getElementsByTagNameNS('*','Row')){const ri=+(r.getAttributeNS(SS,'Index')||r.getAttribute('ss:Index')||0);if(ri)y=ri-1;const row=[];let x=0;
+      for(const c of r.getElementsByTagNameNS('*','Cell')){const ci=+(c.getAttributeNS(SS,'Index')||c.getAttribute('ss:Index')||0);if(ci)x=ci-1;const dEl=c.getElementsByTagNameNS('*','Data')[0];
+        let v=dEl?dEl.textContent.trim():'';const ty=dEl&&(dEl.getAttributeNS(SS,'Type')||dEl.getAttribute('ss:Type'));if(ty==='DateTime')v=v.slice(0,10);row[x]=v;x+=1+(+(c.getAttributeNS(SS,'MergeAcross')||c.getAttribute('ss:MergeAcross')||0))}
+      rows[y]=Array.from(row,v=>v??'');y++}
+    if(rows.some(r=>r&&r.some(x=>x)))break}
+  return Array.from(rows,r=>r||[]).filter(r=>r.some(x=>String(x).trim()))}
+const decodeText=buf=>{if(buf[0]===0xFF&&buf[1]===0xFE)return new TextDecoder('utf-16le').decode(buf);if(buf[0]===0xFE&&buf[1]===0xFF)return new TextDecoder('utf-16be').decode(buf);
+  let t=new TextDecoder('utf-8').decode(buf);if(t.includes('�'))t=new TextDecoder('windows-1252').decode(buf);return t.replace(/^﻿/,'')};
+async function xlsParse(bytes,fname){
+  if(bytes[0]===0xD0&&bytes[1]===0xCF&&bytes[2]===0x11&&bytes[3]===0xE0){const wb=cfbStream(bytes,['Workbook','Book','WORKBOOK','BOOK']);if(!wb)throw new Error('Nel file Excel non trovo il foglio dei movimenti.');return rowsParse(biffRows(wb),fname)}
+  if(bytes[0]===0x50&&bytes[1]===0x4B)return rowsParse(await xlsxRows(bytes),fname);
+  const txt=decodeText(bytes),t0=txt.slice(0,4000);
+  if(/<\?xml|<Workbook|urn:schemas-microsoft-com:office:spreadsheet/i.test(t0)&&/<(ss:)?Row[\s>]/.test(txt)&&!/<html/i.test(t0))return rowsParse(xmlRows(txt),fname);
+  if(/<(table|tr|html)[\s>]/i.test(txt))return rowsParse(htmlRows(txt),fname);
+  return csvParse(txt,fname)}
 async function sheetParse(f){const nm=f.name.toLowerCase();
-  if(/\.xls$/.test(nm))throw new Error('I file .xls del vecchio Excel non si leggono: aprilo e salvalo come .xlsx o .csv, poi importalo.');
+  if(/\.xls$/.test(nm))return xlsParse(new Uint8Array(await f.arrayBuffer()),f.name);
   if(/\.xlsx$/.test(nm))return rowsParse(await xlsxRows(new Uint8Array(await f.arrayBuffer())),f.name);
   const buf=new Uint8Array(await f.arrayBuffer());let txt=new TextDecoder('utf-8').decode(buf);if(txt.includes('\uFFFD'))txt=new TextDecoder('windows-1252').decode(buf);return csvParse(txt,f.name)}
 function csvParse(txt,fname){txt=txt.replace(/^﻿/,'');const first=txt.split(/\r?\n/).find(l=>/data|date/i.test(l))||txt.split('\n')[0];
@@ -918,32 +997,35 @@ function rowsParse(rows,fname){rows=rows.map(r=>r.map(x=>String(x??'')));
   const hi=rows.findIndex(r=>{const h=low(r);return h.some(x=>/^(data|date|started date|completed date|data operazione|data contabile|data valuta|data registrazione|giorno)/.test(x))&&h.some(x=>/importo|amount|ammontare|entrate|uscite|dare|avere|addebit|accredit|debit|credit|movimento/.test(x))});
   if(hi<0)throw new Error('Non trovo le colonne con data e importo. Servono almeno una colonna "Data" e una "Importo" (o "Entrate" e "Uscite").');
   const h=low(rows[hi]);const col=(...re)=>{for(const r of re){const i=h.findIndex(x=>r.test(x));if(i>=0)return i}return -1};
-  const iD=col(/^data (operazione|contabile|registrazione)/,/^started date/,/^completed date/,/^data$/,/^date$/,/^data/,/date/,/giorno/);
+  const cardL=h.some(x=>/^data acquisto/.test(x))&&h.some(x=>/^importo.*eur/.test(x));
+  const iD=cardL?col(/^data acquisto/):col(/^data (operazione|contabile|registrazione)/,/^started date/,/^completed date/,/^data$/,/^date$/,/^data/,/date/,/giorno/);
   const iDe=col(/^descrizione( operazione)?$/,/^description$/,/causale|descr|dettagl|operazione|beneficiar|esercente|merchant|controparte|narrative|memo|note/);
   const iPy=col(/payee|beneficiar|controparte|counterparty|ordinante|esercente|merchant|^nome$|^name$|^partner/),iRf=col(/payment reference|riferimento|^reference$|descrizione.?(completa|estesa)|causale|^memo$|^note$|^dettagli/),iTx=col(/transaction type|tipo (operazione|transazione|movimento)|tipologia/);
   const both=x=>/addebit.*accredit|accredit.*addebit|dare.*avere|avere.*dare|entrate.*uscite|uscite.*entrate/.test(x);
   const colN=(...re)=>{for(const r of re){const i=h.findIndex(x=>r.test(x)&&!both(x));if(i>=0)return i}return -1};
   const iIn=colN(/^entrate/,/^avere/,/accredit/,/^credit/,/importo entrate/,/^in$/);
   const iOut=colN(/^uscite/,/^dare/,/addebit/,/^debit/,/importo uscite/,/^out$/);
-  const iA=col(/^importo$/,/^amount$/,/^ammontare$/,/importo/,/amount/,/movimento/,{test:both});
+  const iA=col(/^importo.*\beur/,/^importo$/,/^amount$/,/^ammontare$/,/importo/,/amount/,/movimento/,{test:both});
   const iFee=col(/^fee$/,/commission/);const iSt=col(/^state$/,/^stato$/);const iT=col(/^tipo$/,/^type$/,/segno/);const iCo=col(/^conto$/,/^account$/,/^product$/);const iCat=col(/^categoria$/,/^category$/);
   if(iD<0||(iA<0&&iIn<0&&iOut<0))throw new Error('Non trovo le colonne con data e importo.');
   const hay=(fname.replace(/[_.-]+/g,' ')+' '+rows.slice(0,hi+1).flat().join(' ')).toLowerCase();
   let issuer=(CSV_BANKS.find(([k])=>new RegExp('(^|[^a-z])'+k+'([^a-z]|$)').test(hay))||[])[1]||'';
   if(!issuer&&h.includes('started date')&&h.includes('product'))issuer='Revolut';
   const items=[];
-  for(const r of rows.slice(hi+1)){const data=csvDate(r[iD]);if(!data)continue;if(iSt>=0&&/revert|declin|pending|annullat|rifiutat/i.test(r[iSt]||''))continue;
+  for(const r of rows.slice(hi+1)){const t1=r.map(x=>String(x).trim()).filter(Boolean);if(t1.length&&t1.length<=2&&/^(lista |elenco )?(autorizzazion|movimenti (non contabilizzati|in attesa))/i.test(t1[0]))break;
+    const data=csvDate(r[iD]);if(!data)continue;if(iSt>=0&&/revert|declin|pending|annullat|rifiutat/i.test(r[iSt]||''))continue;
     let v;if(iIn>=0||iOut>=0){const a=iIn>=0?Math.abs(csvAmt(r[iIn])||0):0,b=iOut>=0?Math.abs(csvAmt(r[iOut])||0):0;v=a-b;if(!a&&!b&&iA>=0)v=csvAmt(r[iA])}else v=csvAmt(r[iA]);
     if(!isFinite(v)||!v)continue;if(iT>=0&&/^(d|dare|addebito|uscita|debit|-)$/i.test(String(r[iT]).trim()))v=-Math.abs(v);if(iT>=0&&/^(a|avere|accredito|entrata|credit|\+)$/i.test(String(r[iT]).trim()))v=Math.abs(v);
-    const fee=iFee>=0?Math.abs(csvAmt(r[iFee])||0):0;let desc='';for(const ix of [iPy,iDe,iRf]){if(ix<0)continue;const x=String(r[ix]||'').replace(/\s+/g,' ').trim();if(!x)continue;const dl=desc.toLowerCase(),xl=x.toLowerCase();if(dl.includes(xl))continue;desc=xl.includes(dl)&&dl?x:(desc?desc+' ':'')+x}
+    let fee=iFee>=0?Math.abs(csvAmt(r[iFee])||0):0;if(cardL&&fee){v=v<0?v-fee:v+fee;fee=0}let desc='';for(const ix of [iPy,iDe,iRf]){if(ix<0)continue;const x=String(r[ix]||'').replace(/\s+/g,' ').trim();if(!x)continue;const dl=desc.toLowerCase(),xl=x.toLowerCase();if(dl.includes(xl))continue;desc=xl.includes(dl)&&dl?x:(desc?desc+' ':'')+x}
     if(iTx>=0){const ty=String(r[iTx]||'').trim();if(/refund|rimbors|storno|reso|transfer|bonific|ricarica|top.?up|withdraw|prelievo|direct debit|addebito diretto|sdd/i.test(ty)&&!desc.toLowerCase().includes(ty.toLowerCase()))desc+=(desc?' · ':'')+ty}
     desc=desc.slice(0,140)||'Movimento';
     items.push({date:data,desc,type:v>0?'in':'out',amount:Math.abs(v),category:iCat>=0?String(r[iCat]||'').trim():''});
     if(fee)items.push({date:data,desc:'Commissione '+desc.slice(0,60),type:'out',amount:fee,category:'Tasse'})}
+  const iHo=col(/^titolare$/,/^intestatario$/,/^cardholder$/);const hos=iHo>=0?[...new Set(rows.slice(hi+1).map(r=>String(r[iHo]||'').replace(/\s+/g,' ').trim()).filter(Boolean))]:[];
   const accN=iCo>=0?[...new Set(rows.slice(hi+1).map(r=>String(r[iCo]||'').trim()).filter(Boolean))]:[];
-  const hint=issuer||(accN.length===1&&!/^current|^savings$/i.test(accN[0])?accN[0]:'')||fname.replace(/\.(csv|txt|xlsx)$/i,'').replace(/[_-]+/g,' ').replace(/\b\d[\d ]*\b/g,'').replace(/\b(movimenti|estratto|conto|export|lista|elenco|transazioni|transactions|statement)\b/gi,'').replace(/[<>"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
+  const hint=issuer||(accN.length===1&&!/^current|^savings$/i.test(accN[0])?accN[0]:'')||fname.replace(/\.(csv|txt|xlsx?)$/i,'').replace(/[_-]+/g,' ').replace(/\b\d[\d ]*\b/g,'').replace(/\b(movimenti|estratto|conto|export|lista|elenco|transazioni|transactions|statement)\b/gi,'').replace(/[<>"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
   const ds=items.map(x=>x.date).sort();
-  return{kind:/carta|card/i.test(hay)?'carta':'csv',issuer,period:ds.length?dLab(ds[0])+' – '+dLab(ds.at(-1)):'',account_hint:hint||'Conto importato',items}}
+  return{kind:cardL||/carta|card/i.test(hay)?'carta':'csv',issuer,period:ds.length?dLab(ds[0])+' – '+dLab(ds.at(-1)):'',account_hint:cardL&&!issuer?'Carta di credito':hint||'Conto importato',...(hos.length===1&&/^[a-zà-ù' ]{5,60}$/i.test(hos[0])?{holder:hos[0]}:{}),items}}
 async function openJson(files){const N={acc:[],tx:[],bud:[],rule:[],doc:[]};let ok=0;for(const f of files){const k=Object.keys(FILES).find(k=>f.name.toLowerCase().startsWith(FILES[k][0].replace('.json','')));if(!k)continue;try{N[k]=readList(await f.text(),k);ok++}catch(e){toast(f.name+': '+e.message)}}
   if(!ok)return toast('Nessun file riconosciuto: usa conti.json, movimenti.json, budget.json, regole.json, documenti.json');S=N;normAll();mode='local';dirty=false;persist();if(dirH)for(const k in FILES)writeFile(k);renderAll();toast(`Aperti ${ok} file`)}
 const mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
