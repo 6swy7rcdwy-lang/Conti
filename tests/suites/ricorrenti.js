@@ -152,4 +152,20 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
   // in Spese → Spese fisse ogni voce si corregge toccandola (importo, ogni quanto, scadenza)
   await p.evaluate(()=>{T_.ev("mode='local';renderAll()");location.hash='#spese'});await p.waitForTimeout(500);
   const ed=await p.evaluate(()=>{document.getElementById('recur').closest('details').open=true;const r=document.querySelector('#recur .rc[data-rk]');if(!r)return'nessuna voce';r.querySelector('b').click();const h=document.querySelector('#shBody h3');return h?h.textContent:'niente'});
-  t.ok(/ricorrenza/i.test(ed),'Spese fisse: toccando una voce si apre la sua scheda per correggerla ('+ed+')')};
+  t.ok(/ricorrenza/i.test(ed),'Spese fisse: toccando una voce si apre la sua scheda per correggerla ('+ed+')');
+  // 13) due rate di mutuo dello stesso conto; un estratto in un altro formato ripete alcune rate: restano entrambe
+  const mu=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g(),cm=E('today')().slice(0,7),add=E('addM');S.tx.length=0;S.ric.length=0;S.acc.length=0;S.acc.push({id:'B',nome:'Banca Mutuo',tipo:'corrente'});let i=0;
+    const tx=(m,d,imp,desc)=>S.tx.push({id:'mu'+(++i),data:m+'-'+d,tipo:'uscita',importo:imp,descrizione:desc,categoria:'Rate e prestiti',conto:'B'});const M=k=>add(cm,-k);
+    for(let k=3;k>=1;k--){tx(M(k),'14',546.5,'Addebito rata mutuo Scad.:14');tx(M(k),'20',233.24,'Addebito rata mutuo Scad.:20')}
+    tx(M(3),'20',233.24,'Rimborso finanziamenti Addebito rata mutuo Scad.:20');tx(M(1),'21',233.24,'Rimborso finanziamenti Addebito rata mutuo Scad.:20');tx(M(1),'14',546.5,'Rimborso finanziamenti Addebito rata mutuo Scad.:14');
+    for(let k=3;k>=0;k--)tx(k?M(k):cm,'02',5,'Canone conto');
+    return E('ricAll')().filter(x=>/mutuo/i.test(x.name)).map(x=>x.amt).sort((a,b)=>a-b)});
+  t.eq(mu,[23324,54650],'rate di mutuo ripetute da un altro estratto: le due rate (233,24 € e 546,50 €) restano tra le ricorrenti');
+  // una rata di mutuo si chiude da sola solo dopo 3 scadenze saltate, non 2
+  const lo=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g(),cm=E('today')().slice(0,7),add=E('addM');S.tx.length=0;S.ric.length=0;S.acc.length=0;S.acc.push({id:'L',nome:'Banca Prestito',tipo:'corrente'});let i=0;
+    const tx=(m,d,imp,desc,cat)=>S.tx.push({id:'lo'+(++i),data:m+'-'+d,tipo:'uscita',importo:imp,descrizione:desc,categoria:cat,conto:'L'});const M=k=>add(cm,-k);
+    for(let k=8;k>=1;k--)tx(M(k),'25',10+k,'Pagamento POS Supermercato','Spesa');
+    for(let k=8;k>=3;k--)tx(M(k),'05',150,'Addebito rata finanziamento Auto Prova','Rate e prestiti');   // 2 saltate: resta
+    for(let k=8;k>=4;k--)tx(M(k),'06',80,'Addebito rata prestito Divano Prova','Rate e prestiti');      // 3 saltate: finita
+    const R=E('ricDetect')(true),f=n=>R.find(x=>new RegExp(n,'i').test(x.name));const a=R.find(x=>x.amt===15000),d=R.find(x=>x.amt===8000);return{auto:!!a?.gone,div:!!d?.gone,n:[!!a,!!d]}});
+  t.eq(lo,{auto:false,div:true,n:[true,true]},'rate e finanziamenti: 2 scadenze saltate non bastano, con 3 la voce si chiude')};

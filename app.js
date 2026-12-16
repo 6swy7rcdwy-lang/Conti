@@ -327,7 +327,10 @@ function ricDetect(){const P=ricPrefs(),g=new Map();
       const kw=C.some(t=>RIC_KW.test(t.descrizione)||RIC_CATS.has(t.categoria));
       const dd=C.map(t=>+t.data.slice(8,10)),dsp=Math.min(Math.max(...dd)-Math.min(...dd),31-Math.max(...dd)+Math.min(...dd));
       const per=ricPer(C,kw);
-      let ok=(per.u==='w'&&(kw||!C.every(t=>RIC_FREE.has(t.categoria))))||(nm>=2&&C.length/nm<=(util?2.5:1.5)&&(kw||dsp<=6||per.n>1))||(nm===1&&C.length<=(util?2:1)&&kw);
+      // copie dello stesso pagamento (stesso importo a pochi giorni, per esempio da due estratti dello stesso conto in formati diversi)
+      // contano una volta sola: altrimenti una rata doppia in un mese sembra un pagamento qualsiasi e la ricorrenza sparisce
+      const nU=ricUniq(C);
+      let ok=(per.u==='w'&&(kw||!C.every(t=>RIC_FREE.has(t.categoria))))||(nm>=2&&nU/nm<=(util?2.5:1.5)&&(kw||dsp<=6||per.n>1))||(nm===1&&nU<=(util?2:1)&&kw);
       if(ok&&nm>=2&&!kw&&per.u==='m'){const sm=[...ms].sort(),acc=C[0].conto;for(let mm=addM(sm[0],per.n);mm<sm.at(-1);mm=addM(mm,per.n))if(!ms.has(mm)&&S.tx.some(t=>t.conto===acc&&t.data.startsWith(mm))){ok=false;break}}
       if(ok&&!kw&&nm<3&&!util&&C.every(t=>RX.person.test(t.descrizione.toLowerCase())&&/^(Altro|Altre entrate|Regali)$/.test(t.categoria)))ok=false;
       if(ok&&C.every(t=>t.categoria==='Rimborsi'))ok=false;
@@ -349,11 +352,15 @@ function ricDetect(){const P=ricPrefs(),g=new Map();
    e per quel conto l'estratto copre già quelle date (altrimenti potrebbe solo mancare l'import): la voce si chiude da sola.
    Vale per le riconosciute dagli estratti, anche se corrette; non se hai messo tu una data di fine o hai detto «È ancora attiva».
    Le scadenze si fermano dopo l'ultimo pagamento, così i mesi passati restano com'erano. */
-const RIC_GONE_N=u=>u==='w'?4:2;
+const RIC_LOAN=/rata (del )?(mutuo|finanziam|prestit)|mutuo|finanziament|prestito|leasing/i;
+// rate, mutui e finanziamenti: una voce che sparisce per errore è grave, quindi servono 3 scadenze saltate
+const RIC_GONE_N=(u,loan)=>u==='w'?4:loan?3:2;
+function ricUniq(C){const L=[...C].sort((a,b)=>a.data<b.data?-1:1),k=[];for(const t of L)if(!k.some(x=>x.importo===t.importo&&x.conto===t.conto&&Math.abs(dDiff(x.data,t.data))<=3))k.push(t);return k.length}
 function ricGone(it,C,P){if(it.end||it.man||(P||ricPrefs())['fine:'+it.k]==='no')return;const win=it.per.u==='w'?3:10,accs=new Set([...C.map(t=>t.conto),it.conto]);
   let cov='';for(const t of S.tx)if(accs.has(t.conto)&&t.data>cov)cov=t.data;const td=today(),lim=cov<td?cov:td,after=isoAdd(it.last,win);
   const miss=ricOcc({...it,txs:[],end:''},isoAdd(after,1),isoAdd(lim,1)).filter(o=>o.d>after&&isoAdd(o.d,win)<=lim);
-  if(miss.length>=RIC_GONE_N(it.per.u)){it.gone=it.last;it.end=after}}
+  const loan=it.cat==='Rate e prestiti'||C.some(t=>t.categoria==='Rate e prestiti'||RIC_LOAN.test(t.descrizione));
+  if(miss.length>=RIC_GONE_N(it.per.u,loan)){it.gone=it.last;it.end=after}}
 function ricDates(it,from,to){return ricOcc(it,from,to).filter(o=>!o.paid&&o.d>=from&&o.d<to).map(o=>o.d)}
 function isoAdd(iso,days){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10)}
 function varAvg(R){const fixed=new Set();for(const it of R)if(it.tipo==='uscita')for(const id of it.ids)fixed.add(id);const cm=today().slice(0,7);
@@ -1255,7 +1262,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='16 dic 2026, 20:20';
+const APPV='16 dic 2026, 20:25';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
