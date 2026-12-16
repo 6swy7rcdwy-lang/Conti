@@ -356,17 +356,11 @@ function ricGone(it,C,P){if(it.end||it.man||(P||ricPrefs())['fine:'+it.k]==='no'
   if(miss.length>=RIC_GONE_N(it.per.u)){it.gone=it.last;it.end=after}}
 function ricDates(it,from,to){return ricOcc(it,from,to).filter(o=>!o.paid&&o.d>=from&&o.d<to).map(o=>o.d)}
 function isoAdd(iso,days){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10)}
-// spese fisse per natura (rate, mutuo, affitto, bollette, assicurazioni): mai tra le non fisse, anche se non abbinate a una ricorrenza
-const FIXNAT=/\bmutu[oi]\b|finanziament|prestit[oi]|assicura|polizz|\brc ?auto\b/i;
-const fixNat=t=>t.tipo==='uscita'&&!internal(t)&&ct(t.importo)<ONEOFF*10&&(t.categoria==='Rate e prestiti'||t.categoria==='Bollette'||FIXNAT.test(t.descrizione||''));
 function varAvg(R){const fixed=new Set();for(const it of R)if(it.tipo==='uscita')for(const id of it.ids)fixed.add(id);const cm=today().slice(0,7);
-  const nat=new Set();for(const t of S.tx)if(!fixed.has(t.id)&&fixNat(t)){nat.add(t.id);fixed.add(t.id)}
-  const months=[...new Set(S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)))].filter(m=>m<cm).sort();if(!months.length)return{v:0,f:0,n:0,xf:0,xl:[],nat,rough:true,fixed,use:[]};
+  const months=[...new Set(S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)))].filter(m=>m<cm).sort();if(!months.length)return{v:0,f:0,n:0,rough:true,fixed,use:[]};
   const ref=months.at(-1);let use=months.filter(m=>fullMonth(m,ref)).slice(-6),rough=false;if(!use.length){use=months.slice(-6);rough=true}if(use.length<2)rough=true;
   let v=0,f=0,oo=0;for(const m of use){const fx=S.tx.filter(t=>t.data.startsWith(m)&&fixed.has(t.id)).reduce((s,t)=>s+ct(t.importo),0),o=oneOff(m,fixed);v+=Math.max(0,monthStats(m).out-fx-o);f+=fx;oo+=o}
-  const xg={};for(const t of S.tx)if(nat.has(t.id)&&use.some(m=>t.data.startsWith(m))){const k=ricMerch(t.descrizione);(xg[k]||={name:k,cat:t.categoria||'Altro',v:0,n:0}).v+=ct(t.importo);xg[k].n++}
-  const xl=Object.values(xg).map(x=>({...x,v:Math.round(x.v/use.length),n:x.n/use.length})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
-  return{v:Math.round(v/use.length),f:Math.round(f/use.length),oo:Math.round(oo/use.length),n:use.length,xf:xl.reduce((a,x)=>a+x.v,0),xl,nat,rough,fixed,use}}
+  return{v:Math.round(v/use.length),f:Math.round(f/use.length),oo:Math.round(oo/use.length),n:use.length,rough,fixed,use}}
 function varCats(VA){const out={},use=VA.use||[],n=use.length;if(!n)return[];
   for(const m of use){const cat=Object.assign({},monthStats(m).cat);for(const t of S.tx){if(!t.data.startsWith(m)||t.tipo!=='uscita'||internal(t))continue;const c=t.categoria||'Altro',v=ct(t.importo);if(VA.fixed.has(t.id)||v>=ONEOFF){if(c in cat)cat[c]-=v;continue}const o=(out[c]||={v:0,n:0,sh:{}});o.n++;const k=merch(t.descrizione)||t.descrizione;o.sh[k]=(o.sh[k]||0)+v}
     for(const c in cat){(out[c]||={v:0,n:0,sh:{}}).v+=cat[c]}}
@@ -381,10 +375,10 @@ function monthBudget(m,fixed){const L=[];for(const t of S.tx){if(!internal(t))co
   return{acc,amt,when,spent,left:amt-spent,name:accBy()[acc]?.nome||''}}
 function monthPlan(R,VA){const td=today(),m=td.slice(0,7),to=addM(m,1)+'-01';const IN=R.filter(it=>it.tipo==='entrata'&&it.sure),OUT=R.filter(it=>it.tipo==='uscita');
   const occ=(L)=>L.flatMap(it=>ricDates(it,m+'-01',to).map(d=>({d,it}))).sort((x,y)=>x.d<y.d?-1:1);const st=monthStats(m),ein=occ(IN),eout=occ(OUT);
-  const inExp=ein.reduce((s,o)=>s+o.it.amt,0);let outExp=eout.reduce((s,o)=>s+o.it.amt,0);
+  const inExp=ein.reduce((s,o)=>s+o.it.amt,0),outExp=eout.reduce((s,o)=>s+o.it.amt,0),big=st.inc+inExp-st.out-outExp;
   const daysLeft=Math.max(1,Math.round((new Date(to+'T12:00:00')-new Date(td+'T12:00:00'))/864e5));
   const fxPaid=S.tx.filter(t=>t.data.startsWith(m)&&VA.fixed.has(t.id)).reduce((s,t)=>s+ct(t.importo),0);const oneM=oneOff(m,VA.fixed),varSpent=Math.max(0,st.out-fxPaid-oneM);const varRest=Math.max(0,VA.v-varSpent);
-  const B=monthBudget(m,VA.fixed);const vr=B?Math.max(0,B.left):varRest;const big=st.inc+inExp-st.out-outExp;return{m,to,st,ein,eout,inExp,outExp,big,daysLeft,varSpent,varRest:vr,oneM,B,end:big-vr,OUT,mon:MNL[+m.slice(5,7)-1].toLowerCase()}}
+  const B=monthBudget(m,VA.fixed);const vr=B?Math.max(0,B.left):varRest;return{m,to,st,ein,eout,inExp,outExp,big,daysLeft,varSpent,varRest:vr,oneM,B,end:big-vr,OUT,mon:MNL[+m.slice(5,7)-1].toLowerCase()}}
 const usedLab=VA=>VA.use.length?(VA.use.length===1?mLab(VA.use[0]).split(' ')[0].toLowerCase():MNL[+VA.use[0].slice(5,7)-1].slice(0,3).toLowerCase()+'–'+MNL[+VA.use.at(-1).slice(5,7)-1].slice(0,3).toLowerCase()):'';
 function planText(P,VA){if(P.B){const B=P.B,head=`Il ${dLab(B.when)} hai spostato <b>${fm(B.amt)}</b> su ${esc(B.name)} per le spese di ${P.mon}: finora ne hai usati <b>${fm(B.spent)}</b>`;
     if(B.left<0)return`${head} e li hai superati di <b style="color:var(--t-neg)">${fm(-B.left)}</b>. Così chiudi il mese a <b style="color:var(${P.end>=0?'--t-pos':'--t-neg'})">${P.end>=0?'+':'−'}${fm(Math.abs(P.end))}</b>.`;
@@ -561,29 +555,27 @@ function renderTips(){const el=$('#tips');if(!el)return;const box=$('#saveBox');
   el.onclick=e=>{const b=e.target.closest('[data-tip]');if(!b)return;const k='tip:'+b.dataset.tip,v=b.dataset.v;S.ric=(S.ric||[]).filter(x=>x.k!==k);if(v==='si')S.ric.push({k,v,r:{m:today().slice(0,7)}});else if(v)S.ric.push({k,v});persist();renderTips()}}
 let rKind='f',rSel='';function renderRecur(){const el=$('#recur');if(!el)return;const RA=ricAll(),VA=varAvg(RA),td=today(),R=RA.filter(it=>!it.gone);const OUT=R.filter(it=>it.tipo==='uscita'),IN=R.filter(it=>it.tipo==='entrata');
   if(!R.length){el.innerHTML='<p class="empty">Servono almeno due mesi di movimenti per riconoscere abbonamenti, bollette e rate.</p>';return}
-  const XL=VA.xl||[],F=OUT.reduce((s,it)=>s+perEq(it),0)+(VA.xf||0),V=VA.v,tot=F+V||1,pf=Math.round(F/tot*100);
+  const F=OUT.reduce((s,it)=>s+perEq(it),0),V=VA.v,tot=F+V||1,pf=Math.round(F/tot*100);
   const next=it=>{const d=ricNext(it,td);return d&&d<isoAdd(td,400)?'prossima '+dLab(d):''};
   const art=d=>[1,8,11].includes(d)?"l'"+d:'il '+d;
-  const row=it=>`<div class="rc"><div><b>${esc(it.name)}</b><small>${esc(it.cat||'')} · ${perLab(it)}${next(it)?' · '+next(it):''}</small>${it.sure?'':`<span class="rq">Si ripete ${perLab(it,1)}? <button type="button" class="ghost" data-rsi="${esc(it.k)}">Sì</button><button type="button" class="ghost" data-rno="${esc(it.k)}">No</button></span>`}</div><span class="ra">${fm(it.amt)}${it.per.u==='m'&&it.per.n===1?'':`<small>${fm(perEq(it))} al mese</small>`}</span>${it.sure?`<button type="button" class="ghost rxh" data-rno="${esc(it.k)}" aria-label="Non è fissa: togli ${esc(it.name)}">Togli</button>`:''}</div>`;
+  const row=it=>`<div class="rc" data-rk="${esc(it.k)}" role="button" tabindex="0" style="cursor:pointer" aria-label="Modifica ${esc(it.name)}"><div><b>${esc(it.name)}</b><small>${esc(it.cat||'')} · ${perLab(it)}${next(it)?' · '+next(it):''}</small>${it.sure?'':`<span class="rq">Si ripete ${perLab(it,1)}? <button type="button" class="ghost" data-rsi="${esc(it.k)}">Sì</button><button type="button" class="ghost" data-rno="${esc(it.k)}">No</button></span>`}</div><span class="ra">${fm(it.amt)}${it.per.u==='m'&&it.per.n===1?'':`<small>${fm(perEq(it))} al mese</small>`}</span>${it.sure?`<button type="button" class="ghost rxh" data-rno="${esc(it.k)}" aria-label="Non è fissa: togli ${esc(it.name)}">Togli</button>`:''}</div>`;
   const srow=it=>`<div class="sw"><div class="swa"><button type="button" data-rno="${esc(it.k)}" tabindex="-1">Togli</button></div><div class="swf">${row(it)}</div></div>`;
   const nNo=(S.ric||[]).filter(r=>r.v==='no').length;
   const VC=varCats(VA),nf=rKind==='v',FP=i=>`hsl(${[18,345,300,262,32,325,280,245][i%8]} ${82-(i>>3)*6}% ${62-(i>>3)*10}%)`;
-  const OS=OUT.slice().sort((a,b)=>perEq(b)-perEq(a)),parts=nf?VC.map(x=>({id:x.c,n:x.c,v:x.v,c:colOf(x.c)})):[...OS.map(it=>({id:it.k,n:it.name,v:perEq(it)})),...XL.map(x=>({id:'nat:'+x.name,n:x.name,v:x.v}))].sort((a,b)=>b.v-a.v).map((x,i)=>({...x,c:FP(i)}));
+  const OS=OUT.slice().sort((a,b)=>perEq(b)-perEq(a)),parts=nf?VC.map(x=>({id:x.c,n:x.c,v:x.v,c:colOf(x.c)})):OS.map((it,i)=>({id:it.k,n:it.name,v:perEq(it),c:FP(i)}));
   if(rSel&&!parts.some(x=>x.id===rSel))rSel='';const ptot=parts.reduce((a,x)=>a+x.v,0)||1,sp=parts.find(x=>x.id===rSel);
   const ap=x=>x<0.75?'meno di un pagamento al mese':Math.round(x)===1?'circa un pagamento al mese':`circa ${Math.round(x)} pagamenti al mese`;
   const vrow=x=>`<div class="rc"><div><b>${esc(x.c)}</b><small>${ap(x.n)}${x.sh.length?' · '+x.sh.map(esc).join(', '):''}</small></div><span class="ra">${fm(x.v)}<small>${Math.round(x.v/ptot*100)}% delle non fisse</small></span></div>`;
   const seg=`<div class="seg" role="radiogroup" aria-label="Quali spese" style="margin:0 0 14px"><label><input type="radio" name="rkind" value="f"${nf?'':' checked'}><span>Fisse · ${pf}%</span></label><label><input type="radio" name="rkind" value="v"${nf?' checked':''}><span>Non fisse · ${100-pf}%</span></label></div>`;
   const pie=parts.length?`<div class="pie ${rSel?'sel':''}">${pieSvg(parts,ptot,sp?fm(sp.v):fm(nf?V:F),sp?(sp.n.length>22?sp.n.slice(0,21)+'…':sp.n):(nf?'non fisse al mese':'fisse al mese'),rSel)}<div class="leg">${parts.map(x=>`<button type="button" data-rs="${esc(x.id)}" class="${rSel===x.id?'on':''}"><i class="dot" style="background:${x.c}"></i><span>${esc(x.n)}</span><span class="v">${fm(x.v)}</span><span class="pct">${Math.round(x.v/ptot*100)}%</span></button>`).join('')}</div></div>${rSel?`<button type="button" class="allbtn" data-rs="${esc(rSel)}">${nf?'Mostra tutte le categorie':'Mostra tutte le voci'}</button>`:`<p class="note" style="margin:10px 0 0">${nf?'Tocca una categoria per vedere dove spendi.':'Tocca una voce per vedere il dettaglio.'}</p>`}`:'';
   let body;if(nf){const L=rSel?VC.filter(x=>x.c===rSel):VC;body=`<h4>${rSel?esc(rSel):'Spese non fisse (stima)'}</h4><p class="note" style="margin:0 0 4px">Media al mese di ${esc(usedLab(VA))}${VA.rough?', stima ancora grezza':''}. Le spese una tantum sopra ${fe(ONEOFF)} non contano.</p>`+(L.map(vrow).join('')||'<p class="note">Nessuna.</p>')+(rSel&&L[0]?`<h4>Dove spendi, in media al mese</h4>`+hbars(L[0].shv.slice(0,8),L[0].shv[0]?.v||1,colOf(rSel)):'')}
-  else{const L=rSel?OUT.filter(it=>it.k===rSel):OUT,X=rSel?XL.filter(x=>'nat:'+x.name===rSel):XL;
-    const xrow=x=>`<div class="rc"><div><b>${esc(x.name)}</b><small>${esc(x.cat)} · fissa per natura, scadenza non ancora riconosciuta</small></div><span class="ra">${fm(x.v)}<small>in media al mese</small></span></div>`;
-    body=`<h4>${rSel?'Dettaglio':'Spese fisse'}</h4>`+((L.map(srow).join('')+X.map(xrow).join(''))||'<p class="note">Nessuna.</p>')}
-  el.innerHTML=`<p class="note" style="margin:-6px 0 12px">Riconosciute da sole guardando cosa si ripete e ogni quanto. Le voci che non arrivano ogni mese contano in media al mese. Se una voce non è fissa, scorrila verso sinistra per toglierla.</p>
+  else{const L=rSel?OUT.filter(it=>it.k===rSel):OUT;body=`<h4>${rSel?'Dettaglio':'Spese fisse'}</h4>`+(L.map(srow).join('')||'<p class="note">Nessuna.</p>')}
+  el.innerHTML=`<p class="note" style="margin:-6px 0 12px">Riconosciute da sole guardando cosa si ripete e ogni quanto. Le voci che non arrivano ogni mese contano in media al mese. Tocca una voce per correggere importo, ogni quanto e scadenza; se non è fissa, scorrila verso sinistra per toglierla.</p>
     ${seg}${pie}${body}
     ${IN.length&&!rSel?`<h4>Entrate che si ripetono</h4>${IN.map(srow).join('')}`:''}
     ${nNo&&!rSel?`<p style="margin:10px 0 0"><button type="button" class="link" id="rRes" style="background:none;border:0;padding:0">Rimetti le ${nNo} voci tolte</button></p>`:''}`;
   el.querySelectorAll('[name=rkind]').forEach(i=>i.onchange=()=>{rKind=i.value;rSel='';renderRecur()});
-  swipeList(el);el.onclick=e=>{const ps=e.target.closest('[data-rs],[data-pc]');if(ps){const k=ps.dataset.rs||ps.dataset.pc;rSel=rSel===k?'':k;return renderRecur()}const a=e.target.closest('[data-rno]'),b=e.target.closest('[data-rsi]');if(a&&a.dataset.rno.startsWith('man:'))return ricRemove(a.dataset.rno);if(a){ricSet(a.dataset.rno,'no');toast('Tolta dalle spese fisse',()=>ricSet(a.dataset.rno,''))}else if(b){ricSet(b.dataset.rsi,'si');toast('Segnata come spesa fissa')}else if(e.target.id==='rRes'){S.ric=(S.ric||[]).filter(r=>r.v!=='no');persist();renderAll()}}}
+  swipeList(el);el.onclick=e=>{const ps=e.target.closest('[data-rs],[data-pc]');if(ps){const k=ps.dataset.rs||ps.dataset.pc;rSel=rSel===k?'':k;return renderRecur()}const a=e.target.closest('[data-rno]'),b=e.target.closest('[data-rsi]');if(a&&a.dataset.rno.startsWith('man:'))return ricRemove(a.dataset.rno);if(a){ricSet(a.dataset.rno,'no');toast('Tolta dalle spese fisse',()=>ricSet(a.dataset.rno,''))}else if(b){ricSet(b.dataset.rsi,'si');toast('Segnata come spesa fissa')}else if(e.target.id==='rRes'){S.ric=(S.ric||[]).filter(r=>r.v!=='no');persist();renderAll()}else{const r=e.target.closest('[data-rk]');if(r)ricEdit(r.dataset.rk)}};el.onkeydown=e=>{if(e.key==='Enter'){const r=e.target.closest('[data-rk]');if(r&&e.target===r)ricEdit(r.dataset.rk)}}}
 
 function sgn(t,id){const v=ct(t.importo);if(t.tipo==='entrata')return t.conto===id?v:0;if(t.tipo==='uscita')return t.conto===id?-v:0;return(t.conto===id?-v:0)+(t.contoDest===id?v:0)}
 function balAt(a,D){const x=anchorOf(a),aft=d=>x.incl?d>=x.d:d>x.d;let v=x.v;for(const t of S.tx){if(t.conto!==a.id&&t.contoDest!==a.id)continue;const d=t.data;if(aft(d)){if(d<=D)v+=sgn(t,a.id)}else if(d>D)v-=sgn(t,a.id)}return v}

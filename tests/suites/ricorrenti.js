@@ -148,4 +148,8 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
   // una data di fine scelta da te vale sempre
   const ue=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g();S.ric=S.ric.filter(r=>!r.k.startsWith('fine:'));const it=E('ricAll')().find(x=>/netflix/i.test(x.name));const e='2099-01-31';
     S.ric.push({k:it.k,v:'si',r:{name:it.name,amt:it.amt,per:it.per,a0:it.a0,end:e}});const it2=E('ricAll')().find(x=>x.k===it.k);S.ric=S.ric.filter(r=>r.k!==it.k);return{gone:!!it2.gone,end:it2.end}});
-  t.eq(ue,{gone:false,end:'2099-01-31'},'con una tua data «Fino al» non si chiude da sola')};
+  t.eq(ue,{gone:false,end:'2099-01-31'},'con una tua data «Fino al» non si chiude da sola');
+  // in Spese → Spese fisse ogni voce si corregge toccandola (importo, ogni quanto, scadenza)
+  await p.evaluate(()=>{T_.ev("mode='local';renderAll()");location.hash='#spese'});await p.waitForTimeout(500);
+  const ed=await p.evaluate(()=>{document.getElementById('recur').closest('details').open=true;const r=document.querySelector('#recur .rc[data-rk]');if(!r)return'nessuna voce';r.querySelector('b').click();const h=document.querySelector('#shBody h3');return h?h.textContent:'niente'});
+  t.ok(/ricorrenza/i.test(ed),'Spese fisse: toccando una voce si apre la sua scheda per correggerla ('+ed+')')};
