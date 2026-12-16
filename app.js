@@ -325,8 +325,8 @@ function ricGone(it,C,P){if(it.end||it.man||(P||ricPrefs())['fine:'+it.k]==='no'
 function ricDates(it,from,to){return ricOcc(it,from,to).filter(o=>!o.paid&&o.d>=from&&o.d<to).map(o=>o.d)}
 function isoAdd(iso,days){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10)}
 // spese fisse per natura (rate, mutuo, affitto, bollette, assicurazioni): mai tra le non fisse, anche se non abbinate a una ricorrenza
-const FIXNAT=/\bmutu[oi]\b|\brat[ae]\b|finanziament|prestit[oi]|affitt|locazion|canone|assicura|polizz|condomin|\brc ?auto\b/i;
-const fixNat=t=>t.tipo==='uscita'&&!internal(t)&&ct(t.importo)<ONEOFF*20&&(t.categoria==='Rate e prestiti'||t.categoria==='Bollette'||FIXNAT.test(t.descrizione||''));
+const FIXNAT=/\bmutu[oi]\b|finanziament|prestit[oi]|assicura|polizz|\brc ?auto\b/i;
+const fixNat=t=>t.tipo==='uscita'&&!internal(t)&&ct(t.importo)<ONEOFF*10&&(t.categoria==='Rate e prestiti'||t.categoria==='Bollette'||FIXNAT.test(t.descrizione||''));
 function varAvg(R){const fixed=new Set();for(const it of R)if(it.tipo==='uscita')for(const id of it.ids)fixed.add(id);const cm=today().slice(0,7);
   const nat=new Set();for(const t of S.tx)if(!fixed.has(t.id)&&fixNat(t)){nat.add(t.id);fixed.add(t.id)}
   const months=[...new Set(S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)))].filter(m=>m<cm).sort();if(!months.length)return{v:0,f:0,n:0,xf:0,xl:[],nat,rough:true,fixed,use:[]};
@@ -352,8 +352,7 @@ function monthPlan(R,VA){const td=today(),m=td.slice(0,7),to=addM(m,1)+'-01';con
   const inExp=ein.reduce((s,o)=>s+o.it.amt,0);let outExp=eout.reduce((s,o)=>s+o.it.amt,0);
   const daysLeft=Math.max(1,Math.round((new Date(to+'T12:00:00')-new Date(td+'T12:00:00'))/864e5));
   const fxPaid=S.tx.filter(t=>t.data.startsWith(m)&&VA.fixed.has(t.id)).reduce((s,t)=>s+ct(t.importo),0);const oneM=oneOff(m,VA.fixed),varSpent=Math.max(0,st.out-fxPaid-oneM);const varRest=Math.max(0,VA.v-varSpent);
-  const natPaid=S.tx.filter(t=>t.data.startsWith(m)&&VA.nat&&VA.nat.has(t.id)).reduce((s,t)=>s+ct(t.importo),0),natRest=Math.max(0,(VA.xf||0)-natPaid);
-  const B=monthBudget(m,VA.fixed);const vr=B?Math.max(0,B.left):varRest;outExp+=natRest;const big=st.inc+inExp-st.out-outExp;return{m,to,st,ein,eout,inExp,outExp,big,daysLeft,varSpent,varRest:vr,oneM,B,end:big-vr,OUT,mon:MNL[+m.slice(5,7)-1].toLowerCase()}}
+  const B=monthBudget(m,VA.fixed);const vr=B?Math.max(0,B.left):varRest;const big=st.inc+inExp-st.out-outExp;return{m,to,st,ein,eout,inExp,outExp,big,daysLeft,varSpent,varRest:vr,oneM,B,end:big-vr,OUT,mon:MNL[+m.slice(5,7)-1].toLowerCase()}}
 const usedLab=VA=>VA.use.length?(VA.use.length===1?mLab(VA.use[0]).split(' ')[0].toLowerCase():MNL[+VA.use[0].slice(5,7)-1].slice(0,3).toLowerCase()+'–'+MNL[+VA.use.at(-1).slice(5,7)-1].slice(0,3).toLowerCase()):'';
 function planText(P,VA){if(P.B){const B=P.B,head=`Il ${dLab(B.when)} hai spostato <b>${fm(B.amt)}</b> su ${esc(B.name)} per le spese di ${P.mon}: finora ne hai usati <b>${fm(B.spent)}</b>`;
     if(B.left<0)return`${head} e li hai superati di <b style="color:var(--t-neg)">${fm(-B.left)}</b>. Così chiudi il mese a <b style="color:var(${P.end>=0?'--t-pos':'--t-neg'})">${P.end>=0?'+':'−'}${fm(Math.abs(P.end))}</b>.`;
@@ -455,7 +454,7 @@ function ricEdit(k){const R=ricAll(),man=ricMatch(ricMan()),it=k?(man.find(x=>x.
 function homePlan(m){const R=ricAll(),VA=varAvg(R),cm=today().slice(0,7);const fxOf=mm=>S.tx.filter(t=>t.data.startsWith(mm)&&VA.fixed.has(t.id)).reduce((a,t)=>a+ct(t.importo),0);let o;
   if(m===cm){const P=monthPlan(R,VA);o={k:'now',P,inA:P.st.inc,inE:P.inExp,outA:P.st.out,fxPaid:Math.max(0,P.st.out-P.varSpent-P.oneM),varSpent:P.varSpent,oneM:P.oneM,fxE:P.outExp,varE:P.varRest,B:P.B}}
   else if(m<cm){const st=monthStats(m),fx=fxOf(m),one=oneOff(m,VA.fixed);o={k:'past',inA:st.inc,inE:0,outA:st.out,fxPaid:Math.min(fx,st.out),varSpent:Math.max(0,st.out-fx-one),oneM:Math.min(one,Math.max(0,st.out-fx)),fxE:0,varE:0}}
-  else{const {T}=ricMonth(R,m);o={k:'next',inA:0,inE:T.dueIn,outA:0,fxPaid:0,varSpent:0,oneM:0,fxE:T.dueOut+(VA.xf||0),varE:VA.n?VA.v:0}}
+  else{const {T}=ricMonth(R,m);o={k:'next',inA:0,inE:T.dueIn,outA:0,fxPaid:0,varSpent:0,oneM:0,fxE:T.dueOut,varE:VA.n?VA.v:0}}
   o.R=R;o.VA=VA;o.m=m;o.inT=o.inA+o.inE;o.outT=o.outA+o.fxE+o.varE;o.end=o.inT-o.outT;o.fx=o.fxPaid+o.fxE;o.vr=o.varSpent+o.varE;return o}
 function renderForecast(){const el=$('#planBox');if(!el)return;if(mode==='demo'||!S.tx.length){el.hidden=true;return}el.hidden=false;
   const m=cur,td=today(),cm=td.slice(0,7),mon=MNL[+m.slice(5,7)-1].toLowerCase();let per='m';try{per=localStorage.getItem('conti.prev')||'m'}catch(e){}if(m!==cm)per='m';
@@ -464,7 +463,7 @@ function renderForecast(){const el=$('#planBox');if(!el)return;if(mode==='demo'|
   const sgn=v=>`<b class="pbig" style="color:var(${v>=0?'--t-pos':'--t-neg'})">${v>=0?'+':'−'}${fm(Math.abs(v))}</b>`;
   let title,bigLab,big,sub='',lines='';
   if(per!=='m'){const days=per==='90'?90:30,to=isoAdd(td,days),occ=(Lx)=>Lx.flatMap(it=>ricDates(it,td,to).map(d=>({d,it})));
-    const inE=occ(R.filter(it=>it.tipo==='entrata'&&it.sure)).reduce((s,o)=>s+o.it.amt,0),fxE=occ(R.filter(it=>it.tipo==='uscita')).reduce((s,o)=>s+o.it.amt,0)+Math.round((VA.xf||0)*days/30),vE=Math.round(VA.v*days/30);
+    const inE=occ(R.filter(it=>it.tipo==='entrata'&&it.sure)).reduce((s,o)=>s+o.it.amt,0),fxE=occ(R.filter(it=>it.tipo==='uscita')).reduce((s,o)=>s+o.it.amt,0),vE=Math.round(VA.v*days/30);
     title=`I prossimi ${days} giorni`;bigLab=`Dovresti ${inE-fxE-vE>=0?'mettere da parte':'andare sotto di'} circa`;big=inE-fxE-vE;
     lines=L('Entrate previste'+est,fm(inE),' est')+L('Spese fisse previste'+est,fm(fxE),' est')+L('Spese non fisse, al tuo ritmo'+est,fm(vE),' est')+L('Totale',`<span style="color:var(${big>=0?'--t-pos':'--t-neg'})">${big>=0?'+':'−'}${fm(Math.abs(big))}</span>`,' t')}
   else{title=H.k==='past'?`Com'è andato ${mon}`:`Come chiudi ${mon}`;bigLab=H.k==='past'?'Hai chiuso il mese a':H.k==='now'?'Se va come al solito, chiudi il mese a circa':'Se va come al solito, dovresti chiudere il mese a circa';big=H.end;
