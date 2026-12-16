@@ -181,5 +181,11 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
     for(let k=3;k>=1;k--){tx(add(cm,-k),'27',2000,'Accredito stipendio ACME','entrata','Stipendio');tx(add(cm,-k),'10',300,'Pagamento POS Supermercato','uscita','Spesa')}
     tx(cm,'01',500,'Pagamento POS Supermercato','uscita','Spesa');E("cur=today().slice(0,7);renderAll()");location.hash='#spese';await new Promise(r=>setTimeout(r,400));
     return[...document.querySelectorAll('#aKpi .kpi')].map(k=>k.innerText.replace(/\s+/g,' ').trim()).join(' | ')});
-  t.ok(/Delle entrate 25% ?stima/i.test(kp),'mese in corso: «Delle entrate» con stima = 500 € su 2000 € di stipendio previsto ('+kp+')')};
+  t.ok(/Delle entrate 25% ?stima/i.test(kp),'mese in corso: «Delle entrate» con stima = 500 € su 2000 € di stipendio previsto ('+kp+')');
+  // Sky scritto in due modi su due conti diversi: una sola voce fissa, anche se la categoria è Altro
+  const sk2=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g(),cm=E('today')().slice(0,7),add=E('addM');S.tx.length=0;S.ric.length=0;S.acc.length=0;S.acc.push({id:'R',nome:'App',tipo:'corrente'},{id:'C',nome:'Carta',tipo:'carta'});let i=0;
+    const tx=(m,d,imp,desc,c,cat)=>S.tx.push({id:'s2'+(++i),data:m+'-'+d,tipo:'uscita',importo:imp,descrizione:desc,categoria:cat,conto:c});
+    tx(add(cm,-3),'03',29.9,'SKY ITALIA SRL MILANO','C','Altro');tx(add(cm,-2),'03',29.9,'Sky','R','Abbonamenti');tx(add(cm,-1),'03',29.9,'Sky','R','Abbonamenti');
+    const R=E('ricAll')().filter(x=>/sky/i.test(x.name));const VA=E('varAvg')(E('ricAll')());return{n:R.length,ids:R[0]?[...R[0].ids].length:0,sure:R[0]?.sure,altro:E('varCats')(VA).some(x=>x.c==='Altro')}});
+  t.eq(sk2,{n:1,ids:3,sure:true,altro:false},'Sky da due conti con nomi diversi: una sola voce fissa con tutti e 3 i pagamenti, niente in Altro')};
 
