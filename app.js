@@ -62,6 +62,17 @@ const ownerToks=(bad)=>{const o=[];const toks=d=>String(d.intestatario||'').toLo
   for(const d of D){const h=toks(d);if(cnt[key(h)]<best[d.conto]){if(bad&&!bad.some(x=>key(x)===key(h)))bad.push(h);continue}if(!h.some(w=>HOLD_STOP.test(w))&&!o.some(x=>key(x)===key(h)))o.push(h)}return o};
 const isOwn=(d,O)=>{d=String(d).toLowerCase();return O.some(h=>h.every(w=>d.includes(w)))};
 const CARD_BILL=/\b(bankamericard|cartasi|carta ?si|american express|amex|diners)\b|direct issuing|utilizzo carte\b|e\/c carta|estratto conto carta/;
+// Saldo della carta: nel mese N si spende con la carta (estratto della carta), nel mese N+1 il conto paga il saldo.
+// Per ogni addebito si cerca l'estratto della carta che si chiude 5-40 giorni prima: se il totale combacia l'addebito è un giroconto;
+// se l'addebito è più alto di oltre 1 € la differenza diventa una spesa «Carta di credito» nel mese N; senza estratto l'addebito intero conta come spesa.
+// Le differenze sono movimenti con id «cdx-<addebito>», rifatti a ogni controllo. Le correzioni manuali vincono sempre.
+const CDX='cdx-';
+function cardCheck(t){const K=new Set(S.acc.filter(a=>a.tipo==='carta').map(a=>a.id));if(!K.size)return{st:'none'};
+  const by=new Map();for(const x of S.tx){if(!K.has(x.conto)||x.id.startsWith(CDX)||!x.origine)continue;(by.get(x.origine)||by.set(x.origine,[]).get(x.origine)).push(x)}
+  let best=null;for(const [o,L] of by){const to=L.reduce((m,x)=>x.data>m?x.data:m,'');const gap=dDiff(t.data,to);if(gap<5||gap>40)continue;
+    const sum=L.reduce((a,x)=>x.categoria==='Giroconto'||x.tipo==='giroconto'?a:a+(x.tipo==='uscita'?ct(x.importo):-ct(x.importo)),0);
+    const c={sum,to,conto:L[0].conto,diff:ct(t.importo)-sum};if(!best||Math.abs(c.diff)<Math.abs(best.diff))best=c}
+  return best?{st:'ok',...best}:{st:'none'}}
 const PROT=new Set(['Acquisto casa','Mutuo e prestiti']);
 // Stesso movimento letto da due estratti diversi dello stesso conto (es. «Movimenti globali» e «Movimenti» della stessa banca):
 // stessa data, stesso tipo, stesso importo, descrizione scritta in modo diverso ma con almeno una parola in comune.
@@ -85,17 +96,24 @@ function reconcile(){
   // movimenti rimasti in «Altro» da import vecchi: se oggi le regole li riconoscono (Sky, competenze bancarie…) prendono la categoria giusta
   for(const t of S.tx)if(t.tipo==='uscita'&&!t.man&&t.categoria==='Altro'&&!ruleFor(t.descrizione)){const c=classify(t.descrizione,'uscita');if(c!=='Altro'&&CAT_OUT.includes(c)){t.categoria=c;nFav++}}
   if(nFav)setTimeout(()=>{if(mode==='local')save('tx')},0);
-  const nDup=dedupDocs();const BADH=[];const O=ownerToks(BADH),dd=(a,b)=>Math.abs(new Date(a)-new Date(b))/864e5;let n=0;const set=(t,c)=>{if(t.man||t.categoria===c||PROT.has(t.categoria))return;t.categoria=c;n++};
+  const nDup=dedupDocs();const CDXW=new Map();const BADH=[];const O=ownerToks(BADH),dd=(a,b)=>Math.abs(new Date(a)-new Date(b))/864e5;let n=0;const set=(t,c)=>{if(t.man||t.categoria===c||PROT.has(t.categoria))return;t.categoria=c;n++};
   const rk=t=>S.rule.some(r=>r.chiave===ruleKey(t.descrizione));
   for(const t of S.tx){if(t.man||rk(t)||t.tipo==='giroconto')continue;const d=t.descrizione.toLowerCase();
     // 0b. il conto paga l'estratto della carta di credito (nome del circuito, senza acquisto): non è una spesa, le spese sono già nell'estratto della carta
-    if(t.tipo==='uscita'&&CARD_BILL.test(d)&&!/\b(pos|acquisto|pagopa|apple ?pay|google ?pay)\b/.test(d)&&(S.acc.find(a=>a.id===t.conto)||{}).tipo!=='carta'){set(t,'Giroconto');continue}
+    if(t.tipo==='uscita'&&(CARD_BILL.test(d)||RX.cardPay.test(d))&&!/\b(pos|acquisto|pagopa|apple ?pay|google ?pay)\b/.test(d)&&(S.acc.find(a=>a.id===t.conto)||{}).tipo!=='carta'){const r=cardCheck(t);set(t,r.st==='ok'?'Giroconto':'Carta di credito');if(r.st==='ok'&&r.diff>100)CDXW.set(CDX+t.id,{t,r});continue}
     // 1a. giroconto messo per colpa di un intestatario letto male: torna alla sua categoria
     if(t.categoria==='Giroconto'&&BADH.length&&isOwn(d,BADH)&&!(O.length&&isOwn(d,O))&&classify(t.descrizione,t.tipo)!=='Giroconto'){t.categoria=classify(t.descrizione,t.tipo);n++;continue}
     // 1. bonifici verso o da se stessi (intestatario dell'estratto)
     if(O.length&&isOwn(d,O)&&RX.xfer.test(d)&&!RX.invOut.test(d))set(t,'Giroconto');
     // 2. investimenti finiti nei giroconti (PAC, broker)
     else if(t.categoria==='Giroconto'&&t.tipo==='uscita'&&RX.invOut.test(d)&&!(O.length&&isOwn(d,O)))set(t,'Investimenti')}
+  // differenze tra addebito della carta e spese dell'estratto della carta
+  {let ch=0;const have=new Map(S.tx.filter(x=>x.id.startsWith(CDX)).map(x=>[x.id,x]));
+    for(const [id,{t,r}] of CDXW){const v=r.diff/100,old=have.get(id);have.delete(id);if(old&&old.man)continue;
+      const nx={id,data:r.to,tipo:'uscita',importo:v,descrizione:`Carta di credito: spese non presenti nell'estratto della carta (addebito del ${dLab(t.data)} di ${fm(ct(t.importo))})`,categoria:old?old.categoria:'Carta di credito',conto:r.conto,nota:'',documento:'',origine:t.origine||'',escluso:false};
+      if(!old){S.tx.push(normTx(nx));ch++}else if(old.importo!==v||old.data!==r.to||old.conto!==r.conto){Object.assign(old,{importo:v,data:r.to,conto:r.conto,descrizione:nx.descrizione});ch++}}
+    for(const [id,x] of have)if(!x.man){S.tx.splice(S.tx.indexOf(x),1);ch++}
+    if(ch){n+=ch;setTimeout(()=>{if(mode==='local')save('tx')},0)}}
   // 3. stesso importo uscito da un conto ed entrato in un altro entro 3 giorni, con causali da trasferimento
   const outs=S.tx.filter(t=>t.tipo==='uscita'&&!t.man&&!internal(t)&&RX.xfer.test(t.descrizione.toLowerCase())),ins=S.tx.filter(t=>t.tipo==='entrata'&&!t.man&&!internal(t));const used=new Set();
   const cp=d=>{const m=String(d).toLowerCase().match(/(?:favore(?: di)?|\bda|\bfrom|\bto|\ba)\s+([a-zà-ù']{3,})\s+([a-zà-ù']{3,})/);return m&&!/^(conto|carta|vostro|vs|nostro|banca|bonifico|sepa|favore|pocket|revolut|n26|hype)$/.test(m[1])?[m[1],m[2]]:null};
