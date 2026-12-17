@@ -303,7 +303,7 @@ function ricMatch(list){const used=new Set(),td=today(),out=[];
       for(const o of occ){const L=it.links[o.d];let pick=null;
         if(L&&L!=='-'){const t=S.tx.find(x=>x.id===L);if(t)pick=t}
         else if(!L){const okA=t=>{const c=ct(t.importo);return it.vari?Math.abs(c-it.amt)<=Math.max(300,it.amt*0.4):Math.abs(c-it.amt)<=Math.max(100,it.amt*0.05)};
-          const base=S.tx.filter(t=>t.tipo===it.tipo&&!internal(t)&&!used.has(t.id)&&(!it.conto||t.conto===it.conto)&&Math.abs(dDiff(t.data,o.d))<=win&&okA(t));
+          const base=S.tx.filter(t=>t.tipo===it.tipo&&!internal(t)&&!(t.tipo==='entrata'&&XSAL.test(t.descrizione))&&!used.has(t.id)&&(!it.conto||t.conto===it.conto)&&Math.abs(dDiff(t.data,o.d))<=win&&okA(t));
           const byName=tok.length?base.filter(t=>{const d=t.descrizione.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');return tok.some(w=>d.includes(w))}):[];
           const C=byName.length?byName:base.filter(t=>Math.abs(ct(t.importo)-it.amt)<=Math.max(1,it.amt*0.01));
           if(C.length===1)pick=C[0];else if(C.length>1)it.amb[o.d]=C.map(t=>t.id)}
@@ -318,9 +318,11 @@ function ricAll(){const M=ricMatch(ricMan()),taken=new Set(M.flatMap(it=>[...it.
   const D=ricDetect().filter(it=>![...it.ids].some(id=>taken.has(id)));return[...D,...M.filter(it=>it.on)].sort((a,b)=>b.amt-a.amt)}
 function ricNext(it,after){return ricOcc(it,after,isoAdd(after,800)).find(o=>!o.paid&&o.d>=after)?.d||''}
 const first0=C=>C.reduce((a,b)=>a.data<b.data?a:b).data;
+// mensilità aggiuntive (tredicesima, quattordicesima): sono stipendio ma non sono lo stipendio del mese, quindi non chiudono la sua scadenza
+const XSAL=/mens(ilit[aà])?\.? ?agg|tredicesim|quattordicesim|\b1[34](a|ª|°|esima)? mensilit|gratifica natalizia/i;
 function ricDetect(){const P=ricPrefs(),g=new Map();
   // un servizio in abbonamento noto (Sky, Netflix…) scritto in modi diversi da conti diversi resta un'unica voce
-  const svc=new Map();for(const t of S.tx){if(internal(t)||t.tipo==='giroconto'||!(t.importo>0))continue;const sv=t.tipo==='uscita'&&String(t.descrizione).match(SUBS_KNOWN),sk=sv&&sv[0].toLowerCase().replace(/\s+/g,'');if(sk&&!svc.has(sk))svc.set(sk,ricMerch(t.descrizione));const k=t.tipo[0]+'|'+(sk?svc.get(sk):ricMerch(t.descrizione));if(!g.has(k))g.set(k,[]);g.get(k).push(t)}
+  const svc=new Map();for(const t of S.tx){if(internal(t)||t.tipo==='giroconto'||!(t.importo>0)||t.tipo==='entrata'&&XSAL.test(t.descrizione))continue;const sv=t.tipo==='uscita'&&String(t.descrizione).match(SUBS_KNOWN),sk=sv&&sv[0].toLowerCase().replace(/\s+/g,'');if(sk&&!svc.has(sk))svc.set(sk,ricMerch(t.descrizione));const k=t.tipo[0]+'|'+(sk?svc.get(sk):ricMerch(t.descrizione));if(!g.has(k))g.set(k,[]);g.get(k).push(t)}
   const out=[];
   for(const [gk,L] of g){const name=gk.slice(2);if(name==='Altro'||name==='Commissioni bancarie')continue;
     const util=L.some(t=>t.categoria==='Bollette'||/telepass/i.test(t.descrizione));const gm=new Set(L.map(t=>t.data.slice(0,7))).size,gkw=L.some(t=>RIC_KW.test(t.descrizione)||SUBS_KNOWN.test(t.descrizione)||RIC_CATS.has(t.categoria));
@@ -856,7 +858,7 @@ function fallbackParse(text,rows){{const cl=cardListParse(text);if(cl)return cl}
   {const hd=new Set(out.filter(i=>i.type==='out'&&/compravendita|rogito|saldo prezzo|estinzione anticipata/i.test(i.desc)).map(i=>i.date));for(const it of out)if(it.type==='out'&&hd.has(it.date)&&(it.amount>=5000||/compravendita|rogito|saldo prezzo|estinzione anticipata/i.test(it.desc)))it.category='Acquisto casa'}
   for(const it of out)it.desc=cleanDesc(it.desc);
   const head=text.slice(0,3000).toLowerCase();const iss=ISSUERS.map(([re,n])=>{const m=head.search(re);return[m,n]}).filter(x=>x[0]>=0).sort((a,b)=>a[0]-b[0]).map(x=>[null,x[1]])[0];const issuer=iss?iss[1]:'';
-  let kind=/carta di credito|estratto conto carta|bankamericard|nexi|american express|cartimpronta|data acquisto/.test(head.slice(0,1500))&&!/movimenti globali|conto corrente/.test(head.slice(0,1500))?'carta':/telepass|pedagg/.test(head.slice(0,1500))&&!/movimenti globali|conto corrente|estratto conto|credito cooperativo|banca|bank/.test(head.slice(0,1500))?'telepass':'estratto conto';
+  let kind=/carta di credito|estratto conto carta|bankamericard|nexi|american express|cartimpronta|data acquisto/.test(head.slice(0,1500))&&!/movimenti globali|conto corrente|conti correnti|saldo contabile|data contabile/.test(head.slice(0,1500))?'carta':/telepass|pedagg/.test(head.slice(0,1500))&&!/movimenti globali|conto corrente|estratto conto|credito cooperativo|banca|bank/.test(head.slice(0,1500))?'telepass':'estratto conto';
   if(kind==='carta'){const m=text.match(/saldo precedente[^\n\d]{0,30}?([\d.]+,\d{2})/i);ob=m?-parseAmt(m[1]):null}else if(kind!=='estratto conto')ob=null;if(kind==='carta'){for(const it of out)if(it.sg)it.type=it.sg<0?'in':'out'}
   // estratto conto con le uscite segnate «-»: un importo senza segno è un'entrata (es. «Erogazione mutuo», «Bonifico a vs favore»)
   else if(out.filter(i=>i.sg<0).length>=Math.max(3,out.filter(i=>!i.sg).length*1.5))for(const it of out)if(it.sg===0)it.type='in';

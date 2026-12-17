@@ -35,4 +35,13 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
     x('b6','d2','2026-12-15','uscita',90,'Bonifico a vs favore VERDI ANNA');
     T_.ev('reconcile')();return S.tx.map(t=>t.id+' '+t.tipo+' '+t.categoria).sort()});
   t.eq(r5,['a1 uscita Giroconto','a2 entrata Rimborsi','a3 uscita Ristoranti','a4 uscita Ristoranti','a5 uscita Casa','b6 entrata Altre entrate'],'doppioni tra estratti tolti, pagamenti identici dello stesso estratto tenuti, intestatario letto male ignorato');
+  // 6. estratto conto che si apre con l'addebito della carta: resta un estratto conto (non una carta), segni giusti
+  const r6=await p.evaluate(txt=>{const r=T_.ev('fallbackParse')(txt);return[r.kind,...r.items.map(i=>i.type+' '+i.amount)]},['Banca Esempio','Movimenti','Conto 123 conti correnti ROSSI MARIO','Saldo contabile 1.000,00','Data contabile Data valuta Importo Descrizione','17/12/2026 17/12/2026 -800,00 Bankamericard visa ****1 DIRECT ISSUING','17/12/2026 17/12/2026 1.900,00 Emolumenti BETA SPA','16/12/2026 16/12/2026 -50,00 Addebito diretto Luce Esempio'].join('\n'));
+  t.eq(r6,['estratto conto','out 800','in 1900','out 50'],'estratto conto con l\'addebito carta in cima: non diventa una carta');
+  // 7. la tredicesima non chiude la scadenza dello stipendio del mese
+  const r7=await p.evaluate(()=>{const {S}=T_.g();S.tx.length=0;S.doc.length=0;S.rule.length=0;S.ric&&(S.ric.length=0);S.acc.length=0;S.acc.push({id:'A',nome:'Banca',tipo:'corrente'});
+    for(const m of ['09','10','11'])S.tx.push({id:'s'+m,data:'2026-'+m+'-27',tipo:'entrata',importo:2000,descrizione:'Emolumenti BETA SPA stipendio',categoria:'Stipendio',conto:'A'});
+    S.tx.push({id:'x12',data:'2026-12-15',tipo:'entrata',importo:1900,descrizione:'Emolumenti BETA SPA ACCREDITO MENS. AGG. DI DICEMBRE',categoria:'Stipendio',conto:'A'});
+    const it=T_.ev('ricDetect')().find(r=>r.tipo==='entrata');return it?[it.ids?[...it.ids].includes('x12'):(it.txs||[]).some(x=>x.id==='x12')]:['nessuna']});
+  t.eq(r7,[false],'la tredicesima non conta come stipendio del mese');
 };
