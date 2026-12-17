@@ -85,3 +85,5 @@
 :root[data-style=soft] .tots{margin:0 0 16px!important}
 :root[data-style=soft] #resCnt{margin:0 0 16px!important}
 :root[data-style=soft] footer.band{padding-bottom:0!important}
+/* Pulsanti a pillola nelle testate: stesso margine a destra e a sinistra, testo centrato */
+:root[data-style=soft] :is(.ricbox .rhd .radd,.mhd button.radd){padding:6px 18px!important;margin-right:0;justify-content:center;text-align:center}
