@@ -419,3 +419,4 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .tlock{margin:6px 0 4px!important;font-size:12.5px}.tnos{margin-top:8px}.tnos>summary{cursor:pointer;color:var(--mute);font-size:13px;padding:6px 0}
 .tbt button{width:auto!important;flex:none!important;margin:0!important}
 .kpi b .est{white-space:nowrap;font:500 11px Inter,sans-serif;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,currentColor 10%,transparent);margin-left:6px;opacity:.8;vertical-align:5px;letter-spacing:0}
+.shmore{margin-top:6px}.shmore>summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;padding:8px 0;font-size:14px;color:var(--ink)}.shmore>summary::-webkit-details-marker{display:none}.shmore>summary span::after{content:" · vedi";color:var(--acc);font-weight:600}.shmore[open]>summary span::after{content:" · chiudi"}

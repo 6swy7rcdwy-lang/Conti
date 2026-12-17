@@ -187,5 +187,10 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
     const tx=(m,d,imp,desc,c,cat)=>S.tx.push({id:'s2'+(++i),data:m+'-'+d,tipo:'uscita',importo:imp,descrizione:desc,categoria:cat,conto:c});
     tx(add(cm,-3),'03',29.9,'SKY ITALIA SRL MILANO','C','Altro');tx(add(cm,-2),'03',29.9,'Sky','R','Abbonamenti');tx(add(cm,-1),'03',29.9,'Sky','R','Abbonamenti');
     const R=E('ricAll')().filter(x=>/sky/i.test(x.name));const VA=E('varAvg')(E('ricAll')());return{n:R.length,ids:R[0]?[...R[0].ids].length:0,sure:R[0]?.sure,altro:E('varCats')(VA).some(x=>x.c==='Altro')}});
-  t.eq(sk2,{n:1,ids:3,sure:true,altro:false},'Sky da due conti con nomi diversi: una sola voce fissa con tutti e 3 i pagamenti, niente in Altro')};
+  t.eq(sk2,{n:1,ids:3,sure:true,altro:false},'Sky da due conti con nomi diversi: una sola voce fissa con tutti e 3 i pagamenti, niente in Altro');
+  // movimenti vecchi rimasti in «Altro»: Sky (anche un solo pagamento) diventa abbonamento fisso, le competenze bancarie vanno in Tasse
+  const oa=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g(),cm=E('today')().slice(0,7),add=E('addM');S.tx.length=0;S.ric.length=0;S.acc.length=0;S.rule.length=0;S.acc.push({id:'Q',nome:'Banca Q',tipo:'corrente'});
+    S.tx.push({id:'al1',data:add(cm,-1)+'-05',tipo:'uscita',importo:29.9,descrizione:'PAGAMENTO POS SKYITALIA SRL MILANO',categoria:'Altro',conto:'Q'},{id:'al2',data:add(cm,-1)+'-30',tipo:'uscita',importo:23.58,descrizione:'Interessi e competenze di liquidazione',categoria:'Altro',conto:'Q'},{id:'al3',data:add(cm,-1)+'-12',tipo:'uscita',importo:40,descrizione:'Pagamento POS Negozio Qualsiasi',categoria:'Altro',conto:'Q'});
+    E('reconcile()');const R=E('ricAll')(),VA=E('varAvg')(R);const c=id=>S.tx.find(t=>t.id===id).categoria;return{sky:c('al1'),int:c('al2'),neg:c('al3'),fissa:VA.fixed.has('al1')}});
+  t.eq(oa,{sky:'Abbonamenti',int:'Tasse',neg:'Altro',fissa:true},'vecchi movimenti in Altro: Sky diventa abbonamento fisso, gli interessi e competenze vanno in Tasse, il resto non cambia')};
 
