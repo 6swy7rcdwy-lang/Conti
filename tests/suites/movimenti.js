@@ -55,11 +55,4 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url+'#aggiungi');
     T_.ev("cur='2026-12';go('spese');renderAll()");const L=document.querySelectorAll('#aPie .leg button').length,P=document.querySelectorAll('#aPie path');return{L,P:P.length}});await p.waitForTimeout(300);
   pie.tiny=await p.evaluate(()=>{const x=document.querySelector('#aPie path[data-pc="Tasse"]');const bb=x&&x.getBBox();return bb?Math.max(bb.width,bb.height):0});
   t.ok(pie.L>=11&&pie.P===pie.L&&pie.tiny>=8,`torta: ${pie.P} spicchi per ${pie.L} categorie, il più piccolo largo ${Math.round(pie.tiny)}`);
-  await p.click('#aPie .leg button[data-ac="Abbonamenti"]');await p.waitForTimeout(900);/* la ghiera gira fino alla fetta */t.ok(await p.$('#aPie path.on[data-pc="Abbonamenti"]')!==null,'categoria scelta: il suo spicchio è evidenziato');
-  // ghiera: la fetta scelta finisce in alto; trascinando in tondo cambia categoria; il centro torna a tutte
-  const gh=async()=>p.evaluate(()=>{const g=document.querySelector('#aPie svg.ghiera .rot'),o=document.querySelector('#aPie path.on');return{rot:g?.getAttribute('transform')||'',on:o?.dataset.pc||'',t:[...document.querySelectorAll('#aPie svg text')].map(x=>x.textContent).join('|')}});
-  let G=await gh();t.ok(/rotate\(-?[\d.]+ 95 95\)/.test(G.rot)&&G.on==='Abbonamenti'&&/% del totale/.test(G.t),`ghiera: «Abbonamenti» in alto con percentuale (${G.t})`);
-  await p.$eval('#aPie svg.ghiera',e=>e.scrollIntoView({block:'center'}));await p.waitForTimeout(200);const bb=await (await p.$('#aPie svg.ghiera')).boundingBox(),cx=bb.x+bb.width/2,cy=bb.y+bb.height/2,R=bb.width/2*67/95;
-  await p.mouse.move(cx,cy-R);await p.mouse.down();for(let k=1;k<=24;k++){const a=-Math.PI/2+k*Math.PI/24;await p.mouse.move(cx+R*Math.cos(a),cy+R*Math.sin(a));await p.waitForTimeout(10)}await p.waitForTimeout(150);await p.mouse.up();await p.waitForTimeout(800);
-  G=await gh();const sh=await p.evaluate(()=>document.querySelector('#aShopT').textContent);t.ok(G.on&&G.on!=='Abbonamenti'&&sh.includes(G.on),`ghiera: girata di mezzo giro passa a «${G.on}» e la pagina si aggiorna (${sh})`);
-  await p.mouse.click(cx,cy);await p.waitForTimeout(800);G=await gh();t.ok(!G.on&&/rotate\(0\.000 95 95\)|rotate\(-?0 95 95\)/.test(G.rot.replace('-0.000','0.000'))&&/spese totali/.test(G.t),`ghiera: tocco al centro, torna a tutte (${G.rot})`)};
+  await p.click('#aPie .leg button[data-ac="Abbonamenti"]');await p.waitForTimeout(150);t.ok(await p.$('#aPie path.on[data-pc="Abbonamenti"]')!==null,'categoria scelta: il suo spicchio è evidenziato')};

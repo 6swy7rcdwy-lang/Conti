@@ -420,12 +420,3 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .tbt button{width:auto!important;flex:none!important;margin:0!important}
 .kpi b .est{white-space:nowrap;font:500 11px Inter,sans-serif;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,currentColor 10%,transparent);margin-left:6px;opacity:.8;vertical-align:5px;letter-spacing:0}
 .shmore{margin-top:6px}.shmore>summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;padding:8px 0;font-size:14px;color:var(--ink)}.shmore>summary::-webkit-details-marker{display:none}.shmore>summary span::after{content:" · vedi";color:var(--acc);font-weight:600}.shmore[open]>summary span::after{content:" · chiudi"}
-
-/* Ghiera: la torta gira col dito. Solo le fette bloccano lo scorrimento della pagina; dal centro si scorre normalmente */
-.pie svg.ghiera{overflow:visible;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-.ghiera path{touch-action:none;cursor:grab;transition:transform .2s cubic-bezier(.34,1.6,.64,1),opacity .2s}
-.ghiera:active path{cursor:grabbing}
-.ghiera .gn{font-size:11px;font-weight:600;fill:var(--ink)}
-.pie svg.ghiera.still{animation:none}
-.ghiera:focus{outline:none}.ghiera:focus-visible{outline:2px solid var(--acc);outline-offset:6px;border-radius:50%}
-@media(prefers-reduced-motion:reduce){.ghiera path{transition:none}}
