@@ -20,8 +20,9 @@ const run=async(T,ST)=>{const X=ST?' · stile '+ST:'';const W8=1100;const t=Obje
       const bad=m.gaps.filter(g=>Math.abs(g[3]-16)>1);t.ok(!bad.length,`iPhone ${W} ${v}: distanze tra riquadri 16 px`+(bad.length?' → '+bad.map(g=>g.join(' ')).join('; '):''));
       t.ok(m.tabs.l===16&&m.tabs.r===16&&m.tabs.b===16,`iPhone ${W} ${v}: barra in basso a 16 px da lati e fondo (${m.tabs.l}/${m.tabs.r}/${m.tabs.b})`);
       await p.evaluate(()=>{document.documentElement.style.scrollBehavior='auto';scrollTo(0,1e7)});await p.waitForTimeout(200);
-      const end=await p.evaluate(()=>{const v=document.querySelector('.view:not([hidden])');let lb=0;for(const e of v.querySelectorAll('.panel,.wrap>*,.xtw'+(document.documentElement.dataset.style==='soft'?',footer .wrap':''))){if(!e.offsetParent)continue;const b=e.getBoundingClientRect();if(b.height>0&&b.bottom>lb)lb=b.bottom}return Math.round(document.querySelector('.tabs').getBoundingClientRect().top-lb)});
-      t.ok(Math.abs(end-16)<=1,`iPhone ${W} ${v}: ultimo riquadro a 16 px dalla barra in basso (${end})`)}}
+      const end=await p.evaluate(()=>{const v=document.querySelector('.view:not([hidden])');let lb=0;for(const e of v.querySelectorAll('.panel,.wrap>*,.xtw'+(document.documentElement.dataset.style==='soft'?',footer .wrap':''))){if(!e.offsetParent)continue;const b=e.getBoundingClientRect();if(b.height>0&&b.bottom>lb)lb=b.bottom}return{g:Math.round(document.querySelector('.tabs').getBoundingClientRect().top-lb),corta:document.documentElement.scrollHeight<=innerHeight+1}});
+      // pagina più corta dello schermo: l'ultimo riquadro non può arrivare alla barra, basta che non ci finisca sotto
+      t.ok(end.corta?end.g>=15:Math.abs(end.g-16)<=1,`iPhone ${W} ${v}: ultimo riquadro a 16 px dalla barra in basso (${end.g}${end.corta?', pagina corta':''})`)}}
   for(const W of [1389,1180]){const p=await t.page({viewport:{width:W,height:1000}});await seed(p);await st(p);
     for(const v of ['home','aggiungi','movimenti','spese','conti']){await p.goto(t.url+'#'+v);await p.waitForTimeout(W8);const m=await p.evaluate(MISURA);
       t.ok(m.L-(m.tabs.l+(W-m.tabs.l-m.tabs.r))===16&&m.R===16,`PC ${W} ${v}: 16 px dal pannello laterale e dal bordo destro`);

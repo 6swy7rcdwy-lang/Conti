@@ -65,5 +65,9 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
       R(470,['NETTOsDELsMESE',487,47]),R(460,['1.883,00',510,44],['€',557,6])];
     const text=rows.map(r=>r.map(i=>i.s).join('  ')).join('\n')+'\nIRPEF';const E=T_.ev;const x=E('payParse')(rows,text),g=E('payGroups')(x);
     return{is:E('isPay')(text),per:x.periodo,netto:x.netto,ok:x.ok,ferie:x.ferie,rimb:g.rimb,lordo:g.lordo,tr:g.tr,grp:g.gc.map(y=>y.k)}});
+  const ps=await run(()=>{const E=T_.ev,{S}=T_.g();const mk=(per,base,rimb)=>({periodo:per,netto:base*0.75+rimb,comp:[{desc:'Retribuzione Ordinaria',v:base},...(rimb?[{desc:'Rimborso spese',v:rimb}]:[])],tratt:[{desc:'Ritenute IRPEF',v:base*0.15},{desc:'Contributo IVS',v:base*0.1}],ferie:100,ferieG:40,unit:'ore',info:{tfr:100}});
+    S.ric=[{k:'pay:2026-01',v:'pay',r:mk('2026-01',2000,0)},{k:'pay:2026-02',v:'pay',r:mk('2026-02',2100,300)},{k:'pay:2026-03',v:'pay',r:mk('2026-03',2100,100)}];const s=E('payStats')('2026');
+    return[s.n,s.base0,s.base1,s.rimb,s.rimbN,s.tax,s.tfr,s.ferieG,Math.round(s.netVero*100)/100]});
+  t.eq(ps,[3,2000,2100,400,2,1550,300,40,1550],'statistiche dell\'anno: aumento 2.000→2.100, rimborsi 400 in 2 mesi, tasse, TFR, ferie godute, netto vero medio');
   t.eq(bp,{is:true,per:'2026-04',netto:1883,ok:true,ferie:130,rimb:350,lordo:2390,tr:507.48,grp:['base','rimb','tras']},'busta paga: netto, totali che tornano, ferie, rimborsi spese 350 € (spese + km), trasferta a parte');
 };

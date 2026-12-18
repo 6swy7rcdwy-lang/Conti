@@ -26,7 +26,7 @@ function payParse(rows,text){const T=payTxt(text);const R=rows.map(r=>r&&r.map(i
     if(/totale competenze|progressivi|conguaglio|^ratei/.test(line))inV=false;
     // ratei: «Ferie  residuo  spettante  goduto  saldo  ORE» (il saldo è l'ultimo numero prima dell'unità)
     if(r[0]&&/^(ferie|perm|rol|ex ?fest|p\.a\.r)/i.test(r[0].s)&&nums.length>=2){const u=r.find(i=>/^(ore|gg|giorni)$/i.test(i.s)),stop=u||r.find(i=>/arrotond/i.test(i.s));const n=nums.filter(i=>!stop||i.x<stop.x);
-      if(n.length){const v=payN(n.at(-1).s),k=/^ferie/i.test(r[0].s)?'ferie':'perm';if(out[k]==null)out[k]=v;if(u)out.unit=/^ore$/i.test(u.s)?'ore':'giorni'}}
+      if(n.length){const v=payN(n.at(-1).s),k=/^ferie/i.test(r[0].s)?'ferie':'perm';if(out[k]==null){out[k]=v;if(n.length>=4){out[k+'G']=payN(n.at(-2).s);out[k+'Sp']=payN(n.at(-3).s)}}if(u)out.unit=/^ore$/i.test(u.s)?'ore':'giorni'}}
     if(!inV||!colT||!nums.length)continue;
     // riga di una voce: codice facoltativo, descrizione, numeri; l'ultimo numero sta nella colonna Trattenute o Competenze
     const words=r.filter(i=>!PAY_NUM.test(i.s)&&!/^[*()€%]$/.test(i.s));
@@ -65,10 +65,10 @@ function payGroups(p){
   const gc=grp(C,PAY_GRP,['altro','Altre voci']),gt=grp(Tr,PAY_TGRP,['altro','Altre trattenute']);
   const lordo=Math.round(C.reduce((a,x)=>a+x.v,0)*100)/100,tr=Math.round(Tr.reduce((a,x)=>a+x.v,0)*100)/100;
   const rimb=(gc.find(g=>g.k==='rimb')||{v:0}).v,fis=(gc.find(g=>g.k==='fis')||{v:0}).v;
-  return{gc,gt,lordo,tr,rimb,fis,tax:Math.round(gt.filter(g=>g.k!=='altro').reduce((a,g)=>a+g.v,0)*100)/100}}
+  return{gc,gt,lordo,tr,rimb,fis,tax:Math.round(gt.filter(g=>['inps','irpef','add'].includes(g.k)).reduce((a,g)=>a+g.v,0)*100)/100}}
 // Le buste paga stanno in S.ric come {k:'pay:<AAAA-MM>[-agg]',v:'pay',r:{…}} (solo cifre e voci, niente codice fiscale né IBAN) e si sincronizzano.
 const payAll=()=>(S.ric||[]).filter(x=>x.v==='pay'&&x.r&&x.k.startsWith('pay:')).map(x=>({...x.r,k:x.k})).sort((a,b)=>(a.periodo+(a.extra?'z':'')).localeCompare(b.periodo+(b.extra?'z':'')));
-function payStore(p){const k='pay:'+p.periodo+(p.extra?'-agg':'');const r={periodo:p.periodo,data:p.data||'',extra:p.extra||'',netto:p.netto,totC:p.totC??null,totT:p.totT??null,arr:p.arr||0,ok:!!p.ok,comp:p.comp,tratt:p.tratt,ferie:p.ferie??null,perm:p.perm??null,unit:p.unit||'',info:p.info||{},letta:today()};
+function payStore(p){const k='pay:'+p.periodo+(p.extra?'-agg':'');const r={periodo:p.periodo,data:p.data||'',extra:p.extra||'',netto:p.netto,totC:p.totC??null,totT:p.totT??null,arr:p.arr||0,ok:!!p.ok,comp:p.comp,tratt:p.tratt,ferie:p.ferie??null,perm:p.perm??null,ferieG:p.ferieG??null,permG:p.permG??null,unit:p.unit||'',info:p.info||{},letta:today()};
   S.ric=(S.ric||[]).filter(x=>x.k!==k);S.ric.push({k,v:'pay',r});return k}
 // lo stipendio arrivato sul conto per questa busta paga: stesso importo del netto, tra l'inizio del mese e la metà del mese dopo
 function paySalary(p){const n=ct(p.netto);if(!n)return null;const a=p.periodo+'-01',b=addM(p.periodo,1)+'-20';
@@ -99,10 +99,40 @@ function paySheet(k){const all=payAll(),i=all.findIndex(x=>x.k===k),p=all[i];if(
 $('#shBody').addEventListener('click',e=>{const b=e.target.closest('[data-paydel]');if(!b)return;const k=b.dataset.paydel;const old=(S.ric||[]).find(x=>x.k===k);S.ric=(S.ric||[]).filter(x=>x.k!==k);closeSheet();persist();renderAll();toast('Busta paga tolta',()=>{if(old){S.ric.push(old);persist();renderAll()}})});
 async function payImport(job,pr){const p=payParse(pr.rows,pr.text);if(!p.periodo||p.netto==null)throw new Error('Sembra una busta paga, ma non trovo il mese o il netto. Mandami il PDF e lo sistemo.');
   if(mode==='demo')needFolder();const k=payStore(p);try{reconcile()}catch(e){console.warn(e)}persist();job.done={pay:k};job.bytes=null;job.status='';renderImports();renderAll();if(job.single)paySheet(k)}
-function renderPay(){const el=$('#payBox');if(!el)return;const L=payAll();el.hidden=!L.length;if(!L.length)return;
-  $('#paySum').textContent=`${L.length} ${L.length===1?'mese':'mesi'} · ultimo ${mLab(L.at(-1).periodo)}`;
-  $('#payList').innerHTML=L.slice().reverse().map(p=>{const g=payGroups(p);return`<div class="rc" data-pay="${esc(p.k)}" role="button" tabindex="0" style="cursor:pointer"><div><b>${esc(payLab(p))}</b><small>Lordo ${fm(ct(g.lordo))} · trattenute ${fm(ct(g.tr))}${g.rimb?` · rimborsi ${fm(ct(g.rimb))}`:''}</small></div><span class="ra">${fm(ct(p.netto))}<small>netto</small></span></div>`}).join('');
-  el.onclick=e=>{const r=e.target.closest('[data-pay]');if(r)paySheet(r.dataset.pay)}}
+// statistiche dell'anno: totali, medie, aumenti dello stipendio base, rimborsi, ferie e permessi godute
+let payYear='';
+function payStats(y){const L=payAll().filter(p=>p.periodo.startsWith(y));if(!L.length)return null;const G=L.map(p=>({p,g:payGroups(p)}));const sum=f=>Math.round(G.reduce((a,x)=>a+(f(x)||0),0)*100)/100;
+  const gv=(x,k)=>(x.g.gc.find(c=>c.k===k)||{v:0}).v,tv=(x,k)=>(x.g.gt.find(c=>c.k===k)||{v:0}).v;
+  const nor=G.filter(x=>!x.p.extra),base=nor.map(x=>gv(x,'base')).filter(v=>v>0),rM=G.filter(x=>x.g.rimb>0);const last=G.filter(x=>!x.p.extra).at(-1)||G.at(-1);
+  return{y,n:L.length,G,netto:sum(x=>x.p.netto),lordo:sum(x=>x.g.lordo),tax:sum(x=>x.g.tax),rimb:sum(x=>x.g.rimb),rimbN:rM.length,tras:sum(x=>gv(x,'tras')),prem:sum(x=>gv(x,'prem')),str:sum(x=>gv(x,'str')),agg:sum(x=>gv(x,'agg')),
+    irpef:sum(x=>tv(x,'irpef')),inps:sum(x=>tv(x,'inps')),add:sum(x=>tv(x,'add')),tfr:sum(x=>x.p.info&&x.p.info.tfr),
+    netVero:nor.length?Math.round(nor.reduce((a,x)=>a+x.p.netto-x.g.rimb-gv(x,'fis'),0)/nor.length*100)/100:0,base0:base[0]||0,base1:base.at(-1)||0,
+    m0:nor[0]?.p.periodo,m1:nor.at(-1)?.p.periodo,ferie:last.p.ferie,perm:last.p.perm,ferieG:last.p.ferieG,permG:last.p.permG,unit:last.p.unit||'ore',lastM:last.p.periodo}}
+function payStatsHtml(st){if(!st||st.n<2)return'';const pc=(a,b)=>b?(a>=b?'+':'−')+Math.abs(Math.round((a-b)/b*1000)/10).toLocaleString('it-IT')+'%':'';const F=v=>fm(ct(v));const mm=m=>MNL[+m.slice(5)-1];
+  const H=v=>v==null?'—':`${Math.round(v)} ${st.unit}`,D=v=>st.unit==='ore'?`circa ${Math.round(v/8)} giorni · `:'';
+  const rows=[
+    ['Netto ricevuto',F(st.netto),`${st.n} buste paga · in media ${F(st.netto/st.n)} al mese`],
+    ['Stipendio netto vero, in media',F(st.netVero),'al mese, senza rimborsi spese e rimborsi del 730'],
+    ...(st.base0&&st.base1&&st.m0!==st.m1?[['Aumento dello stipendio base',st.base1>st.base0?'+'+F(st.base1-st.base0):st.base1<st.base0?'−'+F(st.base0-st.base1):'nessuno',`${F(st.base0)} a ${mm(st.m0)} → ${F(st.base1)} a ${mm(st.m1)}${st.base1!==st.base0?' ('+pc(st.base1,st.base0)+')':''}`]]:[]),
+    ['Tasse e contributi',F(st.tax),`il ${Math.round(st.tax/Math.max(1,st.lordo-st.rimb)*100)}% del lordo · IRPEF ${F(st.irpef)} · INPS ${F(st.inps)} · addizionali ${F(st.add)}`],
+    ...(st.rimb?[['Rimborsi spese',F(st.rimb),`in ${st.rimbN} ${st.rimbN===1?'mese':'mesi'} · in media ${F(st.rimb/st.rimbN)} ogni volta${st.tras?' · indennità di trasferta '+F(st.tras):''}`]]:[]),
+    ...(st.prem||st.str||st.agg?[['Premi, straordinari e mensilità in più',F(st.prem+st.str+st.agg),[st.prem?'premi '+F(st.prem):'',st.str?'straordinari '+F(st.str):'',st.agg?'tredicesima e quattordicesima '+F(st.agg):''].filter(Boolean).join(' · ')]]:[]),
+    ...(st.ferieG!=null?[['Ferie godute',H(st.ferieG),`${D(st.ferieG)}fino a ${mm(st.lastM)} · ne restano ${H(st.ferie)}${st.unit==='ore'?' ('+Math.round(st.ferie/8)+' giorni)':''}`]]:st.ferie!=null?[['Ferie che ti restano',H(st.ferie),`${D(st.ferie)}a ${mm(st.lastM)}`]]:[]),
+    ...(st.permG!=null?[['Permessi goduti',H(st.permG),`${D(st.permG)}fino a ${mm(st.lastM)} · ne restano ${H(st.perm)}${st.unit==='ore'?' ('+Math.round(st.perm/8)+' giorni)':''}`]]:[]),
+    ...(st.tfr?[['TFR messo da parte',F(st.tfr),'lo ricevi quando lasci il lavoro']]:[])];
+  const mx=Math.max(...st.G.map(x=>x.p.netto),1);
+  const bars=st.G.map(x=>`<div class="pbr"><span>${esc(MN[+x.p.periodo.slice(5)-1])}${x.p.extra?'+':''}</span><div class="pbt"><i style="width:${(x.p.netto-x.g.rimb)/mx*100}%"></i>${x.g.rimb?`<i class="rb" style="width:${x.g.rimb/mx*100}%"></i>`:''}</div><b>${F(x.p.netto)}</b></div>`).join('');
+  return`<div class="pstat"><h3>Il tuo ${st.y}</h3>${rows.map(([a,b,c])=>`<div class="rc"><div><b>${a}</b><small>${esc(c)}</small></div><span class="ra">${b}</span></div>`).join('')}
+    <h4 class="payh">Netto mese per mese</h4><div class="pbars">${bars}</div>${st.rimb?'<p class="note" style="margin:6px 0 0"><i class="pkey"></i> parte di rimborsi spese</p>':''}</div>`}
+function renderPay(){const el=$('#payBox');if(!el)return;if(mode==='demo'){el.hidden=true;return}el.hidden=false;const L=payAll();
+  $('#paySum').textContent=L.length?`${L.length} ${L.length===1?'mese':'mesi'} · ultimo ${mLab(L.at(-1).periodo)}`:'Nessuna ancora';
+  const ys=[...new Set(L.map(p=>p.periodo.slice(0,4)))].sort();if(!ys.includes(payYear))payYear=ys.at(-1)||'';
+  $('#payStats').innerHTML=(ys.length>1?`<div class="seg" role="radiogroup" aria-label="Anno" style="margin:12px 0 0">${ys.map(y=>`<label><input type="radio" name="payY" value="${y}"${y===payYear?' checked':''}><span>${y}</span></label>`).join('')}</div>`:'')+payStatsHtml(payStats(payYear));
+  $('#payListH').hidden=!L.length;$('#payList').innerHTML=L.slice().reverse().map(p=>{const g=payGroups(p);return`<div class="rc" data-pay="${esc(p.k)}" role="button" tabindex="0" style="cursor:pointer"><div><b>${esc(payLab(p))}</b><small>Lordo ${fm(ct(g.lordo))} · trattenute ${fm(ct(g.tr))}${g.rimb?` · rimborsi ${fm(ct(g.rimb))}`:''}</small></div><span class="ra">${fm(ct(p.netto))}<small>netto</small></span></div>`}).join('');
+  el.onclick=e=>{const r=e.target.closest('[data-pay]');if(r)paySheet(r.dataset.pay)};el.onchange=e=>{if(e.target.name==='payY'){payYear=e.target.value;renderPay()}}}
+$('#payIn')&&($('#payIn').onchange=async e=>{const F=[...e.target.files];e.target.value='';if(!F.length)return;const n0=payAll().length;toast(F.length===1?'Leggo la busta paga…':`Leggo ${F.length} buste paga…`);await handleFiles(F,{onlyPay:true});
+  const bad=imports.filter(j=>F.includes(j.file)&&(j.error||!(j.done&&j.done.pay)));const n=payAll().length-n0;
+  if(bad.length)toast(bad.length===F.length?'Non sembra una busta paga: '+(bad[0].error||'controlla il PDF'):`${F.length-bad.length} lette, ${bad.length} non riconosciute`);else if(F.length>1)toast(n>0?`${F.length} buste paga lette`:'Buste paga aggiornate')});
 function payImpCard(j){const p=payAll().find(x=>x.k===j.done.pay);if(!p)return'';const g=payGroups(p);
   return`<div class="imp done" data-j="${j.id}"><div class="dh"><span class="ok">✓</span><div style="min-width:0"><b>Busta paga · ${esc(payLab(p))}</b><small>${esc(j.name)}</small></div></div>
    <p class="meta" style="margin:8px 0 4px">Netto ${fm(ct(p.netto))} · lordo ${fm(ct(g.lordo))} · trattenute ${fm(ct(g.tr))}${g.rimb?` · rimborsi spese ${fm(ct(g.rimb))}`:''}</p>${p.ok?'<p class="chk ok">✓ Competenze meno trattenute fanno il netto</p>':'<p class="chk ko">⚠ I totali non tornano: controlla il PDF</p>'}
