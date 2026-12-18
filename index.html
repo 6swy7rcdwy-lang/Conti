@@ -53,6 +53,7 @@
         <div class="legend" id="legend"></div>
       </div>
       <div class="figs" id="figs"></div>
+      <div class="panel ricbox tripbox" id="tripBox" hidden></div>
       <div class="panel planbox" id="planBox" hidden></div>
       <div class="panel ricbox" id="ricBox" hidden></div>
     </div>
@@ -66,7 +67,7 @@
         <h2>Importa un estratto conto</h2>
         <p class="note" style="margin:-6px 0 14px">L'app legge i PDF, crea i conti, smista ogni movimento nella sua categoria e controlla che i totali tornino con quelli del PDF.</p>
         <div class="drop" id="drop">
-          <p>Estratti conto, carte, bollette, Telepass, abbonamenti e file CSV o Excel di qualsiasi banca. Puoi sceglierne tanti insieme: li importo tutti io.</p>
+          <p>Estratti conto, carte, bollette, Telepass, abbonamenti, buste paga e file CSV o Excel di qualsiasi banca. Puoi sceglierne tanti insieme: li importo tutti io.</p>
           <label for="pdfIn" class="dropbtn"><span class="pill gbtn">Importa PDF o CSV</span></label>
           <input type="file" id="pdfIn" accept="application/pdf,.pdf,.csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xls" multiple hidden>
         </div>
@@ -178,6 +179,7 @@
       <div class="panel prevbox" id="rPlan" hidden></div>
       <div class="panel" id="rMonths"><h2>Mese per mese</h2><div id="rList"></div></div>
       <div class="panel" id="missBox" hidden><h2>Estratti da importare</h2><p class="note" style="margin:-4px 0 8px">Nei mesi dove manca qualche estratto il numero può essere incompleto. Scaricali dall'app della banca e importali da Aggiungi.</p><div id="miss"></div></div>
+      <details class="panel accwrap" id="payBox" hidden><summary><h2 style="margin:0">Buste paga</h2><small id="paySum" style="color:var(--mute)"></small></summary><p class="note" style="margin:10px 0 6px">Importale da Aggiungi, come gli estratti conto. Tocca un mese per il riassunto.</p><div id="payList"></div></details>
       <details class="panel accwrap" id="accBox"><summary><h2 style="margin:0">I tuoi conti ed estratti</h2><small id="accSum" style="color:var(--mute)"></small></summary>
         <p class="note" id="accSub" style="margin:10px 0 6px">Tocca un conto per cambiargli nome o tipo.</p>
         <div id="accList"></div>

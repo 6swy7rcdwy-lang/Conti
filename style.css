@@ -420,3 +420,12 @@ body::before{background:color-mix(in srgb,var(--bg) 70%,transparent);-webkit-bac
 .tbt button{width:auto!important;flex:none!important;margin:0!important}
 .kpi b .est{white-space:nowrap;font:500 11px Inter,sans-serif;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,currentColor 10%,transparent);margin-left:6px;opacity:.8;vertical-align:5px;letter-spacing:0}
 .shmore{margin-top:6px}.shmore>summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;padding:8px 0;font-size:14px;color:var(--ink)}.shmore>summary::-webkit-details-marker{display:none}.shmore>summary span::after{content:" · vedi";color:var(--acc);font-weight:600}.shmore[open]>summary span::after{content:" · chiudi"}
+/* trasferte e buste paga */
+.tripbox .rhd{margin-bottom:8px}.tripdue{font:700 24px/1.1 Poppins,system-ui,sans-serif;color:var(--t-in);white-space:nowrap}
+.tripask{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:8px 0 6px}.tripask p{margin:0 0 10px;font-size:14px}.tripask .row{align-items:flex-end;gap:10px}.tripask .tripv{flex:1;min-width:120px;margin:0}
+.tripact{margin-top:14px}.tripact .note{margin:0 0 8px}
+.tpl{display:grid;gap:8px}.tpo{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}.tpo small{color:var(--mute);font-weight:500}
+.tsn{display:flex;gap:8px;align-items:center;margin:0 0 6px}.tsn input{flex:1;font:600 20px/1.2 Poppins,system-ui,sans-serif}
+.payx p{margin:0 0 8px;font-size:14px;line-height:1.45}.payh{display:flex;justify-content:space-between;margin:16px 0 2px;font-size:15px}.payh span{font-variant-numeric:tabular-nums}
+.payl .rc{align-items:flex-start}.payl label.rc{cursor:pointer}.payl label.rc input{width:20px;min-height:20px;margin-top:2px}
+@media(min-width:1024px){.hero>.tripbox{grid-column:1/-1;order:2!important}}

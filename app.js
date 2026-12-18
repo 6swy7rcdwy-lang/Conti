@@ -127,14 +127,56 @@ function reconcile(){
     const sp=L&&L.filter(u=>u.data<=t.data&&dd(u.data,t.data)<=120&&ct(u.importo)>=ct(t.importo)).sort((a,b)=>b.data.localeCompare(a.data))[0];
     if(sp&&(t.categoria==='Altre entrate'||t.categoria==='Rimborsi'||CAT_OUT.includes(t.categoria))){set(t,'Rimborsi');if(t.rc!==sp.categoria){t.rc=sp.categoria;n++}}
     else if(t.categoria==='Rimborsi'&&!t.rc){const tail=t.descrizione.replace(/^.*?(rimbors\w*|refund|storno|reso)( (delle |di |per )?spese)?/i,'');let c=classify(tail,'uscita');if(!c||c==='Altro'){const w=tail.toLowerCase();c=/\bcasa\b|arred|mobili|trasloc|condomin/.test(w)?'Casa':/viagg|trasfert|volo|hotel|albergo/.test(w)?'Viaggi':/medic|visita|farmac|dentist/.test(w)?'Salute':/cena|pranzo|pizza|ristor/.test(w)?'Ristoranti':/benzin|carbur|pedagg|treno|taxi/.test(w)?'Trasporti':c}if(c&&c!=='Altro'&&CAT_OUT.includes(c)){t.rc=c;n++}}}
+  // 5. trasferte: rimborsi con bonifico abbinati da soli, differenze ricalcolate
+  try{tripCheck()}catch(e){console.warn(e)}
   return n}
-const internal=t=>t.tipo==='giroconto'||t.categoria==='Giroconto'||t.escluso||t.categoria==='Mutuo e prestiti'||t.categoria==='Acquisto casa'||t.categoria==='Investimenti';
+// t.tr senza t.trv: spesa anticipata per una trasferta, o il suo rimborso con bonifico: non è né spesa né entrata
+const internal=t=>t.tipo==='giroconto'||t.categoria==='Giroconto'||t.escluso||t.categoria==='Mutuo e prestiti'||t.categoria==='Acquisto casa'||t.categoria==='Investimenti'||(!!t.tr&&!t.trv);
+// entrata che conta davvero: da uno stipendio che contiene un rimborso (t.trv) si toglie la parte del rimborso
+const txIn=t=>t.trv?Math.max(0,ct(t.importo)-ct(t.trv)):ct(t.importo);
+/* ---------- trasferte e spese da rimborsare ----------
+   Una trasferta sta in S.ric come {k:'trip:<id>',v:'trip',r:{nome,creata,chiusa}} e si sincronizza con il resto.
+   Spesa con t.tr: soldi anticipati, non conta. Entrata con t.tr: il rimborso, non conta; con t.trv (rimborso dentro lo stipendio) conta solo il resto.
+   Si chiude da sola quando il rimborso copre le spese, oppure a mano («non mi rimborsano altro»).
+   Differenze: movimento «trx-<trasferta>», rifatto a ogni controllo: parte non rimborsata di una trasferta chiusa (spesa, alla data dell'ultima spesa)
+   oppure rimborso oltre le spese (entrata «Altre entrate», alla data dell'ultimo rimborso). */
+const TRX='trx-';
+const tripList=()=>(S.ric||[]).filter(x=>x.v==='trip'&&x.r&&x.k.startsWith('trip:')).map(x=>({...x.r,id:x.k.slice(5)}));
+function tripStat(x){const id=x.id,out=S.tx.filter(t=>t.tr===id&&t.tipo==='uscita').sort((a,b)=>a.data.localeCompare(b.data)),inn=S.tx.filter(t=>t.tr===id&&t.tipo==='entrata').sort((a,b)=>a.data.localeCompare(b.data));
+  const E=out.reduce((a,t)=>a+ct(t.importo),0),R=inn.reduce((a,t)=>a+(t.trv?Math.min(ct(t.trv),ct(t.importo)):ct(t.importo)),0);
+  const cat={},acc={};for(const t of out){const c=t.categoria&&CAT_OUT.includes(t.categoria)?t.categoria:'Viaggi';cat[c]=(cat[c]||0)+ct(t.importo);acc[t.conto]=(acc[t.conto]||0)+ct(t.importo)}
+  const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';
+  const chiusa=!!x.chiusa||(R>0&&R>=E);
+  return{out,inn,E,R,due:chiusa?0:Math.max(0,E-R),chiusa,auto:!x.chiusa&&chiusa,first:out[0]?.data||'',last:out.at(-1)?.data||'',lastR:inn.at(-1)||null,cat:top(cat)||'Viaggi',acc:top(acc)}}
+const TRIP_KW=/rimbors|trasfert|nota spese|note spese|missione|indennit/;
+function tripCheck(){let ch=0;const T=tripList(),ids=new Set(T.map(x=>x.id));
+  for(const t of S.tx)if(t.tr&&!ids.has(t.tr)){delete t.tr;delete t.trv;ch++}
+  // rimborso con bonifico a parte: stesso importo di quanto manca (o del totale), oppure causale da rimborso con una sola trasferta aperta
+  const open=()=>T.map(x=>({x,s:tripStat(x)})).filter(o=>!o.s.chiusa&&o.s.E>0);
+  // busta paga con rimborsi spese: lo stipendio con lo stesso netto contiene il rimborso; va alla trasferta aperta più vecchia
+  if(open().length&&typeof payAll==='function')for(const p of payAll()){const g=payGroups(p);if(!g.rimb)continue;const s=paySalary(p);if(!s||s.tr||s.trno)continue;
+    const C=open().filter(o=>s.data>=o.s.first).sort((a,b)=>a.s.first.localeCompare(b.s.first));if(C.length){s.tr=C[0].x.id;s.trv=g.rimb;ch++}}
+  if(open().length)for(const t of S.tx.filter(t=>t.tipo==='entrata'&&!t.tr&&!t.trno&&!internal(t)&&!t.id.startsWith(TRX)&&!t.id.startsWith(CDX)).sort((a,b)=>a.data.localeCompare(b.data))){
+    const d=t.descrizione.toLowerCase();if(t.categoria==='Stipendio'||RX.salary.test(d)||(t.categoria==='Rimborsi'&&t.rc&&!TRIP_KW.test(d)))continue;
+    const v=ct(t.importo),C=open().filter(o=>t.data>=o.s.first&&dDiff(t.data,o.s.last)<=120);if(!C.length)continue;
+    const m=C.find(o=>v===o.s.due)||C.find(o=>v===o.s.E)||(TRIP_KW.test(d)&&C.length===1?C[0]:null);
+    if(m){t.tr=m.x.id;ch++}}
+  const have=new Map(S.tx.filter(x=>x.id.startsWith(TRX)).map(x=>[x.id,x]));
+  for(const x of T){const s=tripStat(x),id=TRX+x.id;let nx=null;
+    if(s.chiusa&&s.R<s.E)nx={tipo:'uscita',importo:(s.E-s.R)/100,data:s.last,categoria:s.cat,conto:s.acc,descrizione:`${x.nome}: parte non rimborsata`};
+    else if(s.R>s.E&&s.lastR)nx={tipo:'entrata',importo:(s.R-s.E)/100,data:s.lastR.data,categoria:'Altre entrate',conto:s.lastR.conto,descrizione:`${x.nome}: rimborso oltre le spese`};
+    const old=have.get(id);have.delete(id);
+    if(!nx){if(old){S.tx.splice(S.tx.indexOf(old),1);ch++}continue}
+    if(!old){S.tx.push(normTx({id,...nx,nota:'',documento:'',origine:'',escluso:false}));ch++}
+    else if(old.tipo!==nx.tipo||old.importo!==nx.importo||old.data!==nx.data||old.conto!==nx.conto||old.descrizione!==nx.descrizione){Object.assign(old,{...nx,categoria:old.man&&old.tipo===nx.tipo?old.categoria:nx.categoria});ch++}}
+  for(const [,old] of have){S.tx.splice(S.tx.indexOf(old),1);ch++}
+  if(ch)setTimeout(()=>{if(mode==='local')save('tx')},0);return ch}
 // Calcoli pesanti tenuti in memoria solo durante un ridisegno completo (renderAll): i dati non cambiano a metà ridisegno,
 // quindi i risultati sono identici, ma ogni calcolo si fa una volta sola invece di decine.
 let RC=null;const rcGet=(k,f)=>{if(!RC)return f();if(!(k in RC))RC[k]=f();return RC[k]};
 function pairs(){return rcGet('pairs',pairs0)}
 function pairs0(){const P={},used=new Set(),dd=(a,b)=>Math.abs(new Date(a)-new Date(b))/864e5;const outs=S.tx.filter(t=>t.tipo==='uscita').sort((a,b)=>a.data.localeCompare(b.data));
-  for(const o of outs){const vo=ct(o.importo);let best=null,bd=99;for(const i of S.tx){if(i.tipo!=='entrata'||i.conto===o.conto||used.has(i.id)||ct(i.importo)!==vo)continue;const d=dd(o.data,i.data);const ok=(internal(o)||internal(i))&&d<=(internal(o)&&internal(i)?40:4);if(ok&&d<bd){best=i;bd=d}}
+  for(const o of outs){if(o.tr)continue;const vo=ct(o.importo);let best=null,bd=99;for(const i of S.tx){if(i.tipo!=='entrata'||i.tr||i.conto===o.conto||used.has(i.id)||ct(i.importo)!==vo)continue;const d=dd(o.data,i.data);const ok=(internal(o)||internal(i))&&d<=(internal(o)&&internal(i)?40:4);if(ok&&d<bd){best=i;bd=d}}
     if(best){used.add(best.id);P[o.id]={from:o.conto,to:best.conto,other:best.id};P[best.id]={from:o.conto,to:best.conto,other:o.id}}}return P}
 
 /* ---------- state ---------- */
@@ -169,7 +211,7 @@ function makeDemo(){
 /* ---------- storage ---------- */
 const fileText=k=>JSON.stringify({app:'Conti',versione:1,aggiornato:new Date().toISOString(),[FILES[k][1]]:S[k]},null,2);
 function normTx(t){const r_=normTx0(t);if(r_.tipo==='entrata'&&/erogaz|netto ricavo|stipula (del )?mutuo/i.test(r_.descrizione)&&r_.categoria!=='Mutuo e prestiti'&&!t._keep&&!r_.man)r_.categoria='Mutuo e prestiti';if(r_.tipo==='uscita'&&!t._keep&&!r_.man&&/compravendita|rogito|saldo prezzo|estinzione anticipata/i.test(r_.descrizione))r_.categoria='Acquisto casa';if(r_.tipo==='uscita'&&!t._keep&&!r_.man&&r_.categoria!=='Giroconto'&&/telepass/i.test(r_.descrizione)&&/addebito diretto|sdd|incasso/i.test(r_.descrizione)&&(S.acc||[]).some(a=>a.tipo==='telepass'&&a.id!==r_.conto))r_.categoria='Giroconto';return r_}
-function normTx0(t){return{id:String(t.id||nid()),data:toISO(t.data)||today(),tipo:['entrata','uscita','giroconto'].includes(t.tipo)?t.tipo:'uscita',importo:Math.abs(+t.importo||0),descrizione:String(t.descrizione||''),categoria:String(t.categoria||''),conto:String(t.conto||''),contoDest:String(t.contoDest||''),nota:String(t.nota||''),documento:String(t.documento||''),origine:String(t.origine||''),escluso:!!t.escluso,...(t.man?{man:true}:{}),...(t.rc?{rc:String(t.rc)}:{})}}
+function normTx0(t){return{id:String(t.id||nid()),data:toISO(t.data)||today(),tipo:['entrata','uscita','giroconto'].includes(t.tipo)?t.tipo:'uscita',importo:Math.abs(+t.importo||0),descrizione:String(t.descrizione||''),categoria:String(t.categoria||''),conto:String(t.conto||''),contoDest:String(t.contoDest||''),nota:String(t.nota||''),documento:String(t.documento||''),origine:String(t.origine||''),escluso:!!t.escluso,...(t.man?{man:true}:{}),...(t.rc?{rc:String(t.rc)}:{}),...(t.tr?{tr:String(t.tr)}:{}),...(t.tr&&+t.trv>0?{trv:Math.round(+t.trv*100)/100}:{}),...(t.trno?{trno:true}:{})}}
 function normAll(){S.tx=S.tx.map(normTx);try{reconcile()}catch(e){console.warn(e)}S.acc=S.acc.map(a=>({id:String(a.id||nid()),nome:String(a.nome||'Conto'),tipo:ATYPES[a.tipo]?a.tipo:'corrente',saldoIniziale:+a.saldoIniziale||0,noto:a.noto!=null?!!a.noto:!(!+a.saldoIniziale&&(a.tipo==='corrente'||a.tipo==='risparmio')),...(a.anchor&&a.anchor.d?{anchor:{d:String(a.anchor.d),v:+a.anchor.v||0}}:{})}));S.bud=S.bud.filter(b=>b&&b.categoria).map(b=>({categoria:String(b.categoria),mensile:+b.mensile||0}));}
 const idb=(()=>{let p;const open=()=>p??=new Promise((ok,ko)=>{const r=indexedDB.open('conti',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
   const run=async(m,f)=>{const d=await open();return new Promise((ok,ko)=>{const t=d.transaction('kv',m);const q=f(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=()=>ko(t.error)})};
@@ -196,9 +238,10 @@ function monthStats(m){return rcGet('ms|'+m,()=>monthStats0(m))}
 function monthStats0(m){const r={inc:0,out:0,cat:{},icat:{},toSave:0,inv:0,rimb:0};const A=accBy(),P=pairs(),RF=[];
   for(const t of S.tx){if(!t.data.startsWith(m))continue;const v=ct(t.importo);
     if(t.categoria==='Investimenti'&&!t.escluso&&t.tipo!=='giroconto'){const sg=t.tipo==='uscita'?v:-v;r.inv+=sg;r.toSave+=sg;continue}
+    if(t.tr&&!t.trv)continue;
     if(t.tipo==='entrata'&&t.categoria==='Rimborsi'&&!internal(t)){RF.push([t.rc||'',v]);continue}
     if(internal(t)){const dest=t.tipo==='giroconto'?A[t.contoDest]:(t.tipo==='entrata'?A[t.conto]:null);if((dest&&(dest.tipo==='risparmio'||dest.tipo==='investimenti'))||(t.tipo==='uscita'&&!P[t.id]&&/\bpac\b|invest|risparmi|salvadanai|fondo pensione/i.test(t.descrizione)))r.toSave+=v;continue}
-    if(t.tipo==='entrata'){r.inc+=v;r.icat[t.categoria||'Altre entrate']=(r.icat[t.categoria||'Altre entrate']||0)+v}else{r.out+=v;const c=t.categoria||'Altro';r.cat[c]=(r.cat[c]||0)+v}}
+    if(t.tipo==='entrata'){const w=txIn(t);r.inc+=w;r.icat[t.categoria||'Altre entrate']=(r.icat[t.categoria||'Altre entrate']||0)+w}else{r.out+=v;const c=t.categoria||'Altro';r.cat[c]=(r.cat[c]||0)+v}}
   // rimborsi e resi: tolgono la spesa della loro categoria (o di Altro); l'eventuale eccedenza conta come entrata
   for(const [c0,v] of RF){let left=v;for(const c of [c0,'Altro'].filter(Boolean)){const take=Math.min(left,Math.max(0,r.cat[c]||0));if(take){r.cat[c]-=take;r.out-=take;r.rimb+=take;left-=take}if(!left)break}
     if(left){r.inc+=left;r.icat['Rimborsi']=(r.icat['Rimborsi']||0)+left}}
@@ -613,17 +656,17 @@ function filtered(){const q=$('#q').value.trim().toLowerCase(),per=$('#fPer').va
   const lo=per==='m'?cur:per==='3'?addM(cur,-2):per==='y'?cur.slice(0,4)+'-01':'0000',hi=per==='y'?cur.slice(0,4)+'-12':per==='all'?'9999':cur;
   return S.tx.filter(t=>{const m=t.data.slice(0,7);if(m<lo||m>hi)return false;if(fa&&t.conto!==fa&&t.contoDest!==fa)return false;if(fc&&(t.categoria||'')!==fc)return false;if(ft&&t.tipo!==ft)return false;
     if(q&&!txText(t).includes(q))return false;return true}).sort((a,b)=>b.data.localeCompare(a.data)||b.id.localeCompare(a.id))}
-function renderTable(){const A=accBy(),L=filtered();let i=0,o=0;for(const t of L){if(internal(t))continue;if(t.tipo==='entrata')i+=ct(t.importo);else o+=ct(t.importo)}
+function renderTable(){const A=accBy(),L=filtered();let i=0,o=0;for(const t of L){if(internal(t))continue;if(t.tipo==='entrata')i+=txIn(t);else o+=ct(t.importo)}
   const cats=[...new Set(S.tx.map(t=>t.categoria||''))].filter(Boolean).sort();const fc=$('#fC').value;$('#fC').innerHTML='<option value="">Tutte</option>'+cats.map(c=>`<option ${c===fc?'selected':''}>${esc(c)}</option>`).join('');
   const fa=$('#fA').value,cnt={};for(const t of S.tx)cnt[t.conto]=(cnt[t.conto]||0)+1;
   $('#accChips').innerHTML=S.acc.length>1?`<button class="chip ${fa?'':'on'}" data-fa="">Tutti</button>`+S.acc.map(a=>`<button class="chip ${fa===a.id?'on':''}" data-fa="${esc(a.id)}">${esc(a.nome)} <span>${cnt[a.id]||0}</span></button>`).join(''):'';
   const nx=L.filter(internal).length;$('#resSum').innerHTML=`<span class="tin"><small>Entrate</small>+${fm(i)}</span><span class="tout"><small>Uscite</small>−${fm(o)}</span><span class="tdif ${i-o>=0?'p':'m'}"><small>Differenza</small>${i-o>=0?'+':'−'}${fm(Math.abs(i-o))}</span>`;$('#resCnt').textContent=`${L.length} movimenti${nx?` · ${nx} tra i tuoi conti o non contati (in grigio)`:''}`;
   const grp=(document.querySelector('[name=grp]:checked')||{}).value||'acc';const ord=Object.fromEntries(S.acc.map((a,k)=>[a.id,k]));
   const LL=grp==='acc'?[...L].sort((a,b)=>(ord[a.conto]??99)-(ord[b.conto]??99)||b.data.localeCompare(a.data)):L;const vis=LL.slice(0,shown);
-  const gk=t=>grp==='acc'?t.conto:t.data.slice(0,7);const sums={};for(const t of LL){const g=sums[gk(t)]||={n:0,i:0,o:0};g.n++;if(internal(t))continue;if(t.tipo==='entrata')g.i+=ct(t.importo);else g.o+=ct(t.importo)}
+  const gk=t=>grp==='acc'?t.conto:t.data.slice(0,7);const sums={};for(const t of LL){const g=sums[gk(t)]||={n:0,i:0,o:0};g.n++;if(internal(t))continue;if(t.tipo==='entrata')g.i+=txIn(t);else g.o+=ct(t.importo)}
   const PR=pairs();const row=t=>{const cls=t.tipo==='entrata'&&!internal(t)?'i':internal(t)?'t':'o';const sign=t.tipo==='entrata'?'+':t.tipo==='giroconto'?'':'−';
     const link=t.tipo==='giroconto'&&t.contoDest?'→ '+(A[t.contoDest]?.nome||'—'):PR[t.id]?(PR[t.id].from===t.conto?'→ '+(A[PR[t.id].to]?.nome||'—'):'← '+(A[PR[t.id].from]?.nome||'—')):'';const c=t.categoria||'Altro';
-    return`<tr class="r ${cls}" data-row="${esc(t.id)}"><td class="dt">${dLab(t.data).replace(' ',' <br>')}</td><td class="ds"><b>${esc(t.descrizione)}</b><span class="meta"><span class="cp" style="--cc:${colOf(c)}">${esc(c)}</span>${grp==='acc'?'':`<span class="ac">${esc(A[t.conto]?.nome||'—')}</span>`}${link?`<span class="ac">${esc(link)}</span>`:''}${t.escluso?'<span class="ac x">non contato</span>':''}</span></td><td class="am">${sign}${fm(ct(t.importo))}</td></tr>`};
+    return`<tr class="r ${cls}" data-row="${esc(t.id)}"><td class="dt">${dLab(t.data).replace(' ',' <br>')}</td><td class="ds"><b>${esc(t.descrizione)}</b><span class="meta"><span class="cp" style="--cc:${colOf(c)}">${esc(c)}</span>${grp==='acc'?'':`<span class="ac">${esc(A[t.conto]?.nome||'—')}</span>`}${link?`<span class="ac">${esc(link)}</span>`:''}${t.escluso?'<span class="ac x">non contato</span>':''}${t.tr&&!t.escluso?`<span class="ac">${t.tipo==='uscita'?'da rimborsare':t.trv?'con rimborso':'rimborso'}</span>`:''}</span></td><td class="am">${sign}${fm(ct(t.importo))}</td></tr>`};
   let body='',lastG=null;for(const t of vis){if(gk(t)!==lastG){lastG=gk(t);const g=sums[lastG];body+=`<tr class="gh"><td colspan="3"><b>${esc(grp==='acc'?A[t.conto]?.nome||'Senza conto':mLab(lastG))}</b><span><em class="ti">+${fm(g.i)}</em><em class="to">−${fm(g.o)}</em><em>${g.n} mov.</em></span></td></tr>`}body+=row(t)}
   $('#txTable').innerHTML=`<thead><tr><th>Data</th><th>Descrizione · categoria</th><th class="am">Importo</th></tr></thead><tbody>`+(L.length?body:`<tr><td colspan="3" class="empty">Nessun movimento con questi filtri.</td></tr>`)+'</tbody>';
   $('#more').hidden=LL.length<=shown;renderAnom()}
@@ -662,7 +705,7 @@ function renderSaved(){const el=$('#savedDocs');if(!el||el.hidden)return;if(!S.d
   el.innerHTML=`<div class="chips" style="margin-bottom:12px">${['Tutti',...kinds].map(k=>`<button type="button" class="chip ${k===savedKind?'on':''}" data-skind="${k}">${k}</button>`).join('')}</div>`+
     Object.keys(Y).sort().reverse().map(y=>`<h3 class="yr">${y}</h3><div class="mlist">`+Object.keys(Y[y]).sort().reverse().map(m=>{const ds=Y[y][m],op=openSec.has(m);return`<div class="mrow ${op?'open':''}"><button type="button" class="mh" data-mo="${m}">${ICO_DOC}<span><b>${esc(MNL[+m.slice(5)-1][0].toUpperCase()+MNL[+m.slice(5)-1].slice(1))}</b><small>${esc([...new Set(ds.map(d=>d.g.nm))].join(' · '))}</small></span><em>${ds.length}</em><i>›</i></button>${op?`<div class="mb">${ds.map(row).join('')}</div>`:''}</div>`}).join('')+`</div>`).join('')}
 function renderAll(){const own=!RC;if(own)RC={};try{renderAll0()}finally{if(own)RC=null}}
-function renderAll0(){calcStart();if(mode!=='demo'&&S.doc.length){const ok=S.doc.filter(x=>docTx(x).length);if(ok.length!==S.doc.length){for(const d of S.doc)if(!ok.includes(d))idb.del('pdf:'+d.id).catch(()=>{});S.doc=ok;save('doc')}}for(const f of [renderDocs,renderSaved,renderSteps,()=>{$('#mLabel').textContent=mLab(cur)},storeUI,renderFigs,renderRic,drawChart,renderShare,renderForecast,renderPlan,renderRecur,renderTips,renderAccounts,renderTable,catList,()=>{if(typeof renderAnalysis==='function')renderAnalysis()},renderStart])try{f()}catch(e){reportErr(e)}}
+function renderAll0(){calcStart();if(mode!=='demo'&&S.doc.length){const ok=S.doc.filter(x=>docTx(x).length);if(ok.length!==S.doc.length){for(const d of S.doc)if(!ok.includes(d))idb.del('pdf:'+d.id).catch(()=>{});S.doc=ok;save('doc')}}for(const f of [renderDocs,renderSaved,renderSteps,()=>{$('#mLabel').textContent=mLab(cur)},storeUI,renderFigs,renderRic,drawChart,renderShare,renderForecast,renderPlan,renderRecur,renderTips,renderAccounts,renderPay,renderTrips,renderTable,catList,()=>{if(typeof renderAnalysis==='function')renderAnalysis()},renderStart])try{f()}catch(e){reportErr(e)}}
 function reportErr(e){console.error(e);try{toast('Errore: '+(e&&e.message||e)+' · mandami uno screenshot')}catch(_){}}
 window.addEventListener('error',e=>reportErr(e.error||e.message));addEventListener('unhandledrejection',e=>{const r=e.reason;if(r&&(r.name==='AbortError'||/abort|network|fetch|load failed/i.test(r.message||'')))return console.warn(r);reportErr(r)});
 
@@ -695,9 +738,9 @@ $('#fCancel').onclick=resetForm;
 function learn(desc,cat){const k=ruleKey(desc);if(!k||!cat)return;S.rule=S.rule.filter(r=>r.chiave!==k);S.rule.push({chiave:k,categoria:cat});save('rule')}
 const docLab=d=>{if(!d)return'';const A=accBy();const who=d.emittente||A[d.conto]?.nome||'';const per=d.periodo||(d.from?mLab(d.from.slice(0,7)):'');const kind=d.tipo==='carta'?'Estratto carta':d.tipo==='telepass'?'Nota spese':/\.(csv|txt)$/i.test(d.nome)?'File CSV':'Estratto';return [kind,who].filter(Boolean).join(' ')+(per?' · '+per:'')};
 function txSheet(id){const t=S.tx.find(x=>x.id===id);if(!t)return;const A=accBy(),P=pairs()[t.id];const doc=t.origine?S.doc.find(d=>d.id===t.origine):null;const cls=t.tipo==='entrata'&&!internal(t)?'var(--t-in)':internal(t)?'var(--mute)':'var(--t-out)';
-  const rows=[['Data',new Date(t.data+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})],['Tipo',internal(t)?(t.escluso?'Non contato':'Tra i tuoi conti'):t.tipo==='entrata'?'Entrata':'Uscita'],['Categoria',t.categoria||'Altro'],['Conto',A[t.conto]?.nome||'—'],...(t.tipo==='giroconto'&&t.contoDest?[['Verso',A[t.contoDest]?.nome||'—']]:P?[[P.from===t.conto?'Verso':'Da',A[P.from===t.conto?P.to:P.from]?.nome||'—']]:[]),...(doc?[[/\.(csv|txt)$/i.test(doc.nome)?'Dal file':'Dal PDF',docLab(doc)]]:[]),...(t.nota?[['Nota',t.nota]]:[])];
+  const rows=[['Data',new Date(t.data+'T12:00').toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long',year:'numeric'})],['Tipo',t.tr&&!t.escluso?(t.tipo==='uscita'?'Da rimborsare':t.trv?'Stipendio con rimborso':'Rimborso di una trasferta'):internal(t)?(t.escluso?'Non contato':'Tra i tuoi conti'):t.tipo==='entrata'?'Entrata':'Uscita'],['Categoria',t.categoria||'Altro'],['Conto',A[t.conto]?.nome||'—'],...(t.tipo==='giroconto'&&t.contoDest?[['Verso',A[t.contoDest]?.nome||'—']]:P?[[P.from===t.conto?'Verso':'Da',A[P.from===t.conto?P.to:P.from]?.nome||'—']]:[]),...(doc?[[/\.(csv|txt)$/i.test(doc.nome)?'Dal file':'Dal PDF',docLab(doc)]]:[]),...(t.nota?[['Nota',t.nota]]:[])];
   const catRow=t.tipo==='giroconto'?'':`<div class="catrow"><span>Categoria</span><button type="button" class="catbtn" data-pick="${esc(t.id)}">${esc(t.categoria||'Altro')} <em>Cambia</em></button></div>`;
-  $('#shBody').innerHTML=`<p class="note" style="margin:0 0 4px">${esc(t.descrizione)}</p><div class="big" style="color:${cls};margin-bottom:10px">${t.tipo==='entrata'?'+':t.tipo==='giroconto'?'':'−'}${fm(ct(t.importo))}</div><div class="strows">${rows.map(([a,b])=>a==='Categoria'&&catRow?catRow:`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div><div class="row txact" style="margin-top:16px"><button class="pri" data-e="${esc(t.id)}">Modifica</button><button data-xc="${esc(t.id)}">${t.escluso?'Conta di nuovo':'Non contare'}</button><button data-d="${esc(t.id)}" style="color:var(--warn)">Elimina</button></div>`;
+  $('#shBody').innerHTML=`<p class="note" style="margin:0 0 4px">${esc(t.descrizione)}</p><div class="big" style="color:${cls};margin-bottom:10px">${t.tipo==='entrata'?'+':t.tipo==='giroconto'?'':'−'}${fm(ct(t.importo))}</div><div class="strows">${rows.map(([a,b])=>a==='Categoria'&&catRow?catRow:`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>${tripPart(t)}<div class="row txact" style="margin-top:16px"><button class="pri" data-e="${esc(t.id)}">Modifica</button><button data-xc="${esc(t.id)}">${t.escluso?'Conta di nuovo':'Non contare'}</button><button data-d="${esc(t.id)}" style="color:var(--warn)">Elimina</button></div>`;
   $('#sheet').hidden=false;document.body.style.overflow='hidden'}
 const closeSheet=()=>{$('#sheet').hidden=true;document.body.style.overflow='';$('#shClose').hidden=false};
 $('#shBody').addEventListener('click',e=>{const pk=e.target.closest('[data-pick]');if(pk)return catPicker(pk.dataset.pick);const ch=e.target.closest('[data-setcat]');if(ch)return setCat(ch.dataset.id,ch.dataset.setcat);
@@ -770,6 +813,178 @@ $('#accList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.d
   if(b.dataset.ae){const a=S.acc.find(x=>x.id===b.dataset.ae);editAcc=a.id;$('#aName').value=a.nome;$('#aType').value=a.tipo;$('#aOpen').value=String(((balances()[a.id]||0)/100).toFixed(2)).replace('.',',');$('#aOpenL').firstChild.textContent='Saldo di oggi (€)';$('#aSave').textContent='Salva conto';$('#aOpenL').hidden=true;$('#accDet').open=true;$('#accDet').scrollIntoView({behavior:'smooth',block:'start'});$('#aCancel').hidden=false;$('#aCancel').textContent='Annulla';$('#aCancel').dataset.del='';$('#aDel').hidden=false;$('#aMsg').textContent='Puoi cambiare nome o tipo del conto.';setTimeout(()=>$('#aOpen').focus(),50)}};
 $('#accForm').addEventListener('keydown',e=>{if(e.key==='Escape')resetAcc()});
 
+/* ---------- trasferte: schermate ----------
+   Dal movimento: «Da rimborsare» lo mette in una trasferta (nuova o aperta). La scheda della trasferta propone le altre spese di quei giorni.
+   Home: riquadro «Da ricevere» con le trasferte aperte e, se serve, la domanda sullo stipendio più alto del solito. */
+const tripGet=id=>tripList().find(x=>x.id===id);
+function tripPut(id,r){const k='trip:'+id;S.ric=(S.ric||[]).filter(x=>x.k!==k);if(r)S.ric.push({k,v:'trip',r});try{reconcile()}catch(e){console.warn(e)}persist();renderAll()}
+const tripOpen=()=>tripList().map(x=>({x,s:tripStat(x)})).filter(o=>!o.s.chiusa).sort((a,b)=>(a.s.first||a.x.creata).localeCompare(b.s.first||b.x.creata));
+const tripFree=t=>t&&!t.id.startsWith(TRX)&&!t.id.startsWith(CDX)&&t.tipo!=='giroconto'&&!(internal(t)&&!t.tr);
+const isSal=t=>t.tipo==='entrata'&&(t.categoria==='Stipendio'||RX.salary.test(t.descrizione.toLowerCase()));
+// stipendio più alto del solito con una trasferta aperta: quanto c'è in più rispetto alla mediana degli ultimi stipendi dello stesso conto
+function tripSalExtra(s){const prev=S.tx.filter(p=>isSal(p)&&p.conto===s.conto&&p.data<s.data&&!p.trv&&!XSAL.test(p.descrizione)&&dDiff(s.data,p.data)<=200).sort((a,b)=>b.data.localeCompare(a.data)).slice(0,6).map(p=>ct(p.importo)).sort((a,b)=>a-b);
+  if(prev.length<2)return 0;const med=prev[Math.floor(prev.length/2)];const ex=ct(s.importo)-med;return ex>=2000&&ex>=med*0.03?ex:0}
+function tripAsk(){const O=tripOpen().filter(o=>o.s.E>0);if(!O.length)return null;const P=typeof payAll==='function'?payAll():[];
+  for(const s of S.tx.filter(t=>isSal(t)&&!t.tr&&!t.trno&&!internal(t)&&!XSAL.test(t.descrizione)).sort((a,b)=>b.data.localeCompare(a.data))){
+    if(P.some(p=>paySalary(p)===s))continue;const C=O.filter(o=>s.data>=o.s.first&&dDiff(s.data,o.s.last)<=100);if(!C.length)continue;
+    const ex=tripSalExtra(s);if(!ex)continue;return{s,o:C[0],ex,prop:Math.min(ex,C[0].s.due)}}return null}
+function renderTrips(){const el=$('#tripBox');if(!el)return;if(mode==='demo'){el.hidden=true;return}const O=tripOpen(),ask=tripAsk();
+  const recent=tripList().map(x=>({x,s:tripStat(x)})).filter(o=>o.s.chiusa&&(o.s.lastR?.data||o.s.last||o.x.creata)>=addM(today().slice(0,7),-1)+'-01');
+  if(!O.length&&!ask&&!recent.length){el.hidden=true;el.innerHTML='';return}el.hidden=false;const due=O.reduce((a,o)=>a+o.s.due,0);
+  const row=o=>`<div class="rc" data-trip="${esc(o.x.id)}" role="button" tabindex="0" style="cursor:pointer"><div><b>${esc(o.x.nome)}</b><small>${o.s.out.length} ${o.s.out.length===1?'spesa':'spese'} anticipate${o.s.first?' · '+dLab(o.s.first)+(o.s.last!==o.s.first?' – '+dLab(o.s.last):''):''}${o.s.R?' · rimborsati '+fm(o.s.R):''}</small></div><span class="ra">${o.s.chiusa?(o.s.R>=o.s.E?'Rimborsata':'Chiusa'):fm(o.s.due)}<small>${o.s.chiusa?(o.s.R>o.s.E?'+'+fm(o.s.R-o.s.E)+' in più':o.s.R<o.s.E?fm(o.s.E-o.s.R)+' a tuo carico':'in pari'):'da ricevere'}</small></span></div>`;
+  el.innerHTML=`<div class="rhd"><h3>Rimborsi da ricevere</h3>${O.length?`<span class="tripdue">${fm(due)}</span>`:''}</div>
+    <p class="note" style="margin:-4px 0 6px">Le spese anticipate non contano tra le tue spese finché aspetti il rimborso.</p>
+    ${ask?`<div class="tripask"><p>Lo stipendio del ${dLab(ask.s.data)} (${fm(ct(ask.s.importo))}) è più alto del solito di <b>${fm(ask.ex)}</b>. C'è dentro il rimborso di «${esc(ask.o.x.nome)}»?</p>
+      <div class="row"><label class="tripv">Rimborso (€)<input id="tripAskV" inputmode="decimal" value="${esc(fn(ask.prop))}"></label><button class="pri" data-askyes="${esc(ask.s.id)}" data-trip-id="${esc(ask.o.x.id)}">Sì</button><button class="ghost" data-askno="${esc(ask.s.id)}">No</button></div></div>`:''}
+    <div class="triplist">${O.map(row).join('')}${recent.map(row).join('')}</div>`;
+  el.onclick=e=>{const y=e.target.closest('[data-askyes]');if(y){const s=S.tx.find(t=>t.id===y.dataset.askyes),v=parseAmt($('#tripAskV').value);if(!s)return;if(!(v>0)||v>s.importo){toast('Scrivi un importo tra 0 e '+fm(ct(s.importo)));return}s.tr=y.dataset.tripId;s.trv=v;tripPut(y.dataset.tripId,tripGet(y.dataset.tripId));toast('Rimborso abbinato: dallo stipendio conto '+fm(ct(s.importo)-ct(v))+' come entrata');return}
+    const n=e.target.closest('[data-askno]');if(n){const s=S.tx.find(t=>t.id===n.dataset.askno);if(s){s.trno=true;save('tx');renderAll()}return}
+    const r=e.target.closest('[data-trip]');if(r)tripSheet(r.dataset.trip)}}
+// parte della scheda di un movimento
+function tripPart(t){if(t.id.startsWith(TRX)){const x=tripGet(t.id.slice(TRX.length));return x?`<div class="tripact"><p class="note">Calcolato dalla trasferta «${esc(x.nome)}»: cambia quando cambiano le sue spese o i rimborsi.</p><button type="button" data-tripopen="${esc(x.id)}">Apri la trasferta</button></div>`:''}
+  if(!tripFree(t))return'';const x=t.tr?tripGet(t.tr):null;
+  if(x)return`<div class="tripact"><p class="note">${t.tipo==='uscita'?`Spesa da rimborsare per «${esc(x.nome)}»: non conta tra le tue spese.`:t.trv?`Dentro c'è il rimborso di «${esc(x.nome)}» (${fm(ct(t.trv))}): come entrata conta ${fm(txIn(t))}.`:`Rimborso di «${esc(x.nome)}»: non conta come entrata.`}</p><div class="row"><button type="button" data-tripopen="${esc(x.id)}">Apri la trasferta</button><button type="button" class="ghost" data-tripun="${esc(t.id)}">${t.tipo==='uscita'?'Non è da rimborsare':'Non è un rimborso'}</button></div></div>`;
+  if(t.tipo==='uscita')return`<div class="tripact"><button type="button" data-tripmark="${esc(t.id)}">Da rimborsare</button></div>`;
+  return tripOpen().some(o=>o.s.E>0)?`<div class="tripact"><button type="button" data-tripmark="${esc(t.id)}">È un rimborso di una trasferta</button></div>`:''}
+function tripPick(id){const t=S.tx.find(x=>x.id===id);if(!t)return;const O=tripOpen(),sal=t.tipo==='entrata'&&isSal(t);
+  const def=t.tipo==='entrata'?0:'Trasferta '+MNL[+t.data.slice(5,7)-1];
+  $('#shBody').innerHTML=`<h3 style="margin:4px 0 6px">${t.tipo==='uscita'?'Da rimborsare':'Rimborso di quale trasferta?'}</h3><p class="note" style="margin:0 0 12px">${esc(t.descrizione)} · ${fm(ct(t.importo))}</p>
+    ${sal?`<label>Quanta parte di questo stipendio è rimborso (€)<input id="tpV" inputmode="decimal" value="${esc(fn(Math.min(tripSalExtra(t)||ct(t.importo),O[0]?.s.due||ct(t.importo))))}"></label>`:''}
+    ${O.length?`<div class="tpl">${O.map(o=>`<button type="button" class="tpo" data-tpto="${esc(o.x.id)}"><b>${esc(o.x.nome)}</b><small>${o.s.out.length} spese · ${o.s.E?fm(o.s.due)+' da ricevere':'ancora vuota'}</small></button>`).join('')}</div>`:''}
+    ${t.tipo==='uscita'?`<form id="tpNew" class="edf" style="margin-top:12px"><label>${O.length?'Oppure una nuova trasferta':'Nome della trasferta'}<input id="tpN" value="${esc(def)}" maxlength="40" placeholder="Es. Trasferta Milano"></label><div class="row"><button class="pri" type="submit">Crea e aggiungi</button><button type="button" class="ghost" data-back="${esc(t.id)}">Annulla</button></div></form>`:`<div class="row" style="margin-top:12px"><button type="button" class="ghost" data-back="${esc(t.id)}">Annulla</button></div>`}`;
+  const put=tid=>{if(sal){const v=parseAmt($('#tpV').value);if(!(v>0)||v>t.importo){toast('Scrivi un importo tra 0 e '+fm(ct(t.importo)));return}t.trv=v}else delete t.trv;t.tr=tid;delete t.trno;tripPut(tid,tripGet(tid));tripSheet(tid);toast(t.tipo==='uscita'?'Aggiunta: non conta più tra le spese':'Rimborso abbinato')};
+  $('#shBody').querySelectorAll('[data-tpto]').forEach(b=>b.onclick=()=>put(b.dataset.tpto));
+  const f=$('#tpNew');if(f)f.onsubmit=e=>{e.preventDefault();const nome=$('#tpN').value.trim()||def;const tid=nid();S.ric=(S.ric||[]).filter(x=>x.k!=='trip:'+tid);S.ric.push({k:'trip:'+tid,v:'trip',r:{nome,creata:today(),chiusa:false}});put(tid)}}
+function tripSheet(id){const x=tripGet(id);if(!x)return closeSheet();const s=tripStat(x),A=accBy();
+  const lo=s.first?new Date(new Date(s.first+'T12:00').getTime()-3*864e5).toISOString().slice(0,10):'',hi=s.last?new Date(new Date(s.last+'T12:00').getTime()+3*864e5).toISOString().slice(0,10):'';
+  const sug=s.first?S.tx.filter(t=>t.tipo==='uscita'&&!t.tr&&tripFree(t)&&!internal(t)&&t.data>=lo&&t.data<=hi).sort((a,b)=>a.data.localeCompare(b.data)).slice(0,40):[];
+  const li=(t,rm)=>`<div class="rc"><div><b>${esc(t.descrizione)}</b><small>${dLab(t.data)} · ${esc(A[t.conto]?.nome||'')}${t.trv?' · stipendio di '+fm(ct(t.importo)):''}</small></div><span class="ra">${fm(t.trv?ct(t.trv):ct(t.importo))}</span>${rm?`<button type="button" class="ghost rx" data-tripun="${esc(t.id)}" data-stay="${esc(id)}" aria-label="Togli">Togli</button>`:''}</div>`;
+  const st=s.chiusa?(s.R>s.E?`Rimborsata con ${fm(s.R-s.E)} in più: la differenza conta come entrata.`:s.R<s.E?`Chiusa: ${fm(s.E-s.R)} non rimborsati contano come spesa (${esc(s.cat)}).`:'Rimborsata tutta: sei in pari.'):s.E?`Aspetti ancora ${fm(s.due)}. Quando arriva il rimborso, con un bonifico o nello stipendio, la chiudo da sola.`:'Ancora nessuna spesa.';
+  $('#shBody').innerHTML=`<p class="note" style="margin:0 0 4px">Trasferta</p><form id="tsN" class="tsn"><input id="tsNome" value="${esc(x.nome)}" maxlength="40" aria-label="Nome della trasferta"><button type="submit" class="ghost">Rinomina</button></form>
+    <div class="strows"><div><span>Spese anticipate</span><b>${fm(s.E)}</b></div><div><span>Rimborsato</span><b>${fm(s.R)}</b></div><div><span>${s.chiusa?'Stato':'Da ricevere'}</span><b>${s.chiusa?(s.R>=s.E?'Rimborsata':'Chiusa'):fm(s.due)}</b></div></div>
+    <p class="note" style="margin:10px 0 4px">${st}</p>
+    <h4 class="payh">Spese</h4><div class="payl">${s.out.map(t=>li(t,true)).join('')||'<p class="note">Nessuna spesa.</p>'}</div>
+    ${s.inn.length?`<h4 class="payh">Rimborsi</h4><div class="payl">${s.inn.map(t=>li(t,true)).join('')}</div>`:''}
+    ${sug.length?`<h4 class="payh">Altre spese di quei giorni</h4><p class="note" style="margin:0 0 6px">Spunta quelle della trasferta e aggiungile tutte insieme.</p><div class="payl tsug">${sug.map(t=>`<label class="rc"><input type="checkbox" value="${esc(t.id)}"><div><b>${esc(t.descrizione)}</b><small>${dLab(t.data)} · ${esc(t.categoria||'Altro')}</small></div><span class="ra">${fm(ct(t.importo))}</span></label>`).join('')}</div><div class="row" style="margin-top:8px"><button type="button" class="pri" id="tsAdd">Aggiungi le spese scelte</button></div>`:''}
+    <div class="row" style="margin-top:16px">${s.chiusa&&x.chiusa?`<button type="button" data-tripreopen="${esc(id)}">Riapri</button>`:!s.chiusa&&s.E?`<button type="button" data-tripclose="${esc(id)}">Non mi rimborsano altro</button>`:''}<button type="button" class="ghost" data-tripdel="${esc(id)}" style="color:var(--warn)">Elimina la trasferta</button></div>`;
+  $('#tsN').onsubmit=e=>{e.preventDefault();const n=$('#tsNome').value.trim();if(!n)return;tripPut(id,{...tripGet(id),nome:n});tripSheet(id);toast('Nome cambiato')};
+  const ad=$('#tsAdd');if(ad)ad.onclick=()=>{const ids=[...$('#shBody').querySelectorAll('.tsug input:checked')].map(i=>i.value);if(!ids.length)return toast('Spunta almeno una spesa');for(const t of S.tx)if(ids.includes(t.id))t.tr=id;tripPut(id,tripGet(id));tripSheet(id);toast(`${ids.length} ${ids.length===1?'spesa aggiunta':'spese aggiunte'}`)};
+  $('#sheet').hidden=false;document.body.style.overflow='hidden'}
+$('#shBody').addEventListener('click',e=>{const b=e.target.closest('[data-tripmark],[data-tripopen],[data-tripun],[data-tripclose],[data-tripreopen],[data-tripdel]');if(!b)return;e.stopPropagation();const d=b.dataset;
+  if(d.tripmark)return tripPick(d.tripmark);if(d.tripopen)return tripSheet(d.tripopen);
+  if(d.tripun){const t=S.tx.find(x=>x.id===d.tripun);if(!t)return;const was=t.tr;delete t.tr;delete t.trv;if(t.tipo==='entrata')t.trno=true;tripPut(was,tripGet(was));return d.stay?tripSheet(d.stay):txSheet(t.id)}
+  if(d.tripclose){tripPut(d.tripclose,{...tripGet(d.tripclose),chiusa:true});tripSheet(d.tripclose);toast('Trasferta chiusa: la parte non rimborsata conta come spesa');return}
+  if(d.tripreopen){tripPut(d.tripreopen,{...tripGet(d.tripreopen),chiusa:false});tripSheet(d.tripreopen);return}
+  if(d.tripdel){const x=tripGet(d.tripdel);const old=S.tx.filter(t=>t.tr===d.tripdel).map(t=>[t.id,t.trv]);tripPut(d.tripdel,null);closeSheet();toast('Trasferta eliminata: le spese tornano normali',()=>{for(const [i,v] of old){const t=S.tx.find(y=>y.id===i);if(t){t.tr=d.tripdel;if(v)t.trv=v}}tripPut(d.tripdel,x)})}},true);
+/* ---------- busta paga: lettura e riassunto ---------- */
+// Legge il cedolino dal testo del PDF (righe con posizione). Regole generali: colonne «Trattenute» e «Competenze», righe dei totali e del netto.
+// Tarato su Zucchetti; per gli altri programmi paghe vale la stessa idea (intestazioni delle colonne e parole dei totali).
+const PAY_NUM=/^-?\d{1,3}(?:\.\d{3})*,\d{2,5}$|^-?\d+,\d{2,5}$/;
+const payN=s=>{const m=String(s).replace(/[€\s]/g,'').match(/^(-?)([\d.]+),(\d+)$/);return m?Math.round(+(m[1]+m[2].replace(/\./g,'')+'.'+m[3])*100)/100:NaN};
+const payTxt=s=>String(s).replace(/\b([A-Z]{2,})s(?=[A-Z]{2,})/g,'$1 ').replace(/\b([A-Z]{2,})s(?=[A-Z]{2,})/g,'$1 ');
+const isPay=text=>{const t=payTxt(text).toLowerCase();return /netto (del mese|a pagare|in busta|da pagare|busta)|netto mese/.test(t)&&/trattenute/.test(t)&&/competenze/.test(t)&&/(irpef|inps|contribut)/.test(t)};
+const PAY_MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+function payParse(rows,text){const T=payTxt(text);const R=rows.map(r=>r&&r.map(i=>({...i,s:payTxt(i.s).trim()})));
+  const out={comp:[],tratt:[],fig:[],info:{}};let colT=null,colC=null,colB=null,inV=false;
+  const low=s=>s.toLowerCase();
+  // periodo: «Marzo 2026» (il primo mese con anno nel documento)
+  const pm=T.toLowerCase().match(new RegExp('\\b('+PAY_MESI.join('|')+')\\s+(20\\d\\d)\\b'));if(pm)out.periodo=pm[2]+'-'+pad(PAY_MESI.indexOf(pm[1])+1);
+  {const dm=T.match(/\b(\d{2})[-\/](\d{2})[-\/](20\d\d)\b/g);if(dm&&out.periodo){const L=dm.map(s=>s.replace(/(\d{2})[-\/](\d{2})[-\/](\d{4})/,'$3-$2-$1')).filter(d=>d.slice(0,7)===out.periodo||d.slice(0,7)===addM(out.periodo,1));if(L.length)out.data=L.sort().at(-1)}}
+  const kind=T.match(/tredicesima|quattordicesima|13\S? mensilit|14\S? mensilit/i);if(kind)out.extra=kind[0];
+  for(let k=0;k<R.length;k++){const r=R[k];if(!r){inV=false;continue}const line=low(r.map(i=>i.s).join(' '));
+    const hT=r.find(i=>/^trattenute$/i.test(i.s)),hC=r.find(i=>/^competenze$/i.test(i.s));
+    if(hT&&hC){colT=hT;colC=hC;colB=r.find(i=>/^importo base$|^base$|^imponibile$/i.test(i.s))||null;inV=true;continue}
+    const nums=r.filter(i=>PAY_NUM.test(i.s.replace(/€/,'').trim()));
+    const next=()=>{for(let j=k+1;j<R.length&&j<k+3;j++){const q=R[j];if(!q)break;const n=q.filter(i=>PAY_NUM.test(i.s.replace(/€/,'').trim()));if(n.length)return payN(n.at(-1).s)}return NaN};
+    // totali e netto (anche fuori dalla tabella)
+    if(/totale competenze/.test(line)){const v=nums.length?payN(nums.at(-1).s):NaN;if(isFinite(v))out.totC=v}
+    if(/totale trattenute/.test(line)){const v=nums.length?payN(nums.at(-1).s):NaN;if(isFinite(v))out.totT=v}
+    if(/arrotondamento/.test(line)&&!/arrotond\. /.test(line)){const it=r.find(i=>/arrotondamento/i.test(i.s));const n=nums.filter(i=>i.x>it.x);if(n.length)out.arr=payN(n.at(-1).s)}
+    if(/netto (del mese|a pagare|in busta|da pagare)|netto mese/.test(line)){const it=r.find(i=>/netto/i.test(i.s));const n=nums.filter(i=>i.x>it.x);const v=n.length?payN(n.at(-1).s):next();if(isFinite(v))out.netto=v}
+    if(/totale competenze|progressivi|conguaglio|^ratei/.test(line))inV=false;
+    // ratei: «Ferie  residuo  spettante  goduto  saldo  ORE» (il saldo è l'ultimo numero prima dell'unità)
+    if(r[0]&&/^(ferie|perm|rol|ex ?fest|p\.a\.r)/i.test(r[0].s)&&nums.length>=2){const u=r.find(i=>/^(ore|gg|giorni)$/i.test(i.s)),stop=u||r.find(i=>/arrotond/i.test(i.s));const n=nums.filter(i=>!stop||i.x<stop.x);
+      if(n.length){const v=payN(n.at(-1).s),k=/^ferie/i.test(r[0].s)?'ferie':'perm';if(out[k]==null)out[k]=v;if(u)out.unit=/^ore$/i.test(u.s)?'ore':'giorni'}}
+    if(!inV||!colT||!nums.length)continue;
+    // riga di una voce: codice facoltativo, descrizione, numeri; l'ultimo numero sta nella colonna Trattenute o Competenze
+    const words=r.filter(i=>!PAY_NUM.test(i.s)&&!/^[*()€%]$/.test(i.s));
+    let cod='';const w0=words[0];if(w0&&/^[A-Z0-9]{4,7}$/.test(w0.s)&&/\d/.test(w0.s)){cod=w0.s;words.shift()}
+    const desc=words.filter(i=>i.x<(colB?colB.x-6:colT.x-60)).map(i=>i.s).filter(s=>!/^(MP|GG|ORE|C\/Ditta)$/i.test(s)).join(' ').replace(/\s+/g,' ').trim();if(!desc)continue;
+    const last=nums.at(-1),re=last.x+(last.w||0),v=payN(last.s);if(!isFinite(v)||!/,\d\d$/.test(last.s))continue;
+    const ccT=colT.x+(colT.w||0),ccC=colC.x+(colC.w||0),fig=r.some(i=>i.s==='(');
+    const it={cod,desc,v};
+    if(fig){out.fig.push(it);continue}
+    if(re<colT.x-6){const d=low(desc);if(/imponibile irpef/.test(d))out.info.imponibile=v;else if(/irpef lorda/.test(d))out.info.irpefLorda=v;else if(/detrazion/.test(d))out.info.detr=(out.info.detr||0)+v;else if(/quota t\.?f\.?r/.test(d))out.info.tfr=v;continue}
+    if(Math.abs(re-ccC)<Math.abs(re-ccT))out.comp.push(it);else out.tratt.push(it)}
+  // quota TFR anche fuori tabella
+  if(out.info.tfr==null){const m=T.match(/Quota T\.?F\.?R\.?\s+([\d.]+,\d\d)/i);if(m)out.info.tfr=payN(m[1])}
+  const sum=L=>Math.round(L.reduce((a,x)=>a+x.v,0)*100)/100;
+  out.sumC=sum(out.comp);out.sumT=sum(out.tratt);
+  // i conti tornano? netto = competenze − trattenute ± arrotondamento
+  const C=out.totC??out.sumC,Tt=out.totT??out.sumT;out.ok=out.netto!=null&&Math.abs(C-Tt+(out.arr||0)-out.netto)<0.02&&Math.abs(out.sumC-C)<0.02&&Math.abs(out.sumT-Tt)<0.02;
+  return out}
+const PAY_GRP=[
+  ['rimb','Rimborsi spese',/rimborso spese|rimb\.? ?spese|indennit[aà] chilometric|rimborso (km|chilometric|pasti|viagg|trasfert)|spese (non )?documentate|nota spese|note spese/],
+  ['tras','Trasferte',/trasfert|ore viaggio|diaria|missione/],
+  ['agg','Mensilità aggiuntive',/tredicesim|quattordicesim|mensilit[aà] agg|\b1[34]\S* mensilit/],
+  ['str','Straordinari e maggiorazioni',/straordinar|maggiori prestazioni|maggioraz|reperibil|turn[io]\b|notturn|festiv[oi] lavorat/],
+  ['prem','Premi e bonus',/premio|bonus|una tantum|incentiv|welfare|gratifica/],
+  ['fis','Rimborsi del fisco (730)',/730|conguaglio irpef|credito irpef|trattamento integrativo/],
+  ['ass','Ferie, permessi e festività',/festivit|ferie|permess|assenz|sciopero|malattia|lutto/],
+  ['base','Stipendio base',/retribuzion|stipendio|paga base|minimo|superminimo|contingenz|scatt|elemento|anticipo/]];
+const PAY_TGRP=[['inps','Contributi INPS e fondi',/contribut|inps|\bivs\b|cigs|fondo|previdenz|metasalute|sanitar|fap\b/],['irpef','IRPEF e altre imposte',/irpef|ritenut|imposta/],['add','Addizionali regionale e comunale',/addiz/],['ass','Assenze non pagate',/assenz|sciopero|aspettativ|permesso non retribuit/],['rec','Recupero anticipi',/recupero anticip/]];
+function payGroups(p){
+  const comp=p.comp.map(x=>({...x})),tratt=p.tratt.map(x=>({...x}));
+  // anticipo dello stipendio: il «recupero anticipo» toglie la retribuzione già pagata il mese prima; la coppia si annulla
+  for(const t of tratt.filter(x=>/recupero anticip|assenz\w* (mensil\w* )?retribuit/i.test(x.desc))){const i=comp.findIndex(c=>!c.gone&&Math.abs(c.v-t.v)<0.01&&!/anticipo/i.test(c.desc));if(i>=0){comp[i].gone=true;t.gone=true}}
+  const C=comp.filter(x=>!x.gone),Tr=tratt.filter(x=>!x.gone);
+  const grp=(L,G,def)=>{const o=new Map();for(const x of L){const d=x.desc.toLowerCase();const g=G.find(([,,re])=>re.test(d))||[def[0],def[1]];if(!o.has(g[0]))o.set(g[0],{k:g[0],l:g[1],v:0,it:[]});const e=o.get(g[0]);e.v=Math.round((e.v+x.v)*100)/100;e.it.push(x)}return[...o.values()].sort((a,b)=>b.v-a.v)};
+  // la quota dipendente dei buoni pasto e piccoli recuperi vanno in «Altre trattenute»
+  const gc=grp(C,PAY_GRP,['altro','Altre voci']),gt=grp(Tr,PAY_TGRP,['altro','Altre trattenute']);
+  const lordo=Math.round(C.reduce((a,x)=>a+x.v,0)*100)/100,tr=Math.round(Tr.reduce((a,x)=>a+x.v,0)*100)/100;
+  const rimb=(gc.find(g=>g.k==='rimb')||{v:0}).v,fis=(gc.find(g=>g.k==='fis')||{v:0}).v;
+  return{gc,gt,lordo,tr,rimb,fis,tax:Math.round(gt.filter(g=>g.k!=='altro').reduce((a,g)=>a+g.v,0)*100)/100}}
+// Le buste paga stanno in S.ric come {k:'pay:<AAAA-MM>[-agg]',v:'pay',r:{…}} (solo cifre e voci, niente codice fiscale né IBAN) e si sincronizzano.
+const payAll=()=>(S.ric||[]).filter(x=>x.v==='pay'&&x.r&&x.k.startsWith('pay:')).map(x=>({...x.r,k:x.k})).sort((a,b)=>(a.periodo+(a.extra?'z':'')).localeCompare(b.periodo+(b.extra?'z':'')));
+function payStore(p){const k='pay:'+p.periodo+(p.extra?'-agg':'');const r={periodo:p.periodo,data:p.data||'',extra:p.extra||'',netto:p.netto,totC:p.totC??null,totT:p.totT??null,arr:p.arr||0,ok:!!p.ok,comp:p.comp,tratt:p.tratt,ferie:p.ferie??null,perm:p.perm??null,unit:p.unit||'',info:p.info||{},letta:today()};
+  S.ric=(S.ric||[]).filter(x=>x.k!==k);S.ric.push({k,v:'pay',r});return k}
+// lo stipendio arrivato sul conto per questa busta paga: stesso importo del netto, tra l'inizio del mese e la metà del mese dopo
+function paySalary(p){const n=ct(p.netto);if(!n)return null;const a=p.periodo+'-01',b=addM(p.periodo,1)+'-20';
+  return S.tx.filter(t=>t.tipo==='entrata'&&ct(t.importo)===n&&t.data>=a&&t.data<=b&&!t.id.startsWith(TRX)).sort((x,y)=>Math.abs(dDiff(x.data,p.data||a))-Math.abs(dDiff(y.data,p.data||a)))[0]||null}
+const payLab=p=>(p.extra?p.extra.replace(/^./,c=>c.toUpperCase())+' · ':'')+mLab(p.periodo).replace(/^./,c=>c.toUpperCase());
+const payHow={base:'La paga del contratto per il mese.',rimb:'Soldi che avevi anticipato tu (viaggi, pasti, chilometri): non sono stipendio e non hanno tasse.',tras:'Pagate in più perché eri fuori sede: sono stipendio.',agg:'Tredicesima o quattordicesima.',str:'Ore o prestazioni in più rispetto al normale.',prem:'Premi decisi dall\'azienda o dagli accordi.',fis:'Tasse che ti restituiscono dopo il 730.',ass:'Giorni di ferie, permessi o festività pagati a parte.',altro:'',
+  inps:'Vanno alla tua pensione e alle assicurazioni dei lavoratori.',irpef:'L\'imposta sul reddito, già scontata delle detrazioni per lavoro dipendente.',add:'Tasse di regione e comune dell\'anno prima, pagate a rate.',assT:'Giorni non pagati, per esempio uno sciopero.',altroT:'Piccole voci, come la tua quota dei buoni pasto o gli arrotondamenti.'};
+function payText(p,g,prev,gp){const L=[],lc=s=>/^.[a-zà-ù]/.test(s)?s[0].toLowerCase()+s.slice(1):s;const pc=v=>Math.round(v*100)+'%';const taxBase=g.lordo-g.rimb-g.fis;
+  L.push(`Su <b>${fm(ct(g.lordo))}</b> lordi ti arrivano <b>${fm(ct(p.netto))}</b>. Tasse e contributi pesano <b>${fm(ct(g.tax))}</b>${taxBase>0?`, il ${pc(g.tax/taxBase)} dello stipendio`:''}.`);
+  if(g.rimb)L.push(`Dentro ci sono <b>${fm(ct(g.rimb))}</b> di rimborsi spese: non sono stipendio, ti restituiscono soldi che avevi anticipato. Lo stipendio vero è quindi <b>${fm(ct(p.netto-g.rimb))}</b>.`);
+  if(prev){const d=p.netto-prev.netto;if(Math.abs(d)>=1){const ch=[];const by=new Map(gp.gc.map(x=>[x.k,x.v]));for(const x of g.gc){const dv=x.v-(by.get(x.k)||0);if(Math.abs(dv)>=20)ch.push([lc(x.l),dv])}for(const x of gp.gc)if(!g.gc.some(y=>y.k===x.k)&&x.v>=20)ch.push([lc(x.l),-x.v]);
+    const bt=new Map(gp.gt.map(x=>[x.k,x.v]));for(const x of g.gt){const dv=x.v-(bt.get(x.k)||0);if(Math.abs(dv)>=20)ch.push([lc(x.l)+(dv>0?' (più trattenute)':' (meno trattenute)'),-dv])}
+    ch.sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));L.push(`Rispetto a ${MNL[+prev.periodo.slice(5)-1]} ricevi <b>${fm(Math.abs(ct(d)))} ${d>0?'in più':'in meno'}</b>${ch.length?': '+ch.slice(0,3).map(([l,v])=>`${l} ${v>0?'+':'−'}${fm(Math.abs(ct(v)))}`).join(', '):''}.`)}else L.push(`Netto uguale a ${MNL[+prev.periodo.slice(5)-1]}.`)}
+  return L}
+function paySheet(k){const all=payAll(),i=all.findIndex(x=>x.k===k),p=all[i];if(!p)return;const prev=all.slice(0,i).reverse().find(x=>!x.extra&&!p.extra&&x.periodo<p.periodo)||null;const g=payGroups(p),gp=prev?payGroups(prev):null;
+  const sal=paySalary(p),trip=sal&&sal.tr?tripList().find(x=>x.id===sal.tr):null;const lordoP=v=>g.lordo?Math.round(v/g.lordo*100)+'%':'';
+  const grpRows=(G,tr)=>G.map(x=>`<div class="rc"><div><b>${esc(x.l)}</b><small>${esc(x.it.map(i=>i.desc.replace(/\s+MP$/,'')).join(', '))}${payHow[tr&&(x.k==='ass'||x.k==='altro')?x.k+'T':x.k]?' · '+esc(payHow[tr&&(x.k==='ass'||x.k==='altro')?x.k+'T':x.k]):''}</small></div><span class="ra">${tr?'−':''}${fm(ct(x.v))}${tr?`<small>${lordoP(x.v)} del lordo</small>`:''}</span></div>`).join('');
+  const h=n=>Math.round(n||0),gg=n=>p.unit==='ore'?` (circa ${Math.round((n||0)/8)} giorni)`:'';
+  const extra=[p.ferie!=null?['Ferie che ti restano',`${h(p.ferie)} ${p.unit||'ore'}${gg(p.ferie)}`]:null,p.perm!=null?['Permessi che ti restano',`${h(p.perm)} ${p.unit||'ore'}${gg(p.perm)}`]:null,p.info&&p.info.tfr?['TFR messo da parte questo mese',fm(ct(p.info.tfr))]:null,sal?['Arrivato sul conto',dLab(sal.data)+(trip?` · rimborso abbinato a «${trip.nome}»`:'')]:null].filter(Boolean);
+  $('#shBody').innerHTML=`<p class="note" style="margin:0 0 4px">Busta paga · ${esc(payLab(p))}</p><div class="big" style="color:var(--t-in);margin-bottom:6px">${fm(ct(p.netto))}</div>
+    <p class="chk ${p.ok?'ok':'ko'}" style="margin:0 0 12px">${p.ok?'✓ I conti tornano: competenze meno trattenute fanno il netto':'⚠ Non riesco a far tornare i totali: controlla le cifre sul PDF'}</p>
+    <div class="payx">${payText(p,g,prev,gp).map(s=>`<p>${s}</p>`).join('')}</div>
+    <h4 class="payh">Da dove viene <span>${fm(ct(g.lordo))}</span></h4><div class="payl">${grpRows(g.gc,false)}</div>
+    <h4 class="payh">Dove va <span>−${fm(ct(g.tr))}</span></h4><div class="payl">${grpRows(g.gt,true)}</div>
+    ${extra.length?`<div class="strows" style="margin-top:12px">${extra.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>`:''}
+    <div class="row" style="margin-top:16px"><button class="ghost" data-paydel="${esc(k)}" style="color:var(--warn)">Togli questa busta paga</button></div>`;
+  $('#sheet').hidden=false;document.body.style.overflow='hidden'}
+$('#shBody').addEventListener('click',e=>{const b=e.target.closest('[data-paydel]');if(!b)return;const k=b.dataset.paydel;const old=(S.ric||[]).find(x=>x.k===k);S.ric=(S.ric||[]).filter(x=>x.k!==k);closeSheet();persist();renderAll();toast('Busta paga tolta',()=>{if(old){S.ric.push(old);persist();renderAll()}})});
+async function payImport(job,pr){const p=payParse(pr.rows,pr.text);if(!p.periodo||p.netto==null)throw new Error('Sembra una busta paga, ma non trovo il mese o il netto. Mandami il PDF e lo sistemo.');
+  if(mode==='demo')needFolder();const k=payStore(p);try{reconcile()}catch(e){console.warn(e)}persist();job.done={pay:k};job.bytes=null;job.status='';renderImports();renderAll();if(job.single)paySheet(k)}
+function renderPay(){const el=$('#payBox');if(!el)return;const L=payAll();el.hidden=!L.length;if(!L.length)return;
+  $('#paySum').textContent=`${L.length} ${L.length===1?'mese':'mesi'} · ultimo ${mLab(L.at(-1).periodo)}`;
+  $('#payList').innerHTML=L.slice().reverse().map(p=>{const g=payGroups(p);return`<div class="rc" data-pay="${esc(p.k)}" role="button" tabindex="0" style="cursor:pointer"><div><b>${esc(payLab(p))}</b><small>Lordo ${fm(ct(g.lordo))} · trattenute ${fm(ct(g.tr))}${g.rimb?` · rimborsi ${fm(ct(g.rimb))}`:''}</small></div><span class="ra">${fm(ct(p.netto))}<small>netto</small></span></div>`}).join('');
+  el.onclick=e=>{const r=e.target.closest('[data-pay]');if(r)paySheet(r.dataset.pay)}}
+function payImpCard(j){const p=payAll().find(x=>x.k===j.done.pay);if(!p)return'';const g=payGroups(p);
+  return`<div class="imp done" data-j="${j.id}"><div class="dh"><span class="ok">✓</span><div style="min-width:0"><b>Busta paga · ${esc(payLab(p))}</b><small>${esc(j.name)}</small></div></div>
+   <p class="meta" style="margin:8px 0 4px">Netto ${fm(ct(p.netto))} · lordo ${fm(ct(g.lordo))} · trattenute ${fm(ct(g.tr))}${g.rimb?` · rimborsi spese ${fm(ct(g.rimb))}`:''}</p>${p.ok?'<p class="chk ok">✓ Competenze meno trattenute fanno il netto</p>':'<p class="chk ko">⚠ I totali non tornano: controlla il PDF</p>'}
+   <div class="row" style="margin-top:8px"><button class="ghost" data-pay="${esc(p.k)}">Vedi il riassunto</button></div></div>`}
 /* ---------- PDF import ---------- */
 const PDFV='lib/';
 const loadScript=src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('Non riesco a caricare il lettore PDF'));document.head.append(s)});
@@ -873,7 +1088,7 @@ async function handleFiles(files){for(const f of files){const isCsv=/\.(csv|txt|
   const job={id:nid(),file:f,name:f.name,status:isCsv?(/\.xlsx?$/i.test(f.name)?'Leggo il file Excel…':'Leggo il CSV…'):'Leggo il PDF…',items:[],acc:''};imports.unshift(job);renderImports();
   try{let res=null,text='';
     if(isCsv)res=await sheetParse(f);else{const bytes=new Uint8Array(await f.arrayBuffer());job.bytes=bytes;
-    if(!res){job.status='Leggo il PDF…';renderImports();const pr=await pdfRead(bytes,0);text=pr.text;job.text=text;if(!text.replace(/---.*---/g,'').trim())throw new Error('Il PDF sembra una scansione senza testo: l\'app legge solo i PDF con il testo. Scarica di nuovo l\'estratto dal sito della banca, oppure esporta i movimenti in Excel o CSV.');res=fallbackParse(text,pr.rows);job.simple=true}}
+    if(!res){job.status='Leggo il PDF…';renderImports();const pr=await pdfRead(bytes,0);text=pr.text;job.text=text;if(isPay(text)){job.single=files.length===1;job.status='Leggo la busta paga…';renderImports();await payImport(job,pr);continue}if(!text.replace(/---.*---/g,'').trim())throw new Error('Il PDF sembra una scansione senza testo: l\'app legge solo i PDF con il testo. Scarica di nuovo l\'estratto dal sito della banca, oppure esporta i movimenti in Excel o CSV.');res=fallbackParse(text,pr.rows);job.simple=true}}
     job.kind=String(res.kind||'');job.holder=/telepass|bollett/i.test(job.kind)?'':String(res.holder||'').slice(0,60);job.issuer=String(res.issuer||'');job.period=String(res.period||'');job.hint=String(res.account_hint||res.issuer||'').slice(0,60);const ob=typeof res.opening_balance==='number'?res.opening_balance:parseAmt(res.opening_balance);job.open=isFinite(ob)?ob:0;job.openKnown=isFinite(ob)&&res.opening_balance!=null;
     const m=S.acc.find(a=>job.hint&&(a.nome.toLowerCase().includes(job.hint.toLowerCase())||job.hint.toLowerCase().includes(a.nome.toLowerCase())));job.acc=m?m.id:'new';
     job.items=(Array.isArray(res.items)?res.items:[]).map(x=>{const tipo=x.type==='in'?'entrata':'uscita';const desc=String(x.desc||'').slice(0,120);const amt=Math.abs(+x.amount||parseAmt(x.amount)||0);let cat=String(x.category||'');const rule=ruleFor(desc);if(rule)cat=rule.categoria;else if(!cat)cat=guessCat(desc,tipo);return{id:nid(),data:toISO(x.date)||today(),tipo,importo:amt,descrizione:desc,categoria:cat,on:amt>0}}).filter(x=>x.importo>0);
@@ -887,7 +1102,7 @@ async function handleFiles(files){for(const f of files){const isCsv=/\.(csv|txt|
 function renderImports(){const opts=j=>S.acc.map(a=>`<option value="${esc(a.id)}" ${j.acc===a.id?'selected':''}>${esc(a.nome)}</option>`).join('')+`<option value="new" ${j.acc==='new'?'selected':''}>Nuovo: ${esc(j.hint||j.issuer||j.name.replace(/\.pdf$/i,''))}</option>`;
   const cats=[...new Set([...CAT_OUT,...CAT_IN,'Giroconto',...S.tx.map(t=>t.categoria)])].filter(Boolean);
   const A=accBy();const fin=imports.filter(j=>j.done||j.error).length;
-  $('#imports').innerHTML=(fin>1?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" data-clear="1" style="min-height:0">Pulisci elenco</button></div>`:'')+imports.map(j=>j.done?`<div class="imp done" data-j="${j.id}"><div class="dh"><span class="ok">✓</span><div style="min-width:0"><b>${esc(A[j.done.acc]?.nome||j.name)}</b><small>${esc(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(j.name)?[j.kind==='carta'?'Estratto carta':'Estratto',j.period].filter(Boolean).join(' · ')||'Estratto conto':j.name)}</small></div></div>
+  $('#imports').innerHTML=(fin>1?`<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="ghost" data-clear="1" style="min-height:0">Pulisci elenco</button></div>`:'')+imports.map(j=>j.done&&j.done.pay?payImpCard(j):j.done?`<div class="imp done" data-j="${j.id}"><div class="dh"><span class="ok">✓</span><div style="min-width:0"><b>${esc(A[j.done.acc]?.nome||j.name)}</b><small>${esc(/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(j.name)?[j.kind==='carta'?'Estratto carta':'Estratto',j.period].filter(Boolean).join(' · ')||'Estratto conto':j.name)}</small></div></div>
    <p class="meta" style="margin:8px 0 4px">${j.done.already?(/\.(csv|txt)$/i.test(j.name)?'Questo CSV':/\.xlsx?$/i.test(j.name)?'Questo file Excel':'Questo PDF')+' era già stato importato: nessun movimento nuovo'+(j.done.back?'. Il file è tornato nell\'elenco dei documenti':''):`${j.done.n} moviment${j.done.n===1?'o':'i'} importat${j.done.n===1?'o':'i'}`}${j.done.dup&&!j.done.already?` · ${j.done.dup} già presenti, saltati`:''}${j.done.already?'':` · entrate ${fm(j.done.inc)} · uscite ${fm(j.done.out)}`}</p>${j.done.already?'':j.done.chk.st==='ok'?`<p class="chk ok">✓ ${esc(j.done.chk.msg)}</p>`:j.done.chk.st==='ko'?`<p class="chk ko">⚠ ${esc(j.done.chk.msg)}</p>`:`<p class="chk">${/\.(csv|txt|xlsx?)$/i.test(j.name)?'Il file non ha totali da confrontare':'Questo PDF non riporta totali da confrontare'}</p>`}
    <div class="row" style="margin-top:8px"><button class="ghost" data-det="1">Vedi dettaglio</button>${j.done.already?'':'<button class="ghost" data-undo="1">Annulla import</button>'}</div></div>`:`<div class="imp" data-j="${j.id}"><h3>${esc(j.name)}</h3>`+(j.status?`<p class="meta">${esc(j.status)}</p>`:j.error?`<p class="msg">${esc(j.error)}</p><button data-x="1">Chiudi</button>`:
    `<p class="meta">${esc([j.kind,j.issuer,j.period].filter(Boolean).join(' · '))} · ${j.items.length} movimenti trovati${j.simple?' con la lettura semplice: controlla segni e categorie':''}</p>${j.warn?`<p class="msg">${esc(j.warn)}</p>`:''}${!j.items.length?`<p class="msg">Non ho riconosciuto movimenti in questo file. Premi "Copia il testo letto" e incollalo a chi ti aiuta con l'app, oppure attiva la lettura più precisa in Conti, poi Altre opzioni.</p><div class="row"><button data-copy="1">Copia il testo letto</button><button data-x="1">Scarta</button></div>`:`
@@ -897,6 +1112,7 @@ function renderImports(){const opts=j=>S.acc.map(a=>`<option value="${esc(a.id)}
 $('#imports').addEventListener('change',e=>{const box=e.target.closest('.imp');if(!box)return;const j=imports.find(x=>x.id===box.dataset.j);const t=e.target;
   if(t.dataset.acc)j.acc=t.value;if(t.dataset.on!=null){j.items[+t.dataset.on].on=t.checked;renderImports()}if(t.dataset.cat!=null){const it=j.items[+t.dataset.cat];it.categoria=t.value;learn(it.descrizione,t.value)}});
 $('#imports').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const box=b.closest('.imp');const j=imports.find(x=>x.id===box.dataset.j);
+  if(b.dataset.pay)return paySheet(b.dataset.pay);
   if(b.dataset.x){imports=imports.filter(x=>x!==j);renderImports()}
   if(b.dataset.copy){navigator.clipboard.writeText((j.text||'').slice(0,6000)).then(()=>toast('Testo copiato'),()=>{$('#out').hidden=false;$('#outTxt').value=(j.text||'').slice(0,6000);go('conti')})}
   if(b.dataset.ok){b.disabled=true;await commitJob(j)}
@@ -1098,7 +1314,7 @@ function pieSvg(parts,tot,center,sub,sel=aCat){const R=80,r=54,C=95;let a=-Math.
 function hbars(list,max,col){return list.map(x=>`<div class="hb" ${x.ids?`data-shop="${esc(x.n)}" role="button" tabindex="0" style="cursor:pointer"`:`data-tip="${esc(x.n)}: ${fm(x.v)}${x.k?` in ${x.k} ${x.k===1?'pagamento':'pagamenti'}`:''}"`}><span>${x.dot?`<i class="dot" style="background:${x.dot}"></i>`:''}${esc(x.n)}${x.k?` <small>· ${x.k}×</small>`:''}</span><span class="v">${fm(x.v)}</span><div class="bar"><i style="width:${Math.max(1.5,x.v/max*100)}%;background:${col||x.dot||'var(--grad)'}"></i></div></div>`).join('')}
 function renderAnalysis(){if(!$('#anaBox'))return;const ms=aMonths(),T=spendTx(ms,true),A=accBy();const tot=T.reduce((a,t)=>a+ct(t.importo),0);const nM=ms.length;
   const per=(document.querySelector('[name=aper]:checked')||{}).value||'m';const cap=x=>x[0].toUpperCase()+x.slice(1);$('#aPerLab').textContent=nM===1?cap(mLab(ms[0])):`${cap(MN[+ms[0].slice(5)-1])} ${ms[0].slice(0,4)} – ${MN[+ms.at(-1).slice(5)-1]} ${ms.at(-1).slice(0,4)}`;$('#aPerSub').textContent=per==='m'?'Un mese':per==='c'?`Periodo scelto: ${nM} ${nM===1?'mese':'mesi'}`:per==='all'?`Tutti i dati: ${nM} ${nM===1?'mese':'mesi'}`:(nM<+per?`${nM} ${nM===1?'mese':'mesi'} con dati (prima non ci sono movimenti)`:`${per} mesi`);const [_lo,_hi]=aRange();$('#aPrev').disabled=per==='all'||per==='c'||ms[0]<=_lo;$('#aNext').disabled=per==='all'||per==='c'||ms.at(-1)>=_hi;const _pre=ms[0]+'-01'<START_&&START_!=='0000-00-00';$('#aWarn').hidden=!_pre;if(_pre)$('#aWarn').textContent=`Attenzione: prima di ${mLab(START_.slice(0,7))} non hai importato tutti i conti, quindi questi numeri possono essere incompleti.`;
-  const isRf=t=>t.tipo==='entrata'&&t.categoria==='Rimborsi'&&!internal(t);const inc=S.tx.filter(t=>ms.includes(t.data.slice(0,7))&&t.tipo==='entrata'&&!internal(t)&&!isRf(t)).reduce((a,t)=>a+ct(t.importo),0);
+  const isRf=t=>t.tipo==='entrata'&&t.categoria==='Rimborsi'&&!internal(t);const inc=S.tx.filter(t=>ms.includes(t.data.slice(0,7))&&t.tipo==='entrata'&&!internal(t)&&!isRf(t)).reduce((a,t)=>a+txIn(t),0);
   const rfT=S.tx.filter(t=>ms.includes(t.data.slice(0,7))&&isRf(t)).reduce((a,t)=>a+ct(t.importo),0);
   // mese in corso: alle entrate arrivate si aggiungono quelle previste (come nella Home), altrimenti la percentuale non ha senso
   let incE=0;if(ms.includes(today().slice(0,7))){try{const R=ricAll();incE=monthPlan(R,varAvg(R)).inExp}catch(e){}}const incT=inc+incE;const rfNote=rfT?` Ti sono tornati <b>${fm(rfT)}</b> di rimborsi e resi: la spesa vera è <b>${fm(Math.max(0,tot-rfT))}</b>.`:'';

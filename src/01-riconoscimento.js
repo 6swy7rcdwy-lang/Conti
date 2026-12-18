@@ -97,13 +97,55 @@ function reconcile(){
     const sp=L&&L.filter(u=>u.data<=t.data&&dd(u.data,t.data)<=120&&ct(u.importo)>=ct(t.importo)).sort((a,b)=>b.data.localeCompare(a.data))[0];
     if(sp&&(t.categoria==='Altre entrate'||t.categoria==='Rimborsi'||CAT_OUT.includes(t.categoria))){set(t,'Rimborsi');if(t.rc!==sp.categoria){t.rc=sp.categoria;n++}}
     else if(t.categoria==='Rimborsi'&&!t.rc){const tail=t.descrizione.replace(/^.*?(rimbors\w*|refund|storno|reso)( (delle |di |per )?spese)?/i,'');let c=classify(tail,'uscita');if(!c||c==='Altro'){const w=tail.toLowerCase();c=/\bcasa\b|arred|mobili|trasloc|condomin/.test(w)?'Casa':/viagg|trasfert|volo|hotel|albergo/.test(w)?'Viaggi':/medic|visita|farmac|dentist/.test(w)?'Salute':/cena|pranzo|pizza|ristor/.test(w)?'Ristoranti':/benzin|carbur|pedagg|treno|taxi/.test(w)?'Trasporti':c}if(c&&c!=='Altro'&&CAT_OUT.includes(c)){t.rc=c;n++}}}
+  // 5. trasferte: rimborsi con bonifico abbinati da soli, differenze ricalcolate
+  try{tripCheck()}catch(e){console.warn(e)}
   return n}
-const internal=t=>t.tipo==='giroconto'||t.categoria==='Giroconto'||t.escluso||t.categoria==='Mutuo e prestiti'||t.categoria==='Acquisto casa'||t.categoria==='Investimenti';
+// t.tr senza t.trv: spesa anticipata per una trasferta, o il suo rimborso con bonifico: non è né spesa né entrata
+const internal=t=>t.tipo==='giroconto'||t.categoria==='Giroconto'||t.escluso||t.categoria==='Mutuo e prestiti'||t.categoria==='Acquisto casa'||t.categoria==='Investimenti'||(!!t.tr&&!t.trv);
+// entrata che conta davvero: da uno stipendio che contiene un rimborso (t.trv) si toglie la parte del rimborso
+const txIn=t=>t.trv?Math.max(0,ct(t.importo)-ct(t.trv)):ct(t.importo);
+/* ---------- trasferte e spese da rimborsare ----------
+   Una trasferta sta in S.ric come {k:'trip:<id>',v:'trip',r:{nome,creata,chiusa}} e si sincronizza con il resto.
+   Spesa con t.tr: soldi anticipati, non conta. Entrata con t.tr: il rimborso, non conta; con t.trv (rimborso dentro lo stipendio) conta solo il resto.
+   Si chiude da sola quando il rimborso copre le spese, oppure a mano («non mi rimborsano altro»).
+   Differenze: movimento «trx-<trasferta>», rifatto a ogni controllo: parte non rimborsata di una trasferta chiusa (spesa, alla data dell'ultima spesa)
+   oppure rimborso oltre le spese (entrata «Altre entrate», alla data dell'ultimo rimborso). */
+const TRX='trx-';
+const tripList=()=>(S.ric||[]).filter(x=>x.v==='trip'&&x.r&&x.k.startsWith('trip:')).map(x=>({...x.r,id:x.k.slice(5)}));
+function tripStat(x){const id=x.id,out=S.tx.filter(t=>t.tr===id&&t.tipo==='uscita').sort((a,b)=>a.data.localeCompare(b.data)),inn=S.tx.filter(t=>t.tr===id&&t.tipo==='entrata').sort((a,b)=>a.data.localeCompare(b.data));
+  const E=out.reduce((a,t)=>a+ct(t.importo),0),R=inn.reduce((a,t)=>a+(t.trv?Math.min(ct(t.trv),ct(t.importo)):ct(t.importo)),0);
+  const cat={},acc={};for(const t of out){const c=t.categoria&&CAT_OUT.includes(t.categoria)?t.categoria:'Viaggi';cat[c]=(cat[c]||0)+ct(t.importo);acc[t.conto]=(acc[t.conto]||0)+ct(t.importo)}
+  const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';
+  const chiusa=!!x.chiusa||(R>0&&R>=E);
+  return{out,inn,E,R,due:chiusa?0:Math.max(0,E-R),chiusa,auto:!x.chiusa&&chiusa,first:out[0]?.data||'',last:out.at(-1)?.data||'',lastR:inn.at(-1)||null,cat:top(cat)||'Viaggi',acc:top(acc)}}
+const TRIP_KW=/rimbors|trasfert|nota spese|note spese|missione|indennit/;
+function tripCheck(){let ch=0;const T=tripList(),ids=new Set(T.map(x=>x.id));
+  for(const t of S.tx)if(t.tr&&!ids.has(t.tr)){delete t.tr;delete t.trv;ch++}
+  // rimborso con bonifico a parte: stesso importo di quanto manca (o del totale), oppure causale da rimborso con una sola trasferta aperta
+  const open=()=>T.map(x=>({x,s:tripStat(x)})).filter(o=>!o.s.chiusa&&o.s.E>0);
+  // busta paga con rimborsi spese: lo stipendio con lo stesso netto contiene il rimborso; va alla trasferta aperta più vecchia
+  if(open().length&&typeof payAll==='function')for(const p of payAll()){const g=payGroups(p);if(!g.rimb)continue;const s=paySalary(p);if(!s||s.tr||s.trno)continue;
+    const C=open().filter(o=>s.data>=o.s.first).sort((a,b)=>a.s.first.localeCompare(b.s.first));if(C.length){s.tr=C[0].x.id;s.trv=g.rimb;ch++}}
+  if(open().length)for(const t of S.tx.filter(t=>t.tipo==='entrata'&&!t.tr&&!t.trno&&!internal(t)&&!t.id.startsWith(TRX)&&!t.id.startsWith(CDX)).sort((a,b)=>a.data.localeCompare(b.data))){
+    const d=t.descrizione.toLowerCase();if(t.categoria==='Stipendio'||RX.salary.test(d)||(t.categoria==='Rimborsi'&&t.rc&&!TRIP_KW.test(d)))continue;
+    const v=ct(t.importo),C=open().filter(o=>t.data>=o.s.first&&dDiff(t.data,o.s.last)<=120);if(!C.length)continue;
+    const m=C.find(o=>v===o.s.due)||C.find(o=>v===o.s.E)||(TRIP_KW.test(d)&&C.length===1?C[0]:null);
+    if(m){t.tr=m.x.id;ch++}}
+  const have=new Map(S.tx.filter(x=>x.id.startsWith(TRX)).map(x=>[x.id,x]));
+  for(const x of T){const s=tripStat(x),id=TRX+x.id;let nx=null;
+    if(s.chiusa&&s.R<s.E)nx={tipo:'uscita',importo:(s.E-s.R)/100,data:s.last,categoria:s.cat,conto:s.acc,descrizione:`${x.nome}: parte non rimborsata`};
+    else if(s.R>s.E&&s.lastR)nx={tipo:'entrata',importo:(s.R-s.E)/100,data:s.lastR.data,categoria:'Altre entrate',conto:s.lastR.conto,descrizione:`${x.nome}: rimborso oltre le spese`};
+    const old=have.get(id);have.delete(id);
+    if(!nx){if(old){S.tx.splice(S.tx.indexOf(old),1);ch++}continue}
+    if(!old){S.tx.push(normTx({id,...nx,nota:'',documento:'',origine:'',escluso:false}));ch++}
+    else if(old.tipo!==nx.tipo||old.importo!==nx.importo||old.data!==nx.data||old.conto!==nx.conto||old.descrizione!==nx.descrizione){Object.assign(old,{...nx,categoria:old.man&&old.tipo===nx.tipo?old.categoria:nx.categoria});ch++}}
+  for(const [,old] of have){S.tx.splice(S.tx.indexOf(old),1);ch++}
+  if(ch)setTimeout(()=>{if(mode==='local')save('tx')},0);return ch}
 // Calcoli pesanti tenuti in memoria solo durante un ridisegno completo (renderAll): i dati non cambiano a metà ridisegno,
 // quindi i risultati sono identici, ma ogni calcolo si fa una volta sola invece di decine.
 let RC=null;const rcGet=(k,f)=>{if(!RC)return f();if(!(k in RC))RC[k]=f();return RC[k]};
 function pairs(){return rcGet('pairs',pairs0)}
 function pairs0(){const P={},used=new Set(),dd=(a,b)=>Math.abs(new Date(a)-new Date(b))/864e5;const outs=S.tx.filter(t=>t.tipo==='uscita').sort((a,b)=>a.data.localeCompare(b.data));
-  for(const o of outs){const vo=ct(o.importo);let best=null,bd=99;for(const i of S.tx){if(i.tipo!=='entrata'||i.conto===o.conto||used.has(i.id)||ct(i.importo)!==vo)continue;const d=dd(o.data,i.data);const ok=(internal(o)||internal(i))&&d<=(internal(o)&&internal(i)?40:4);if(ok&&d<bd){best=i;bd=d}}
+  for(const o of outs){if(o.tr)continue;const vo=ct(o.importo);let best=null,bd=99;for(const i of S.tx){if(i.tipo!=='entrata'||i.tr||i.conto===o.conto||used.has(i.id)||ct(i.importo)!==vo)continue;const d=dd(o.data,i.data);const ok=(internal(o)||internal(i))&&d<=(internal(o)&&internal(i)?40:4);if(ok&&d<bd){best=i;bd=d}}
     if(best){used.add(best.id);P[o.id]={from:o.conto,to:best.conto,other:best.id};P[best.id]={from:o.conto,to:best.conto,other:o.id}}}return P}
 
