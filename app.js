@@ -140,8 +140,7 @@ function pairs0(){const P={},used=new Set(),dd=(a,b)=>Math.abs(new Date(a)-new D
 /* ---------- state ---------- */
 const FILES={acc:['conti.json','conti'],tx:['movimenti.json','movimenti'],bud:['budget.json','budget'],rule:['regole.json','regole'],doc:['documenti.json','documenti']};
 let S={acc:[],tx:[],bud:[],rule:[],doc:[]};
-let mode='demo',folder='',dirH=null,dirty=false;
-const mtimes={};
+let mode='demo';
 let cur=today().slice(0,7),shown=50,editTx=null,editAcc=null;
 
 function makeDemo(){
@@ -169,38 +168,19 @@ function makeDemo(){
 
 /* ---------- storage ---------- */
 const fileText=k=>JSON.stringify({app:'Conti',versione:1,aggiornato:new Date().toISOString(),[FILES[k][1]]:S[k]},null,2);
-const readList=(txt,k)=>{const j=JSON.parse(txt);const a=Array.isArray(j)?j:j[FILES[k][1]];if(!Array.isArray(a))throw new Error(FILES[k][0]+': manca l\'elenco "'+FILES[k][1]+'"');return a};
 function normTx(t){const r_=normTx0(t);if(r_.tipo==='entrata'&&/erogaz|netto ricavo|stipula (del )?mutuo/i.test(r_.descrizione)&&r_.categoria!=='Mutuo e prestiti'&&!t._keep&&!r_.man)r_.categoria='Mutuo e prestiti';if(r_.tipo==='uscita'&&!t._keep&&!r_.man&&/compravendita|rogito|saldo prezzo|estinzione anticipata/i.test(r_.descrizione))r_.categoria='Acquisto casa';if(r_.tipo==='uscita'&&!t._keep&&!r_.man&&r_.categoria!=='Giroconto'&&/telepass/i.test(r_.descrizione)&&/addebito diretto|sdd|incasso/i.test(r_.descrizione)&&(S.acc||[]).some(a=>a.tipo==='telepass'&&a.id!==r_.conto))r_.categoria='Giroconto';return r_}
 function normTx0(t){return{id:String(t.id||nid()),data:toISO(t.data)||today(),tipo:['entrata','uscita','giroconto'].includes(t.tipo)?t.tipo:'uscita',importo:Math.abs(+t.importo||0),descrizione:String(t.descrizione||''),categoria:String(t.categoria||''),conto:String(t.conto||''),contoDest:String(t.contoDest||''),nota:String(t.nota||''),documento:String(t.documento||''),origine:String(t.origine||''),escluso:!!t.escluso,...(t.man?{man:true}:{}),...(t.rc?{rc:String(t.rc)}:{})}}
 function normAll(){S.tx=S.tx.map(normTx);try{reconcile()}catch(e){console.warn(e)}S.acc=S.acc.map(a=>({id:String(a.id||nid()),nome:String(a.nome||'Conto'),tipo:ATYPES[a.tipo]?a.tipo:'corrente',saldoIniziale:+a.saldoIniziale||0,noto:a.noto!=null?!!a.noto:!(!+a.saldoIniziale&&(a.tipo==='corrente'||a.tipo==='risparmio')),...(a.anchor&&a.anchor.d?{anchor:{d:String(a.anchor.d),v:+a.anchor.v||0}}:{})}));S.bud=S.bud.filter(b=>b&&b.categoria).map(b=>({categoria:String(b.categoria),mensile:+b.mensile||0}));}
 const idb=(()=>{let p;const open=()=>p??=new Promise((ok,ko)=>{const r=indexedDB.open('conti',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
   const run=async(m,f)=>{const d=await open();return new Promise((ok,ko)=>{const t=d.transaction('kv',m);const q=f(t.objectStore('kv'));t.oncomplete=()=>ok(q.result);t.onerror=()=>ko(t.error)})};
   return{get:k=>run('readonly',s=>s.get(k)),set:(k,v)=>run('readwrite',s=>s.put(v,k)),del:k=>run('readwrite',s=>s.delete(k)),clear:()=>run('readwrite',s=>s.clear())}})();
-let pT,savedDir=false;var dataLoaded=false;
+let pT;var dataLoaded=false;
 function persist(){if(mode==='demo')return;try{sbSchedule()}catch(e){}clearTimeout(pT);pT=setTimeout(()=>{pT=null;idb.set('dati',JSON.parse(JSON.stringify(S))).catch(e=>toast('Non riesco a salvare sul dispositivo: '+e.message))},200)}
 function flushNow(){if(!pT)return;clearTimeout(pT);pT=null;try{idb.set('dati',JSON.parse(JSON.stringify(S))).catch(()=>{})}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushNow()});addEventListener('pagehide',flushNow);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{})}catch(e){}
 const timers={};
-function save(k){if(mode==='demo')return;persist();if(dirH){clearTimeout(timers[k]);timers[k]=setTimeout(()=>writeFile(k),350)}else dirty=true;storeUI()}
-async function writeFile(k){if(!dirH)return;const name=FILES[k][0];
-  try{const h=await dirH.getFileHandle(name,{create:true});const w=await h.createWritable();await w.write(fileText(k));await w.close();mtimes[k]=(await h.getFile()).lastModified}
-  catch(e){toast('Non riesco a scrivere '+name+' nella cartella: '+e.message)}}
-async function writeBytes(rel,bytes){let h=dirH;const parts=rel.split('/');for(const d of parts.slice(0,-1))h=await h.getDirectoryHandle(d,{create:true});const f=await h.getFileHandle(parts.at(-1),{create:true});const w=await f.createWritable();await w.write(bytes);await w.close()}
-async function exists(rel){try{let h=dirH;const p=rel.split('/');for(const d of p.slice(0,-1))h=await h.getDirectoryHandle(d);await h.getFileHandle(p.at(-1));return true}catch(e){return false}}
-async function loadFolder(quiet){if(!dirH)return;const N={acc:[],tx:[],bud:[],rule:[],doc:[]};let found=0;const errs=[];
-  for(const k in FILES){const name=FILES[k][0];try{const h=await dirH.getFileHandle(name);const f=await h.getFile();N[k]=readList(await f.text(),k);mtimes[k]=f.lastModified;found++}catch(e){if(e.name!=='NotFoundError')errs.push(name+': '+e.message)}}
-  if(errs.length){toast('File non leggibile: '+errs[0]);if(!found)return}
-  if(found){S=N;normAll();mode='local';persist();if(!quiet)toast('Dati letti dalla cartella '+folder)}
-  else{if(mode==='demo'){S={acc:[],tx:[],bud:[],rule:[],doc:[]};mode='local';persist()}for(const k in FILES)await writeFile(k);if(!quiet)toast('Cartella collegata: ho scritto i file JSON')}
-  dirty=false;renderAll()}
-async function linkDir(){if(!window.showDirectoryPicker)return toast('Il collegamento a una cartella funziona su computer con Chrome o Edge. Su iPhone usa "Salva i JSON" e "Apri file JSON".');
-  try{const h=await window.showDirectoryPicker({mode:'readwrite',id:'conti'});dirH=h;folder=h.name;savedDir=true;await idb.set('cartella',h).catch(()=>{});await loadFolder()}catch(e){if(e.name!=='AbortError')toast('Cartella non collegata: '+e.message)}}
-async function relinkDir(){try{const h=await idb.get('cartella');if(!h)return linkDir();if(await h.requestPermission({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder()}}catch(e){linkDir()}}
-async function checkExternal(){if(!dirH)return;let ch=false;
-  for(const k in FILES){try{const t=(await (await dirH.getFileHandle(FILES[k][0])).getFile()).lastModified;if(mtimes[k]&&t>mtimes[k]+5)ch=true}catch(e){}}
-  if(ch){await loadFolder(true);toast('Ho riletto i file modificati fuori dall\'app')}}
-window.addEventListener('focus',()=>{checkExternal()});
+function save(k){if(mode==='demo')return;persist();storeUI()}
 /* ---------- derived ---------- */
 const accBy=()=>Object.fromEntries(S.acc.map(a=>[a.id,a]));
 const ZERO=()=>'';try{localStorage.removeItem('conti.zero')}catch(e){}
@@ -226,18 +206,10 @@ function monthStats0(m){const r={inc:0,out:0,cat:{},icat:{},toSave:0,inv:0,rimb:
   return r}
 
 /* ---------- render ---------- */
-function storeUI(){const el=$('#store');const pc=!!window.showDirectoryPicker;let h='';
-  if(mode==='demo')h=`<p class="note" style="margin:0">Ora stai guardando dati di esempio, che non vengono salvati.</p>`;
-  else if(dirH)h=`<p style="margin:0"><span class="pill ok">Collegata</span> Cartella <b>${esc(folder)}</b>. Ogni modifica viene salvata lì da sola.</p><div class="row" style="margin-top:10px"><button class="pri" id="showSaved">Dati salvati</button></div>`;
-  else if(pc)h=`<div class="row"><button class="pri" id="showSaved">Dati salvati</button><button id="link">${savedDir?'Ricollega la cartella':'Scegli una cartella'}</button></div>`;
-  else h=`<div class="row"><button class="pri" id="showSaved">Dati salvati</button><button id="saveJ">Salva una copia</button></div>${dirty?'<p class="note">Ci sono modifiche non ancora salvate nei file.</p>':''}`;
-  el.innerHTML=h;
-  $('#link')&&($('#link').onclick=savedDir?relinkDir:linkDir);
-  $('#saveJ')&&($('#saveJ').onclick=()=>$('#dlJson').click());
+function storeUI(){const el=$('#store');
+  el.innerHTML=mode==='demo'?`<p class="note" style="margin:0">Ora stai guardando dati di esempio, che non vengono salvati.</p>`:`<div class="row"><button class="pri" id="showSaved">Dati salvati</button></div>`;
   $('#showSaved')&&($('#showSaved').onclick=()=>{const l=$('#savedDocs');l.hidden=!l.hidden;$('#showSaved').textContent=l.hidden?'Dati salvati':'Nascondi';renderSaved()});
-  $('#jsonIn')&&($('#jsonIn').onchange=e=>openJson(e.target.files));
-  $('#filesNote').textContent=dirH?'I dati sono file JSON nella cartella scelta: puoi anche aprirli e modificarli a mano, l\'app li rilegge.':pc?'Scegli una cartella del computer, anche dentro Google Drive: l\'app ci scrive i dati come file JSON e ci copia i PDF importati.':'Su iPhone i dati restano nell\'app. Con "Salva i dati" ne metti una copia in File, iCloud o Google Drive; con "Apri dati salvati" li riprendi, anche su un altro dispositivo.';
-  $('#openDir').hidden=!pc;$('#openDir').textContent=dirH?'Cambia cartella':'Collega una cartella';$('#reload').hidden=!dirH;
+  $('#filesNote').textContent='I dati restano in questa app. Con l\'account li ritrovi su tutti i dispositivi; in «Esporta e copie» puoi scaricarne una copia completa.';
 }
 
 const ring=(pct,id,label,col)=>{const r=38,C=2*Math.PI*r,p=Math.max(0,Math.min(1,pct||0));return`<svg viewBox="0 0 96 96" class="ring" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs><circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--line)" stroke-width="10"/>${p?`<circle cx="48" cy="48" r="${r}" fill="none" stroke="${col||`url(#${id})`}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 48 48)"/>`:''}<text x="48" y="55" text-anchor="middle" class="rt">${label}</text></svg>`};
@@ -671,7 +643,6 @@ function renderDocs(){if(!S.doc.length){$('#docs').innerHTML=`<p class="note">An
     const ds=S.tx.filter(t=>t.origine===x.id).map(t=>t.data).sort();const per=x.periodo||(ds.length?(ds[0].slice(0,7)===ds.at(-1).slice(0,7)?mLab(ds[0].slice(0,7)):dLab(ds[0])+' – '+dLab(ds.at(-1))):'');
     return`<div class="acc doc"><div style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.nome)}</b><small style="display:block;color:var(--mute);font-size:13px">${per?esc(per)+' · ':''}${n} moviment${n===1?'o':'i'} · importato il ${dLab(x.importato||today())}</small></div><div class="row" style="flex-wrap:nowrap;gap:6px">${x.pdf||x.file?`<button class="ghost" data-opendoc="${esc(x.id)}">Apri</button>`:''}<button class="ghost" data-rmdoc="${esc(x.id)}">Rimuovi</button></div></div>`}).join('')+`</div>`).join('')+`<p class="note">Rimuovi toglie il PDF e tutti i movimenti importati da lì.</p>`}
 const docClick=async e=>{const ob=e.target.closest('[data-opendoc]');if(ob){const doc=S.doc.find(d=>d.id===ob.dataset.opendoc);let by=null;try{by=await idb.get('pdf:'+doc.id)}catch(_){}
-    if(!by&&doc.file&&dirH){try{let h=dirH;const pp=doc.file.split('/');for(const d of pp.slice(0,-1))h=await h.getDirectoryHandle(d);by=new Uint8Array(await (await (await h.getFileHandle(pp.at(-1))).getFile()).arrayBuffer())}catch(_){}}
     if(!by)return toast('Il PDF non è salvato nell\'app: reimportalo per poterlo riaprire');const u=URL.createObjectURL(new Blob([by],{type:'application/pdf'}));const w=window.open(u,'_blank');if(!w)location.href=u;setTimeout(()=>URL.revokeObjectURL(u),60000);return}
   const b=e.target.closest('[data-rmdoc]');if(!b)return;const doc=S.doc.find(d=>d.id===b.dataset.rmdoc);if(!doc)return;
   if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Conferma rimozione';b.style.color='var(--warn)';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent='Rimuovi';b.style.color=''}},4000);return}
@@ -701,12 +672,9 @@ const VIEWS=['home','spese','movimenti','aggiungi','conti','impostazioni'];
 function showView(){let v=location.hash.slice(1);if(!VIEWS.includes(v))v='home';for(const el of document.querySelectorAll('.view'))el.hidden=el.dataset.v!==v;for(const a of document.querySelectorAll('.tabs a'))a.classList.toggle('on',a.getAttribute('href')==='#'+v);document.body.dataset.v=v;$('#gear')?.classList.toggle('on',v==='impostazioni');window.scrollTo(0,0);if(v==='home')drawChart()}
 window.addEventListener('hashchange',showView);
 function go(v){if(location.hash==='#'+v)showView();else location.hash=v}
-function renderSteps(){const el=$('#steps');let saved=false;try{saved=!!localStorage.getItem('conti.salvato')}catch(e){}
+function renderSteps(){const el=$('#steps');
   if(mode==='demo'){el.hidden=false;el.innerHTML=`<div><h3>Questo è un esempio</h3><p class="note" style="margin:0">Guardati intorno: i numeri sono inventati. Quando vuoi, parti con i tuoi dati: basta importare un estratto conto.</p></div><button class="pri" id="goStart">Inizia</button>`;$('#goStart').onclick=()=>{S={acc:[],tx:[],bud:[],rule:[],doc:[]};cur=today().slice(0,7);mode='local';persist();renderAll();go('aggiungi')};return}
-  el.hidden=true;return;
-  const st=[[S.tx.length>0,'Importa il tuo primo estratto conto','aggiungi','Basta il PDF della banca o della carta: conto e categorie li crea l\'app'],[!!dirH||saved,'Scegli dove tenere i dati','conti','Una cartella sul computer, o i file su iCloud o Drive']];
-  if(st.every(s=>s[0])){el.hidden=true;return}const next=st.findIndex(s=>!s[0]);el.hidden=false;
-  el.innerHTML=`<h3 style="margin:0 0 4px">Primi passi</h3><ol class="stepl">${st.map((s,i)=>`<li class="${s[0]?'done':i===next?'now':''}"><span class="n">${s[0]?'✓':i+1}</span><div><b>${s[1]}</b><small>${s[3]}</small></div>${i===next?`<a class="pill gbtn" href="#${s[2]}">Vai</a>`:''}</li>`).join('')}</ol>`}
+  el.hidden=true}
 /* ---------- toast ---------- */
 let tT;function toast(msg,undo){$('#toastTxt').textContent=msg;const b=$('#toastBtn');b.hidden=!undo;b.onclick=()=>{undo();$('#toast').style.display='none'};$('#toast').style.display='flex';clearTimeout(tT);tT=setTimeout(()=>$('#toast').style.display='none',undo?7000:4500)}
 const needFolder=()=>{if(mode==='demo'){S={acc:[],tx:[],bud:[],rule:[],doc:[]};mode='local';persist();renderAll();toast('Dati di esempio tolti: da qui in poi salvo i tuoi.')}return false};
@@ -885,8 +853,7 @@ ${text.slice(0,90000)}
 >>>`;
 let imports=[];
 async function commitJob(j){let acc=j.acc;if(acc==='new'){const a={id:nid(),nome:j.hint||j.issuer||j.name.replace(/\.pdf$/i,'').slice(0,40)||'Conto',tipo:/carta|card/i.test(j.kind+j.hint)?'carta':/telepass/i.test(j.kind+j.hint)?'telepass':'corrente',saldoIniziale:j.open||0,noto:j.openKnown!==false||/telepass/i.test(j.kind+j.hint)};S.acc.push(a);acc=a.id;save('acc')}
-    let rel='';if(j.bytes&&dirH){const d=j.items[0]?.data||today();const base=j.name.replace(/[^\w.\- ]+/g,'_').replace(/\.pdf$/i,'');rel=`documenti/${d.slice(0,4)}/${base}.pdf`;let n=2;while(await exists(rel))rel=`documenti/${d.slice(0,4)}/${base} (${n++}).pdf`;
-      try{await writeBytes(rel,j.bytes)}catch(err){toast('PDF non salvato: '+err.message);rel=''}}
+    const rel='';
     const kk=t=>[t.data,t.tipo,ct(t.importo),t.conto,t.descrizione].join('|');const have=new Map();for(const t of S.tx){const k=kk(t);have.set(k,(have.get(k)||0)+1)}const sel=j.items.filter(x=>{const k=kk({...x,conto:acc}),n=have.get(k)||0;if(n){have.set(k,n-1);return false}return x.on});const dup=j.items.filter(x=>x.on||/^Forse già/.test(x.flag||'')).length-sel.length;for(const it of sel)S.tx.push(normTx({id:it.id,data:it.data,tipo:it.tipo,importo:it.importo,descrizione:it.descrizione,categoria:it.categoria,conto:acc,nota:'',documento:rel,origine:j.id}));
     if(!sel.length&&j.items.length){let back=false;if(j.bytes){const ids=new Set(j.items.map(x=>[x.data,x.tipo,ct(x.importo)].join('|')));const cand=S.doc.filter(d=>d.conto===acc&&(d.nome===j.name||S.tx.some(t=>t.origine===d.id&&ids.has([t.data,t.tipo,ct(t.importo)].join('|')))));
       for(const d of cand.sort((a,b)=>(b.nome===j.name)-(a.nome===j.name))){let has=null;try{has=await idb.get('pdf:'+d.id)}catch(e){}if(has)break;try{await idb.set('pdf:'+d.id,j.bytes);d.pdf=true;d.kb=Math.round(j.bytes.length/1024);save('doc');back=true;if(sbOn())pdfSync()}catch(e){}break}}
@@ -907,9 +874,7 @@ async function handleFiles(files){for(const f of files){const isCsv=/\.(csv|txt|
   const job={id:nid(),file:f,name:f.name,status:isCsv?(/\.xlsx?$/i.test(f.name)?'Leggo il file Excel…':'Leggo il CSV…'):'Leggo il PDF…',items:[],acc:''};imports.unshift(job);renderImports();
   try{let res=null,text='';
     if(isCsv)res=await sheetParse(f);else{const bytes=new Uint8Array(await f.arrayBuffer());job.bytes=bytes;
-    if(getKey()){job.status='Lettura intelligente in corso… (può servire un minuto)';renderImports();
-      try{res=await aiRead(bytes)}catch(e){job.warn='Lettura con la chiave API non riuscita ('+e.message+'): ho usato la lettura automatica, controlla le righe.'}}
-    if(!res){job.status='Leggo il PDF…';renderImports();const pr=await pdfRead(bytes,0);text=pr.text;job.text=text;if(!text.replace(/---.*---/g,'').trim())throw new Error('Il PDF sembra una scansione senza testo: per leggerlo serve la lettura più precisa (Conti, poi Altre opzioni).');res=fallbackParse(text,pr.rows);job.simple=true}}
+    if(!res){job.status='Leggo il PDF…';renderImports();const pr=await pdfRead(bytes,0);text=pr.text;job.text=text;if(!text.replace(/---.*---/g,'').trim())throw new Error('Il PDF sembra una scansione senza testo: l\'app legge solo i PDF con il testo. Scarica di nuovo l\'estratto dal sito della banca, oppure esporta i movimenti in Excel o CSV.');res=fallbackParse(text,pr.rows);job.simple=true}}
     job.kind=String(res.kind||'');job.holder=/telepass|bollett/i.test(job.kind)?'':String(res.holder||'').slice(0,60);job.issuer=String(res.issuer||'');job.period=String(res.period||'');job.hint=String(res.account_hint||res.issuer||'').slice(0,60);const ob=typeof res.opening_balance==='number'?res.opening_balance:parseAmt(res.opening_balance);job.open=isFinite(ob)?ob:0;job.openKnown=isFinite(ob)&&res.opening_balance!=null;
     const m=S.acc.find(a=>job.hint&&(a.nome.toLowerCase().includes(job.hint.toLowerCase())||job.hint.toLowerCase().includes(a.nome.toLowerCase())));job.acc=m?m.id:'new';
     job.items=(Array.isArray(res.items)?res.items:[]).map(x=>{const tipo=x.type==='in'?'entrata':'uscita';const desc=String(x.desc||'').slice(0,120);const amt=Math.abs(+x.amount||parseAmt(x.amount)||0);let cat=String(x.category||'');const rule=ruleFor(desc);if(rule)cat=rule.categoria;else if(!cat)cat=guessCat(desc,tipo);return{id:nid(),data:toISO(x.date)||today(),tipo,importo:amt,descrizione:desc,categoria:cat,on:amt>0}}).filter(x=>x.importo>0);
@@ -929,7 +894,7 @@ function renderImports(){const opts=j=>S.acc.map(a=>`<option value="${esc(a.id)}
    `<p class="meta">${esc([j.kind,j.issuer,j.period].filter(Boolean).join(' · '))} · ${j.items.length} movimenti trovati${j.simple?' con la lettura semplice: controlla segni e categorie':''}</p>${j.warn?`<p class="msg">${esc(j.warn)}</p>`:''}${!j.items.length?`<p class="msg">Non ho riconosciuto movimenti in questo file. Premi "Copia il testo letto" e incollalo a chi ti aiuta con l'app, oppure attiva la lettura più precisa in Conti, poi Altre opzioni.</p><div class="row"><button data-copy="1">Copia il testo letto</button><button data-x="1">Scarta</button></div>`:`
    <label style="max-width:22em">Conto<select data-acc="1">${opts(j)}</select></label>
    <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th></th><th>Data</th><th>Descrizione</th><th>Categoria</th><th class="n">Importo</th></tr></thead><tbody>${j.items.map((it,i)=>`<tr><td><input type="checkbox" data-on="${i}" ${it.on?'checked':''} aria-label="Importa" style="width:22px;min-height:22px"></td><td style="white-space:nowrap">${dLab(it.data)}</td><td>${esc(it.descrizione)}${it.flag?`<small class="flag">${esc(it.flag)}</small>`:''}</td><td><select data-cat="${i}">${[...new Set([it.categoria,...cats])].map(c=>`<option ${c===it.categoria?'selected':''}>${esc(c)}</option>`).join('')}</select></td><td class="n ${it.tipo==='entrata'?'i':'o'}">${it.tipo==='entrata'?'+':'−'}${fm(ct(it.importo))}</td></tr>`).join('')}</tbody></table></div>
-   <div class="row" style="margin-top:12px"><button class="pri" data-ok="1">Salva ${j.items.filter(x=>x.on).length} movimenti${dirH?' e il PDF':''}</button><button data-x="1">Scarta</button></div>`}`)+`</div>`).join('');}
+   <div class="row" style="margin-top:12px"><button class="pri" data-ok="1">Salva ${j.items.filter(x=>x.on).length} movimenti</button><button data-x="1">Scarta</button></div>`}`)+`</div>`).join('');}
 $('#imports').addEventListener('change',e=>{const box=e.target.closest('.imp');if(!box)return;const j=imports.find(x=>x.id===box.dataset.j);const t=e.target;
   if(t.dataset.acc)j.acc=t.value;if(t.dataset.on!=null){j.items[+t.dataset.on].on=t.checked;renderImports()}if(t.dataset.cat!=null){const it=j.items[+t.dataset.cat];it.categoria=t.value;learn(it.descrizione,t.value)}});
 $('#imports').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const box=b.closest('.imp');const j=imports.find(x=>x.id===box.dataset.j);
@@ -941,7 +906,6 @@ $('#imports').addEventListener('click',async e=>{const b=e.target.closest('butto
   if(b.dataset.clear){imports=imports.filter(x=>!x.done&&!x.error);renderImports()}});
 const drop=$('#drop');['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('on')}));['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('on')}));
 drop.addEventListener('drop',e=>handleFiles([...e.dataTransfer.files]));$('#pdfIn').onchange=e=>{handleFiles([...e.target.files]);e.target.value=''};
-function aiNote(){$('#aiNote').textContent=getKey()?'Lettura intelligente attiva con la tua chiave API: il PDF va solo ad Anthropic per la lettura.':''}
 
 /* ---------- CSV / JSON ---------- */
 const CSV_BANKS=[['isybank','Isybank'],['postepay','Postepay'],['buddybank','Buddybank'],['webank','Webank'],['chebanca','CheBanca!'],['illimity','illimity'],['bbva','BBVA'],['nexi','Nexi'],['american express','American Express'],['amex','American Express'],['credit agricole','Crédit Agricole'],['deutsche bank','Deutsche Bank'],['banco bpm','Banco BPM'],['banca mediolanum','Mediolanum'],['monte dei paschi','MPS'],['bper','BPER'],['revolut','Revolut'],['bcc','BCC'],['intesa','Intesa Sanpaolo'],['unicredit','UniCredit'],['fineco','Fineco'],['n26','N26'],['hype','Hype'],['bancoposta','BancoPosta'],['poste','Poste'],['bnl','BNL'],['mediolanum','Mediolanum'],['ing','ING'],['credem','Credem'],['mps','MPS'],['paypal','PayPal'],['satispay','Satispay'],['widiba','Widiba'],['bancobpm','Banco BPM'],['sella','Banca Sella'],['wise','Wise']];
@@ -1087,27 +1051,16 @@ function rowsParse(rows,fname){rows=rows.map(r=>r.map(x=>String(x??'')));
   const hint=issuer||(accN.length===1&&!/^current|^savings$/i.test(accN[0])?accN[0]:'')||fname.replace(/\.(csv|txt|xlsx?)$/i,'').replace(/[_-]+/g,' ').replace(/\b\d[\d ]*\b/g,'').replace(/\b(movimenti|estratto|conto|export|lista|elenco|transazioni|transactions|statement)\b/gi,'').replace(/[<>"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
   const ds=items.map(x=>x.date).sort();
   return{kind:cardL||/carta|card/i.test(hay)?'carta':'csv',issuer,period:ds.length?dLab(ds[0])+' – '+dLab(ds.at(-1)):'',account_hint:cardL&&!issuer?'Carta di credito':hint||'Conto importato',...(hos.length===1&&/^[a-zà-ù' ]{5,60}$/i.test(hos[0])?{holder:hos[0]}:{}),items}}
-async function openJson(files){const N={acc:[],tx:[],bud:[],rule:[],doc:[]};let ok=0;for(const f of files){const k=Object.keys(FILES).find(k=>f.name.toLowerCase().startsWith(FILES[k][0].replace('.json','')));if(!k)continue;try{N[k]=readList(await f.text(),k);ok++}catch(e){toast(f.name+': '+e.message)}}
-  if(!ok)return toast('Nessun file riconosciuto: usa conti.json, movimenti.json, budget.json, regole.json, documenti.json');S=N;normAll();mode='local';dirty=false;persist();if(dirH)for(const k in FILES)writeFile(k);renderAll();toast(`Aperti ${ok} file`)}
 const mobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 async function offer(filename,data,mime){const file=new File([data],filename,{type:mime});
   if(mobile&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});return true}catch(e){if(e.name==='AbortError')return false}}
   try{const u=URL.createObjectURL(file);const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}catch(e){}
   $('#out').hidden=false;$('#outTxt').value=data;return false}
-$('#dlJson').onclick=async()=>{for(const k in FILES)await offer(FILES[k][0],fileText(k),'application/json');dirty=false;try{localStorage.setItem('conti.salvato','1')}catch(e){}renderAll()};
 $('#dlCsv').onclick=()=>{const A=accBy(),q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';const rows=[['data','tipo','descrizione','categoria','conto','conto_destinazione','importo','nota','documento'].join(';'),...[...S.tx].sort((a,b)=>a.data.localeCompare(b.data)).map(t=>[t.data,t.tipo,q(t.descrizione),q(t.categoria),q(A[t.conto]?.nome),q(A[t.contoDest]?.nome),String(t.importo.toFixed(2)).replace('.',','),q(t.nota),q(t.documento)].join(';'))];offer('movimenti.csv','﻿'+rows.join('\n'),'text/csv')};
 $('#copy').onclick=()=>navigator.clipboard.writeText($('#outTxt').value).then(()=>toast('Copiato'),()=>toast('Seleziona il testo e copialo a mano'));
-$('#openDir').onclick=linkDir;
-$('#reload').onclick=()=>loadFolder();
 
-/* ---------- lettura intelligente (facoltativa, con chiave API dell'utente) ---------- */
-const KEYK='conti.apikey';
-function getKey(){try{return localStorage.getItem(KEYK)||''}catch(e){return ''}}
+/* ---------- base64 ---------- */
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
-async function aiRead(bytes){const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':getKey(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-  body:JSON.stringify({model:'claude-sonnet-5-5',max_tokens:16000,messages:[{role:'user',content:[{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64(bytes)}},{type:'text',text:PROMPT('Il documento è allegato qui sopra.',S.acc.map(a=>a.nome).join(', '))}]}]})});
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j?.error?.message||'errore '+r.status);
-  const t=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');const m=t.match(/\{[\s\S]*\}/);if(!m)throw new Error('risposta non leggibile');return JSON.parse(m[0])}
 
 $('#wipe').onclick=()=>{const b=$('#wipe');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tocca di nuovo per cancellare tutto';setTimeout(()=>{b.dataset.sure='';b.textContent='Cancella tutti i dati'},5000);return}
   const old=S;for(const d of old.doc)idb.del('pdf:'+d.id).catch(()=>{});S={acc:[],tx:[],bud:[],rule:old.rule,doc:[]};mode='local';for(const k of ['acc','tx','bud','doc'])save(k);renderAll();b.dataset.sure='';b.textContent='Cancella tutti i dati';toast('Dati cancellati (le categorie imparate restano, i PDF sono tolti)',()=>{S=old;for(const k of ['acc','tx','bud','doc'])save(k);renderAll()})};
@@ -1263,19 +1216,11 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.clos
  document.querySelectorAll('[name=tema]').forEach(i=>i.onchange=()=>{const v=i.value;if(v==='auto')delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=v;try{localStorage.setItem('conti.tema',v)}catch(e){}metaFix();drawChart()});
  mq.addEventListener?.('change',metaFix);metaFix()}
 /* ---------- boot ---------- */
-$('#jsonIn2').onchange=e=>openJson(e.target.files);
-$('#dlJson').onclick=async()=>{const files=Object.keys(FILES).map(k=>new File([fileText(k)],FILES[k][0],{type:'application/json'}));
-  if(mobile&&navigator.canShare?.({files})){try{await navigator.share({files});dirty=false;try{localStorage.setItem('conti.salvato','1')}catch(e){}renderAll()}catch(e){}return}
-  for(const k in FILES)await offer(FILES[k][0],fileText(k),'application/json');dirty=false;storeUI()};
-const MASK='••••••••';
-$('#keySave').onclick=()=>{const v=$('#apiKey').value.trim();if(v===MASK)return;if(!v.startsWith('sk-'))return toast('La chiave API inizia con sk-ant-');try{localStorage.setItem(KEYK,v)}catch(e){}$('#apiKey').value=MASK;aiNote();toast('Chiave salvata solo su questo dispositivo')};
-$('#keyDel').onclick=()=>{try{localStorage.removeItem(KEYK)}catch(e){}$('#apiKey').value='';aiNote();toast('Chiave rimossa')};
-$('#apiKey').value=getKey()?MASK:'';
-S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
-(async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
-  const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
+S=makeDemo();cur=addM(cur,-1);renderAll();showView();
+try{localStorage.removeItem('conti.apikey')}catch(e){} // la lettura con chiave Anthropic è stata tolta: la chiave non resta sul dispositivo
+(async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='18 dic 2026, 11:15';
+const APPV='18 dic 2026, 11:50';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1529,7 +1474,7 @@ async function fullBackup(){const pdf={};for(const d of S.doc){try{const b=await
 async function restoreBackup(o){const old=S;S={acc:[],tx:[],bud:[],rule:[],doc:[],ric:[],...o.dati};normAll();mode='local';
   for(const [id,b] of Object.entries(o.pdf||{}))try{await idb.set('pdf:'+id,sunb64(b))}catch(e){}
   for(const [k,v] of Object.entries(o.impostazioni||{}))if(/^conti\./.test(k))try{localStorage.setItem(k,v)}catch(e){}
-  persist();if(dirH)for(const k in FILES)writeFile(k);renderAll();toast(`Copia ripristinata: ${S.tx.length} movimenti`,()=>{S=old;persist();renderAll()})}
+  persist();renderAll();toast(`Copia ripristinata: ${S.tx.length} movimenti`,()=>{S=old;persist();renderAll()})}
 $('#dlAll').onclick=()=>fullBackup().then(()=>toast('Copia dei dati pronta'),e=>toast('Non riesco a creare la copia: '+e.message));
 $('#bkIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(o.app!=='Conti'||!o.dati)throw new Error('non è una copia di Conti');await restoreBackup(o)}catch(er){toast('Non riesco a ripristinare: '+er.message)}};
 async function deleteEverything(){const s=SB.get();let note='';
