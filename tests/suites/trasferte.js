@@ -70,4 +70,32 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
     return[s.n,s.base0,s.base1,s.rimb,s.rimbN,s.tax,s.tfr,s.ferieG,Math.round(s.netVero*100)/100]});
   t.eq(ps,[3,2000,2100,400,2,1550,300,40,1550],'statistiche dell\'anno: aumento 2.000→2.100, rimborsi 400 in 2 mesi, tasse, TFR, ferie godute, netto vero medio');
   t.eq(bp,{is:true,per:'2026-04',netto:1883,ok:true,ferie:130,rimb:350,lordo:2390,tr:507.48,grp:['base','rimb','tras']},'busta paga: netto, totali che tornano, ferie, rimborsi spese 350 € (spese + km), trasferta a parte');
+  // 9) Libro Unico (LUL): competenze prima delle trattenute, codice dentro la descrizione, totali e netto sotto l'etichetta (dati inventati)
+  const lul=await run(()=>{const R=(y,...a)=>a.map(([s,x,w])=>({s,x,y,w}));const rows=[
+      R(800,['COGNOME E NOME',227,47],['S.',478,4]),R(790,['000123',195,28],['ROSSI',228,25],['ANNA',258,20]),
+      R(770,['FERIE',22,24],['10,00',89,24],['100,00',137,29],['40,00',190,29],['70,00',252,24]),
+      R(760,['CODICE',26,22],['DESCRIZIONE',120,40],['COMPETENZE',438,41],['TRATTENUTE',513,40]),
+      R(750,['300 RETRIBUZIONE DEL',36,96],['MESE',137,19],['173,00',315,28],['11,5607',382,33],['2.000,00',454,38]),
+      R(740,['304 PERMESSI ROL/PAR',36,96],['4,00',324,19],['46,24',468,24]),
+      R(730,['320 ASSENZE',36,53],['4,00',324,19],['46,24',545,24]),
+      R(720,['563 TR-NAZ (23,49 FF)',36,101],['1,00',324,19],['23,49',468,24]),
+      R(715,['6584 BUONO VITTO',31,80],['11,00',319,24],['88,00',391,24]),
+      R(710,['844 RIMBORSO SPESE',36,87],['30,00',468,24]),
+      R(700,['1001 INPS',31,44],['9,490',243,24],['2.000,00',300,43],['189,80',540,29]),
+      R(695,['1401 INAIL',31,48],['0,00',550,19]),
+      R(690,['IMPONIBILE MESE',38,44],['IMPOSTA NETTA',299,40]),R(680,['1.810,20',55,39],['250,00',319,29],['250,00',540,29]),
+      R(670,['QUOTA MESE',160,32],['TOTALE',442,19],['TOTALE',520,19]),R(660,['150,00',180,29],['2.099,73',454,38],['486,04',540,29]),
+      R(650,['ARROTONDAMENTO M.P.',422,61],['NETTO',523,17]),R(640,['0370962',36,34],['0,20',473,19],['1.613,50',531,38]),
+      R(630,['ARROTONDAMENTO MESE',422,64],['MESE E ANNO',518,34]),R(620,['Conservazione',30,38],['0,01',473,19],['GIUGNO 2026',507,62])];
+    const text=rows.map(r=>r.map(i=>i.s).join('  ')).join('\n')+'\nTFR';const E=T_.ev;const x=E('payParse')(rows,text),g=E('payGroups')(x);
+    return{is:E('isPay')(text),per:x.periodo,chi:x.chi,netto:x.netto,ok:x.ok,ferie:[x.ferie,x.ferieG,x.unit],tfr:x.info.tfr,lordo:g.lordo,tr:g.tr,gc:g.gc.map(y=>y.k),gt:g.gt.map(y=>y.k)}});
+  t.eq(lul,{is:true,per:'2026-06',chi:'Rossi Anna',netto:1613.5,ok:true,ferie:[70,40,'ore'],tfr:150,lordo:2053.49,tr:439.8,gc:['base','rimb','tras'],gt:['irpef','inps']},'busta paga LUL: nome, netto e totali sotto l\'etichetta, IRPEF senza descrizione, permessi e assenze che si annullano, trasferta «TR-»');
+  // 10) busta paga di un'altra persona: tenuta a parte, niente doppioni se la ricarichi, le tue restano quelle del resoconto
+  const pp=await run(()=>{const E=T_.ev,{S}=T_.g();const d0=S.doc;S.doc=[{id:'d1',conto:'Conto prova',intestatario:'Bianchi Luca',tipo:'Banca'}];
+    const mk=(per,chi,n)=>({chi,periodo:per,netto:n,ok:true,comp:[{desc:'Retribuzione Ordinaria',v:n+300}],tratt:[{desc:'Ritenute IRPEF',v:300}],info:{}});
+    S.ric=[{k:'pay:2026-05',v:'pay',r:mk('2026-05','',1500)},{k:'pay:2026-06',v:'pay',r:mk('2026-06','',1500)}];
+    const k1=E('payStore')(mk('2026-06','Rossi Anna',1613.5)),k2=E('payStore')(mk('2026-06','Rossi Anna',1613.5)),k3=E('payStore')(mk('2026-06','Luca Bianchi',1550));
+    E('renderPay')();const seg=document.querySelector('#payStats').textContent;
+    const r=[k1,k2,k3,E('payAll')().length,E('payAll')('*').length,E('payAll')().at(-1).netto,E('payStats')('2026').n,E('payStats')('2026','rossi-anna').n,/Rossi Anna/.test(seg)&&/Le tue/.test(seg)];S.doc=d0;S.ric=[];return r});
+  t.eq(pp,['pay:2026-06~rossi-anna','pay:2026-06~rossi-anna','pay:2026-06',2,3,1550,2,1,true],'buste paga di un\'altra persona: a parte, senza doppioni; la tua di giugno sostituisce quella vecchia');
 };
