@@ -149,9 +149,9 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
   const ue=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g();S.ric=S.ric.filter(r=>!r.k.startsWith('fine:'));const it=E('ricAll')().find(x=>/netflix/i.test(x.name));const e='2099-01-31';
     S.ric.push({k:it.k,v:'si',r:{name:it.name,amt:it.amt,per:it.per,a0:it.a0,end:e}});const it2=E('ricAll')().find(x=>x.k===it.k);S.ric=S.ric.filter(r=>r.k!==it.k);return{gone:!!it2.gone,end:it2.end}});
   t.eq(ue,{gone:false,end:'2099-01-31'},'con una tua data «Fino al» non si chiude da sola');
-  // in Spese → Spese fisse ogni voce si corregge toccandola (importo, ogni quanto, scadenza)
+  // in Spese → Spese fisse si tocca una voce della torta e poi la voce si corregge (importo, ogni quanto, scadenza)
   await p.evaluate(()=>{T_.ev("mode='local';renderAll()");location.hash='#spese'});await p.waitForTimeout(500);
-  const ed=await p.evaluate(()=>{document.getElementById('recur').closest('details').open=true;const r=document.querySelector('#recur .rc[data-rk]');if(!r)return'nessuna voce';r.querySelector('b').click();const h=document.querySelector('#shBody h3');return h?h.textContent:'niente'});
+  const ed=await p.evaluate(()=>{document.getElementById('recur').closest('details').open=true;const pc=document.querySelector('#recur [data-rs],#recur [data-pc]');if(!pc)return'nessuna voce nella torta';pc.dispatchEvent(new MouseEvent('click',{bubbles:true}));const r=document.querySelector('#recur .rc[data-rk]');if(!r)return'nessuna voce';r.querySelector('b').click();const h=document.querySelector('#shBody h3');return h?h.textContent:'niente'});
   t.ok(/ricorrenza/i.test(ed),'Spese fisse: toccando una voce si apre la sua scheda per correggerla ('+ed+')');
   // 13) due rate di mutuo dello stesso conto; un estratto in un altro formato ripete alcune rate: restano entrambe
   const mu=await p.evaluate(()=>{const E=T_.ev,{S}=T_.g(),cm=E('today')().slice(0,7),add=E('addM');S.tx.length=0;S.ric.length=0;S.acc.length=0;S.acc.push({id:'B',nome:'Banca Mutuo',tipo:'corrente'});let i=0;

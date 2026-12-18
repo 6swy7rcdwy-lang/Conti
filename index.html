@@ -148,7 +148,7 @@
       <p class="asum" id="aSum"></p>
       <div class="kpis" id="aKpi"></div>
       <div class="panel spie"><h3>Per categoria</h3><div id="aPie"></div><h3 class="shoph" id="aShopT">Dove spendi di più</h3><div id="aShop"></div></div>
-      <details class="panel accwrap sec"><summary><span class="sech"><h2>Spese fisse e abbonamenti</h2><small>Quelle che si ripetono, confermale o toglile</small></span></summary><div class="secb"><div id="recur"></div></div></details>
+      <details class="panel accwrap sec"><summary><span class="sech"><h2>Spese fisse e abbonamenti</h2><small>Quanto pesano sulle tue spese</small></span></summary><div class="secb"><div id="recur"></div></div></details>
       <details class="panel accwrap sec" id="saveBox"><summary><span class="sech"><h2>Dove puoi risparmiare</h2><small id="tipSum">Piccoli ritocchi senza cambiare abitudini</small></span></summary><div class="secb"><div id="tips"></div></div></details>
       <ul id="aIns" class="ins" hidden></ul>
     </div>
@@ -156,8 +156,7 @@
   <section class="band sband" id="analisi">
     <div class="wrap">
       <details class="panel accwrap sec"><summary><span class="sech"><h2>Spese per categoria e budget</h2><small>Confronto con la media e budget mensile</small></span></summary><div class="secb"><p class="note" style="margin:0 0 12px">Scrivi un budget mensile accanto a una categoria per tenerla d'occhio.</p><div class="scroll"><table id="catTable"></table></div></div></details>
-      <details class="panel accwrap sec"><summary><span class="sech"><h2 id="aTrendT">Andamento mese per mese</h2><small>Come cambiano le spese nel tempo</small></span></summary><div class="secb"><div id="aTrend"></div></div></details>
-      <details class="panel accwrap sec"><summary><span class="sech"><h2>Conti e giorni</h2><small>Da quale conto escono e in quali giorni</small></span></summary><div class="secb"><div id="aAcc"></div><h3 style="margin:20px 0 12px">In quali giorni</h3><div id="aDow"></div></div></details>
+      <details class="panel accwrap sec"><summary><span class="sech"><h2 id="aTrendT">Andamento mese per mese</h2><small>Mese per mese, per conto e per giorno</small></span></summary><div class="secb"><div id="aTrend"></div><h3 style="margin:20px 0 12px">Da quale conto</h3><div id="aAcc"></div><h3 style="margin:20px 0 12px">In quali giorni</h3><div id="aDow"></div></div></details>
     </div>
   </section>
 </div>
@@ -209,11 +208,6 @@
         <div class="row" style="margin-bottom:6px;align-items:center"><input type="month" id="startM" style="max-width:12em" aria-label="Mese di partenza"><button class="ghost" id="startAuto">Automatico</button></div>
         <p class="note" id="startNote" style="margin:0"></p>
       </div></details>
-      <details class="panel accwrap sec"><summary><span class="sech"><h2>Esporta e copie</h2><small>Excel, copia di sicurezza, ripristino</small></span></summary><div class="secb">
-        <p class="note" style="margin:0 0 12px">Un file Excel con tutti i movimenti, il riepilogo di ogni mese, le spese per categoria e i conti.</p>
-        <div class="row" style="margin-bottom:8px"><button class="pri" id="dlXlsx">Esporta in Excel</button><button type="button" id="dlAll">Scarica tutti i miei dati</button><label><span class="pill obtn">Ripristina una copia</span><input type="file" id="bkIn" accept=".json,application/json" hidden></label></div>
-        <p class="note" style="margin:0">"Scarica tutti i miei dati" crea un unico file con movimenti, conti, categorie, impostazioni e PDF: serve come copia di sicurezza o per portarli altrove.</p>
-      </div></details>
       <details class="panel accwrap sec"><summary><span class="sech"><h2>Cartella automatica</h2><small>Importa da solo gli estratti da una cartella</small></span></summary><div class="secb">
         <p class="note" style="margin:0 0 12px">Facoltativa, in più a "Importa PDF". Metti gli estratti in una cartella e l'app importa da sola quelli nuovi, senza doppioni. I file vanno dalla cartella direttamente a questo dispositivo, senza passare da altri server.</p>
         <div class="seg" role="radiogroup" aria-label="Cartella automatica" style="margin-bottom:12px">
@@ -239,8 +233,12 @@
           <label><input type="radio" name="stile" value="soft"><span>Soft</span></label>
         </div>
       </div></details>
-      <details class="panel accwrap sec"><summary><span class="sech"><h2>Dove sono i tuoi dati</h2><small>File, documenti e opzioni avanzate</small></span></summary><div class="secb">
-        <p class="note" id="filesNote" style="margin:0 0 12px"></p>
+      <details class="panel accwrap sec"><summary><span class="sech"><h2>I tuoi dati</h2><small>Copie, Excel, PDF salvati</small></span></summary><div class="secb">
+
+        <p class="note" style="margin:0 0 12px">Un file Excel con tutti i movimenti, il riepilogo di ogni mese, le spese per categoria e i conti.</p>
+        <div class="row" style="margin-bottom:8px"><button class="pri" id="dlXlsx">Esporta in Excel</button><button type="button" id="dlAll">Scarica tutti i miei dati</button><label><span class="pill obtn">Ripristina una copia</span><input type="file" id="bkIn" accept=".json,application/json" hidden></label></div>
+        <p class="note" style="margin:0">"Scarica tutti i miei dati" crea un unico file con movimenti, conti, categorie, impostazioni e PDF: serve come copia di sicurezza o per portarli altrove.</p>
+        <p class="note" id="filesNote" style="margin:16px 0 12px"></p>
         <div class="store" id="store"></div>
         <div id="savedDocs" class="saved" hidden></div>
         <details class="more" style="margin-top:16px"><summary>Altre opzioni</summary>
