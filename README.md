@@ -2,9 +2,38 @@
 
 Web app per gestire le spese personali: andamento dei costi, categorie, budget, percentuale messa da parte e import dei PDF (estratti conto, bollette, Telepass, abbonamenti).
 
-- Nessun server: i dati restano sul dispositivo e nei file JSON che salvi tu.
-- Sul computer (Chrome o Edge) puoi collegare una cartella, anche dentro Google Drive: l'app scrive lì `conti.json`, `movimenti.json`, `budget.json`, `regole.json`, `documenti.json` e i PDF in `documenti/`.
+- I dati restano sul dispositivo. Con l'account facoltativo si sincronizzano tra i dispositivi, cifrati prima di partire.
 - Su iPhone: apri il sito in Safari, poi Condividi → Aggiungi alla schermata Home.
+
+## Dove sta il codice
+
+Il codice dell'app sta in `src/`, diviso per argomento. Il file `app.js` che il sito carica è solo l'unione dei file di `src/`, in ordine di numero:
+
+| File | Cosa contiene |
+| --- | --- |
+| `00-base.js` | funzioni comuni: date, importi, categorie |
+| `01-riconoscimento.js` | categorie, giroconti, carta di credito, doppioni, rimborsi |
+| `02-stato-e-salvataggio.js` | dati in memoria, salvataggio sul dispositivo, calcoli del mese |
+| `03-pagine.js` | Home: riepiloghi e grafico; categorie e budget |
+| `04-ricorrenze.js` | spese fisse, scadenze, previsione del mese |
+| `05-gesti-e-risparmio.js` | scorri per togliere, «Dove puoi risparmiare», Spese fisse, pagina Conti, Movimenti, documenti, ridisegno di tutte le pagine (renderAll) |
+| `06-schermate-e-moduli.js` | cambio pagina, avvisi, moduli per scrivere movimenti e conti |
+| `07-import-pdf.js` | lettura dei PDF e import |
+| `08-import-csv-excel.js` | CSV, Excel .xlsx e .xls |
+| `09-analisi-ed-export.js` | pagina Spese, esporta in Excel, statistiche |
+| `10-tema-e-avvio.js` | tema, avvio dell'app, versione |
+| `11-cartella-automatica.js` | import automatico da Google Drive o da una cartella del PC |
+| `12-account.js` | account, cifratura, sincronizzazione, chiave di recupero |
+| `13-animazioni.js` | animazioni |
+
+Dopo una modifica in `src/`:
+
+```
+node tools/build.js        # ricompone app.js
+node tools/rilascio.js     # nuova versione: data, cache e app.js in un colpo solo
+```
+
+La prova `sorgenti` controlla che `app.js` sia identico a `src/` e che versione e cache combacino ovunque.
 
 ## Prove automatiche
 
@@ -17,6 +46,7 @@ npm test                      # tutte le prove
 node tests/run.js causali csv # solo alcune
 ```
 
+- `sorgenti`: `app.js` ricomposto da `src/`, versione e cache uguali in tutti i file.
 - `causali`: 77 causali di banche diverse e la categoria attesa.
 - `scenari`: giroconti tra conti propri, rimborsi, investimenti, spese fisse.
 - `csv`: import di CSV in formato Fineco e N26.

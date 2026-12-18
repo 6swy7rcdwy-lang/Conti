@@ -1,0 +1,43 @@
+/* ---------- render ---------- */
+function storeUI(){const el=$('#store');
+  el.innerHTML=mode==='demo'?`<p class="note" style="margin:0">Ora stai guardando dati di esempio, che non vengono salvati.</p>`:`<div class="row"><button id="showSaved">Dati salvati</button></div>`;
+  $('#showSaved')&&($('#showSaved').onclick=()=>{const l=$('#savedDocs');l.hidden=!l.hidden;$('#showSaved').textContent=l.hidden?'Dati salvati':'Nascondi';renderSaved()});
+  $('#filesNote').textContent='I dati restano in questa app. Con l\'account li ritrovi su tutti i dispositivi.';
+}
+
+const ring=(pct,id,label,col)=>{const r=38,C=2*Math.PI*r,p=Math.max(0,Math.min(1,pct||0));return`<svg viewBox="0 0 96 96" class="ring" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset=".55" stop-color="#e83ad6"/><stop offset="1" stop-color="#7b3ff2"/></linearGradient></defs><circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--line)" stroke-width="10"/>${p?`<circle cx="48" cy="48" r="${r}" fill="none" stroke="${col||`url(#${id})`}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 48 48)"/>`:''}<text x="48" y="55" text-anchor="middle" class="rt">${label}</text></svg>`};
+function renderFigs(){const unk=S.acc.filter(a=>!ZERO()&&a.noto===false&&S.tx.some(t=>t.conto===a.id));const s=monthStats(cur),p=[1,2,3].map(k=>monthStats(addM(cur,-k)));const pf=[1,2,3].map(k=>addM(cur,-k)).filter(m=>fullMonth(m,cur)).map(monthStats).filter(x=>x.out>0);const avg=pf.length>=2?pf.reduce((a,x)=>a+x.out,0)/pf.length:0;
+  const saved=s.inc-s.out,rate=s.inc?saved/s.inc:null,spent=s.inc?s.out/s.inc:null,w=worthAt(cur),wp=worthAt(addM(cur,-1));const mn=MNL[+cur.slice(5)-1];
+  const dl_=(a,b)=>{if(!b)return'';const d=Math.round((a-b)/b*100);return`<span class="${d>0?'up':'dn'}">${d>0?'+':''}${d}%</span>`};
+  const dIn=p[0].inc?dl_(s.inc,p[0].inc).replace(/class="(up|dn)"/,(m,c)=>`class="${c==='up'?'dn':'up'}"`)+' sul mese prima':'';const dOut=avg?dl_(s.out,avg)+' sulla media':'';
+  $('#figs').innerHTML=`<div class="tile" data-st="in"><span class="tl"><i style="background:var(--g-in)"></i>Entrate</span><b>${fm(s.inc)}</b><small>${dIn||'&nbsp;'}</small></div><div class="tile" data-st="out"><span class="tl"><i style="background:var(--g-out)"></i>Uscite</span><b>${fm(s.out)}</b><small>${dOut||'&nbsp;'}</small></div>`;}
+const svg=$('#chart');
+function chartMonths(){const ds=S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)).sort();if(!ds.length)return[addM(cur,-2),addM(cur,-1),cur];let last=[ds.at(-1),cur].sort().at(-1),first=ds[0];if(first>cur)first=cur;
+  if(first<addM(last,-11))first=addM(last,-11);const o=[];for(let m=first;m<=last;m=addM(m,1))o.push(m);while(o.length<3)o.unshift(addM(o[0],-1));return o}
+const C_IN='#8a55ff',C_OUT='#ff8a1f',C_SAVE='#e83ad6',C_WORTH='#5b6bff';
+function drawChart(){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const ms=chartMonths(),st=ms.map(monthStats),n=ms.length;const ref=[...ms].reverse().find(m=>st[ms.indexOf(m)].out||st[ms.indexOf(m)].inc)||cur;const part=ms.map((m,i)=>(st[i].out||st[i].inc)&&!fullMonth(m,ref));
+  $('#legend').innerHTML=`<span><i class="dot" style="background:var(--g-in)"></i>Entrate</span><span><i class="dot" style="background:var(--g-out)"></i>Uscite</span>`+(part.some(Boolean)?`<span>Barre chiare: mese con dati parziali (manca qualche estratto conto)</span>`:'');
+  const mx=Math.max(1,...st.map(s=>Math.max(s.out,s.inc)));const nice=x=>{const e=10**Math.floor(Math.log10(x)),f=x/e;return(f<=1?1:f<=2?2:f<=5?5:10)*e};const step=nice(mx/4),top_=Math.ceil(mx*1.12/step)*step;
+  const L=W<520?46:58,R=8,T=34,B=28,cw=(W-L-R)/n,X=i=>L+cw*(i+.5),Y=v=>T+(H-T-B)*(1-v/top_);const k_=v=>v>=100000?(v/100000).toLocaleString('it-IT',{maximumFractionDigits:1})+'k':String(Math.round(v/100));
+  const bw=Math.min(30,(cw-14)/2),rb=(x,v,c,op,tip)=>{const y=Y(v),h=Math.max(0,Y(0)-y);if(!v)return'';const r=Math.min(bw/2,h);return`<path d="M${x},${Y(0)} V${y+r} Q${x},${y} ${x+r},${y} H${x+bw-r} Q${x+bw},${y} ${x+bw},${y+r} V${Y(0)} Z" fill="${c}" fill-opacity="${op}" data-tip="${tip}"/>`};
+  let h='';for(let v=0;v<=top_;v+=step)h+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="${v?'2 4':''}"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${k_(v)} €</text>`;
+  const si=ms.indexOf(cur);if(si>=0)h+=`<rect x="${X(si)-cw/2+2}" y="${T-30}" width="${cw-4}" height="${H-T-B+30}" rx="${Math.min(22,(cw-4)/2)}" fill="var(--ink)" fill-opacity=".06"/>`;
+  st.forEach((s,i)=>{const op=part[i]?.4:1,x0=X(i)-bw-1,ml=mLab(ms[i]);h+=rb(x0,s.inc,'url(#gIn)',op,`${ml}: entrate ${fm(s.inc)}`)+rb(X(i)+1,s.out,'url(#gOut)',op,`${ml}: uscite ${fm(s.out)}`)});
+  if(si>=0){const s=st[si];if(s.inc||s.out){const d=s.inc-s.out;h+=`<text x="${X(si)}" y="${Math.max(14,Y(Math.max(s.inc,s.out))-10)}" text-anchor="middle" class="sel" style="fill:${d>=0?'var(--t-pos)':'var(--t-neg)'}">${d>=0?'+':'−'}${fm(Math.abs(d))}</text>`}}
+  ms.forEach((m,i)=>{if(W>=520||n<=7||i%2===(n-1)%2)h+=`<text x="${X(i)}" y="${H-7}" text-anchor="middle" class="${m===cur?'sel':''}">${MN[+m.slice(5)-1]}</text>`;
+    h+=`<rect x="${X(i)-cw/2}" y="0" width="${cw}" height="${H}" fill="transparent" data-m="${m}" style="cursor:pointer"><title>${mLab(m)}: entrate ${fm(st[i].inc)}, uscite ${fm(st[i].out)}</title></rect>`});
+  if(!S.tx.length)h+=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Nessun movimento: importa un PDF o aggiungine uno</text>`;
+  svg.innerHTML=`<defs><linearGradient id="gIn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9b6bff"/><stop offset="1" stop-color="#6a2ee0" stop-opacity=".8"/></linearGradient><linearGradient id="gOut" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a1f"/><stop offset="1" stop-color="#e83ad6" stop-opacity=".85"/></linearGradient></defs>`+h;const s=st[si]||{out:0,inc:0};const MNm=MNL[+cur.slice(5)-1];
+  $('#chartTitle').textContent=s.inc||s.out?(s.out<=s.inc?`A ${MNm} ti sono rimasti ${fm(s.inc-s.out)}`:`A ${MNm} hai speso ${fm(s.out-s.inc)} più di quanto è entrato`):'Entrate e uscite mese per mese';}
+svg.addEventListener('click',e=>{const m=e.target.dataset?.m;if(m){cur=m;aEnd='';renderAll()}});
+const chartRO=new ResizeObserver(drawChart);chartRO.observe(svg);
+
+function fullMonth(m,ref){const a=new Set(S.tx.filter(t=>t.data.startsWith(m)).map(t=>t.conto));const r=[...new Set(S.tx.filter(t=>t.data.startsWith(ref)).map(t=>t.conto))];return a.size>0&&r.every(c=>a.has(c))}
+function renderShare(){const s=monthStats(cur),pm=[1,2,3].map(k=>addM(cur,-k)).filter(m=>fullMonth(m,cur)),p=pm.map(monthStats);const base=Math.max(s.inc,s.out)||1;
+  const cats=Object.keys(s.cat).sort((a,b)=>s.cat[b]-s.cat[a]);const saved=Math.max(0,s.inc-s.out);
+  const tot=s.out||1;
+  const budC=S.bud.map(b=>b.categoria);const rows=[...new Set([...cats,...budC])];const mx=Math.max(1,...rows.map(c=>s.cat[c]||0));let tb=0,ts=0;
+  $('#catTable').innerHTML=`<thead><tr><th>Categoria</th><th class="n">Speso</th><th class="n">Sulla media</th><th>Budget mensile (€)</th><th>Avanzamento</th></tr></thead><tbody>`+(rows.length?rows.map(c=>{const v=s.cat[c]||0,a=p.length?p.reduce((x,q)=>x+(q.cat[c]||0),0)/p.length:0,b=S.bud.find(x=>x.categoria===c),bv=b?ct(b.mensile):0;if(bv){tb+=bv;ts+=v}const d=a?Math.round((v-a)/a*100):null;const w=bv?Math.min(100,v/bv*100):v/mx*100;
+    return`<tr><td><i class="dot" style="background:${colOf(c)}"></i>${esc(c)}</td><td class="n">${fm(v)}</td><td class="n">${d==null?'—':`<span class="${d>0?'up':'dn'}">${d>0?'+':''}${d}%</span>`}</td><td><input class="bud" data-c="${esc(c)}" inputmode="decimal" value="${bv?String(bv/100).replace('.',','):''}" placeholder="Budget" aria-label="Budget ${esc(c)}" style="max-width:8em"></td><td><div class="bar ${bv&&v>bv?'over':''}" title="${bv?fm(v)+' di '+fm(bv):''}"><i style="width:${w}%;background:${bv?`linear-gradient(90deg,${colOf(c)}88,${colOf(c)})`:'var(--mute)'};opacity:${bv?1:.35}"></i></div>${bv?`<small>${v>bv?'Sforato di '+fm(v-bv):'Restano '+fm(bv-v)}</small>`:''}</td></tr>`}).join(''):`<tr><td colspan="5" class="empty">Nessuna uscita in questo mese.</td></tr>`)+(tb?`<tr><td><b>Totale con budget</b></td><td class="n"><b>${fm(ts)}</b></td><td></td><td>${fm(tb)}</td><td><div class="bar ${ts>tb?'over':''}"><i style="width:${Math.min(100,ts/tb*100)}%;background:var(--grad)"></i></div></td></tr>`:'')+'</tbody>';
+  for(const i of document.querySelectorAll('.bud'))i.onchange=()=>{const c=i.dataset.c,v=parseAmt(i.value);S.bud=S.bud.filter(b=>b.categoria!==c);if(i.value.trim()&&v>0)S.bud.push({categoria:c,mensile:v});save('bud');renderShare()};}
+
