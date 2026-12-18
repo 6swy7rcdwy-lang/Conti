@@ -120,20 +120,26 @@ function payStatsHtml(st){if(!st||st.n<2)return'';const pc=(a,b)=>b?(a>=b?'+':'�
     ...(st.ferieG!=null?[['Ferie godute',H(st.ferieG),`${D(st.ferieG)}fino a ${mm(st.lastM)} · ne restano ${H(st.ferie)}${st.unit==='ore'?' ('+Math.round(st.ferie/8)+' giorni)':''}`]]:st.ferie!=null?[['Ferie che ti restano',H(st.ferie),`${D(st.ferie)}a ${mm(st.lastM)}`]]:[]),
     ...(st.permG!=null?[['Permessi goduti',H(st.permG),`${D(st.permG)}fino a ${mm(st.lastM)} · ne restano ${H(st.perm)}${st.unit==='ore'?' ('+Math.round(st.perm/8)+' giorni)':''}`]]:[]),
     ...(st.tfr?[['TFR messo da parte',F(st.tfr),'lo ricevi quando lasci il lavoro']]:[])];
-  const mx=Math.max(...st.G.map(x=>x.p.netto),1);
-  const bars=st.G.map(x=>`<div class="pbr"><span>${esc(MN[+x.p.periodo.slice(5)-1])}${x.p.extra?'+':''}</span><div class="pbt"><i style="width:${(x.p.netto-x.g.rimb)/mx*100}%"></i>${x.g.rimb?`<i class="rb" style="width:${x.g.rimb/mx*100}%"></i>`:''}</div><b>${F(x.p.netto)}</b></div>`).join('');
+  const chart=payChart(st);
   return`<div class="pstat"><h3>Il tuo ${st.y}</h3>${rows.map(([a,b,c])=>`<div class="rc"><div><b>${a}</b><small>${esc(c)}</small></div><span class="ra">${b}</span></div>`).join('')}
-    <h4 class="payh">Netto mese per mese</h4><div class="pbars">${bars}</div>${st.rimb?'<p class="note" style="margin:6px 0 0"><i class="pkey"></i> parte di rimborsi spese</p>':''}</div>`}
+    <h4 class="payh">Andamento dello stipendio</h4>${chart}</div>`}
+// colonne del netto mese per mese (la parte di rimborsi spese in un altro colore) con la linea della media
+function payChart(st){const G=st.G,W=360,H=210,l=46,r=8,t=14,b=26,iw=W-l-r,ih=H-t-b;const v=G.map(x=>x.p.netto),avg=v.reduce((a,x)=>a+x,0)/v.length;
+  const top=Math.ceil(Math.max(...v)*1.04/250)*250,lo=Math.max(0,Math.floor(Math.min(...v)*0.85/500)*500),Y=x=>t+ih-(x-lo)/(top-lo||1)*ih;
+  const step=(top-lo)<=1500?250:500,ticks=[];for(let y=lo;y<=top;y+=step)ticks.push(y);const n=G.length,bw=Math.min(22,iw/n*0.6);
+  const k=y=>y>=1000?(y/1000).toLocaleString('it-IT',{maximumFractionDigits:2})+'k':String(y);
+  return`<svg class="paych" viewBox="0 0 ${W} ${H}" role="img" aria-label="Netto di ogni mese e media">
+    <defs><linearGradient id="pcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9b6bff"/><stop offset="1" stop-color="#6a2ee0"/></linearGradient></defs>
+    ${ticks.map(y=>`<line x1="${l}" x2="${W-r}" y1="${Y(y)}" y2="${Y(y)}" class="pcgrid"/><text x="${l-6}" y="${Y(y)+4}" text-anchor="end" class="pct">${k(y)} €</text>`).join('')}
+    ${G.map((x,i)=>{const cx=l+iw*(i+.5)/n,net=x.p.netto,rb=x.g.rimb,y1=Y(net),y0=Y(net-rb);return`<rect x="${cx-bw/2}" y="${y0}" width="${bw}" height="${Math.max(0,t+ih-y0)}" rx="${Math.min(6,bw/2)}" fill="url(#pcg)"/>${rb?`<rect x="${cx-bw/2}" y="${y1}" width="${bw}" height="${y0-y1}" rx="${Math.min(6,bw/2)}" class="pcrb"/>`:''}<text x="${cx}" y="${H-8}" text-anchor="middle" class="pct">${esc(MN[+x.p.periodo.slice(5)-1])}</text>`}).join('')}
+    <line x1="${l}" x2="${W-r}" y1="${Y(avg)}" y2="${Y(avg)}" class="pcavg"/><text x="${l+4}" y="${Y(avg)-5}" class="pcat">media ${fm(Math.round(avg*100))}</text></svg>
+    <p class="note pckey"><span><i class="pk1"></i>netto</span>${st.rimb?'<span><i class="pk2"></i>rimborsi spese</span>':''}<span><i class="pk3"></i>media</span></p>`}
 function renderPay(){const el=$('#payBox');if(!el)return;if(mode==='demo'){el.hidden=true;return}el.hidden=false;const L=payAll();
-  $('#paySum').textContent=L.length?`${L.length} ${L.length===1?'mese':'mesi'} · ultimo ${mLab(L.at(-1).periodo)}`:'Nessuna ancora';
+  $('#paySum').textContent=L.length?`${L.length} ${L.length===1?'busta paga':'buste paga'}, l'ultima di ${mLab(L.at(-1).periodo)}. Tocca un mese per il riassunto.`:'Carica i PDF delle buste paga: li leggo sul telefono e ti spiego ogni mese.';$('#payN').textContent=L.length?'· '+L.length:'';
   const ys=[...new Set(L.map(p=>p.periodo.slice(0,4)))].sort();if(!ys.includes(payYear))payYear=ys.at(-1)||'';
   $('#payStats').innerHTML=(ys.length>1?`<div class="seg" role="radiogroup" aria-label="Anno" style="margin:12px 0 0">${ys.map(y=>`<label><input type="radio" name="payY" value="${y}"${y===payYear?' checked':''}><span>${y}</span></label>`).join('')}</div>`:'')+payStatsHtml(payStats(payYear));
-  $('#payListH').hidden=!L.length;$('#payList').innerHTML=L.slice().reverse().map(p=>{const g=payGroups(p);return`<div class="rc" data-pay="${esc(p.k)}" role="button" tabindex="0" style="cursor:pointer"><div><b>${esc(payLab(p))}</b><small>Lordo ${fm(ct(g.lordo))} · trattenute ${fm(ct(g.tr))}${g.rimb?` · rimborsi ${fm(ct(g.rimb))}`:''}</small></div><span class="ra">${fm(ct(p.netto))}<small>netto</small></span></div>`}).join('');
+  $('#payListW').hidden=!L.length;$('#payList').innerHTML=L.slice().reverse().map(p=>{const g=payGroups(p);return`<div class="rc" data-pay="${esc(p.k)}" role="button" tabindex="0" style="cursor:pointer"><div><b>${esc(payLab(p))}</b><small>Lordo ${fm(ct(g.lordo))} · trattenute ${fm(ct(g.tr))}${g.rimb?` · rimborsi ${fm(ct(g.rimb))}`:''}</small></div><span class="ra">${fm(ct(p.netto))}<small>netto</small></span></div>`}).join('');
   el.onclick=e=>{const r=e.target.closest('[data-pay]');if(r)paySheet(r.dataset.pay)};el.onchange=e=>{if(e.target.name==='payY'){payYear=e.target.value;renderPay()}}}
 $('#payIn')&&($('#payIn').onchange=async e=>{const F=[...e.target.files];e.target.value='';if(!F.length)return;const n0=payAll().length;toast(F.length===1?'Leggo la busta paga…':`Leggo ${F.length} buste paga…`);await handleFiles(F,{onlyPay:true});
   const bad=imports.filter(j=>F.includes(j.file)&&(j.error||!(j.done&&j.done.pay)));const n=payAll().length-n0;
   if(bad.length)toast(bad.length===F.length?'Non sembra una busta paga: '+(bad[0].error||'controlla il PDF'):`${F.length-bad.length} lette, ${bad.length} non riconosciute`);else if(F.length>1)toast(n>0?`${F.length} buste paga lette`:'Buste paga aggiornate')});
-function payImpCard(j){const p=payAll().find(x=>x.k===j.done.pay);if(!p)return'';const g=payGroups(p);
-  return`<div class="imp done" data-j="${j.id}"><div class="dh"><span class="ok">✓</span><div style="min-width:0"><b>Busta paga · ${esc(payLab(p))}</b><small>${esc(j.name)}</small></div></div>
-   <p class="meta" style="margin:8px 0 4px">Netto ${fm(ct(p.netto))} · lordo ${fm(ct(g.lordo))} · trattenute ${fm(ct(g.tr))}${g.rimb?` · rimborsi spese ${fm(ct(g.rimb))}`:''}</p>${p.ok?'<p class="chk ok">✓ Competenze meno trattenute fanno il netto</p>':'<p class="chk ko">⚠ I totali non tornano: controlla il PDF</p>'}
-   <div class="row" style="margin-top:8px"><button class="ghost" data-pay="${esc(p.k)}">Vedi il riassunto</button></div></div>`}
