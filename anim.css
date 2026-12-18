@@ -12,7 +12,7 @@
 @keyframes an-rise{from{transform:scaleY(0)}}
 .pie svg,.ring{animation:an-pop .9s cubic-bezier(.34,1.4,.64,1) both}
 @keyframes an-pop{from{transform:rotate(-90deg) scale(.82);opacity:0}}
-.bar i,.fvbar i,#share i{transform-origin:left;animation:an-grow 1.2s cubic-bezier(.22,1,.36,1) both}
+.bar i,.fvbar i{transform-origin:left;animation:an-grow 1.2s cubic-bezier(.22,1,.36,1) both}
 @keyframes an-grow{from{transform:scaleX(0)}}
 /* Al tocco i pulsanti si schiacciano un poco */
 button,.gear,.obtn,.chip{transition:transform .2s ease,box-shadow .2s ease,background .25s ease,color .25s}
