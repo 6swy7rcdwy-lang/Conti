@@ -88,6 +88,9 @@ const paySlug=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\
 // è tua? nome uguale all'intestatario degli estratti conto; senza estratti, uguale al nome delle buste paga già tue (la prima persona letta sei tu)
 function payMine(chi){if(!chi)return true;let O=[];try{O=ownerToks([])}catch(e){}if(O.length)return isOwn(chi,O);
   const mine=payAll().map(p=>p.chi).filter(Boolean);return!mine.length||mine.some(c=>paySlug(c)===paySlug(chi))}
+// il PDF della busta paga resta nell'app (come gli estratti conto): idb 'pdf:bp:<chiave>', sincronizzato cifrato come gli altri PDF
+const payPdfId=k=>'bp:'+k;
+const payDocs=()=>(S.ric||[]).filter(x=>x.v==='pay'&&x.r&&x.r.pdf).map(x=>({id:payPdfId(x.k),pdf:true}));
 const payPeople=()=>{const m=new Map();for(const p of payAll('*')){const w=payWho(p.k);if(w&&!m.has(w))m.set(w,p.chi||w)}return[...m].map(([id,nome])=>({id,nome}))};
 function payStore(p){const k='pay:'+p.periodo+(p.extra?'-agg':'')+(payMine(p.chi)?'':'~'+paySlug(p.chi));const r={chi:p.chi||'',periodo:p.periodo,data:p.data||'',extra:p.extra||'',netto:p.netto,totC:p.totC??null,totT:p.totT??null,arr:p.arr||0,ok:!!p.ok,comp:p.comp,tratt:p.tratt,ferie:p.ferie??null,perm:p.perm??null,ferieG:p.ferieG??null,permG:p.permG??null,unit:p.unit||'',info:p.info||{},letta:today()};
   S.ric=(S.ric||[]).filter(x=>x.k!==k);S.ric.push({k,v:'pay',r});return k}
@@ -115,11 +118,14 @@ function paySheet(k){const all=payAll(payWho(k)),i=all.findIndex(x=>x.k===k),p=a
     <h4 class="payh">Da dove viene <span>${fm(ct(g.lordo))}</span></h4><div class="payl">${grpRows(g.gc,false)}</div>
     <h4 class="payh">Dove va <span>−${fm(ct(g.tr))}</span></h4><div class="payl">${grpRows(g.gt,true)}</div>
     ${extra.length?`<div class="strows" style="margin-top:12px">${extra.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>`:''}
-    <div class="row" style="margin-top:16px"><button class="ghost" data-paydel="${esc(k)}" style="color:var(--warn)">Togli questa busta paga</button></div>`;
+    <div class="row" style="margin-top:16px">${p.pdf?`<button class="ghost" data-payopen="${esc(k)}">Apri il PDF</button>`:''}<button class="ghost" data-paydel="${esc(k)}" style="color:var(--warn)">Togli questa busta paga</button></div>`;
   $('#sheet').hidden=false;document.body.style.overflow='hidden'}
-$('#shBody').addEventListener('click',e=>{const b=e.target.closest('[data-paydel]');if(!b)return;const k=b.dataset.paydel;const old=(S.ric||[]).find(x=>x.k===k);S.ric=(S.ric||[]).filter(x=>x.k!==k);closeSheet();persist();renderAll();toast('Busta paga tolta',()=>{if(old){S.ric.push(old);persist();renderAll()}})});
+$('#shBody').addEventListener('click',async e=>{const o=e.target.closest('[data-payopen]');if(o){let by=null;try{by=await idb.get('pdf:'+payPdfId(o.dataset.payopen))}catch(_){}
+    if(!by)return toast('Il PDF di questa busta paga non è nell\'app: ricaricalo per poterlo riaprire');const u=URL.createObjectURL(new Blob([by],{type:'application/pdf'}));const w=window.open(u,'_blank');if(!w)location.href=u;setTimeout(()=>URL.revokeObjectURL(u),60000);return}
+  const b=e.target.closest('[data-paydel]');if(!b)return;const k=b.dataset.paydel;const old=(S.ric||[]).find(x=>x.k===k);let keep=null;try{keep=await idb.get('pdf:'+payPdfId(k));if(keep)await idb.del('pdf:'+payPdfId(k))}catch(_){}
+  S.ric=(S.ric||[]).filter(x=>x.k!==k);closeSheet();persist();renderAll();toast('Busta paga tolta',()=>{if(old){S.ric.push(old);if(keep)idb.set('pdf:'+payPdfId(k),keep).catch(()=>{});persist();renderAll()}})});
 async function payImport(job,pr){const p=payParse(pr.rows,pr.text);if(!p.periodo||p.netto==null)throw new Error('Sembra una busta paga, ma non trovo il mese o il netto. Mandami il PDF e lo sistemo.');
-  if(mode==='demo')needFolder();const k=payStore(p);try{reconcile()}catch(e){console.warn(e)}persist();job.done={pay:k};job.bytes=null;job.status='';renderImports();renderAll();if(job.single)paySheet(k)}
+  if(mode==='demo')needFolder();const k=payStore(p);if(job.bytes){try{await idb.set('pdf:'+payPdfId(k),job.bytes);const e=S.ric.find(x=>x.k===k);e.r.pdf=true;e.r.kb=Math.round(job.bytes.length/1024)}catch(e){toast('PDF della busta paga non tenuto nell\'app: '+e.message)}}try{reconcile()}catch(e){console.warn(e)}persist();job.done={pay:k};job.bytes=null;job.status='';renderImports();renderAll();if(job.single)paySheet(k)}
 // statistiche dell'anno: totali, medie, aumenti dello stipendio base, rimborsi, ferie e permessi godute
 let payYear='',payNumsOpen=false,payPer='';
 function payStats(y,who=''){const L=payAll(who).filter(p=>p.periodo.startsWith(y));if(!L.length)return null;const G=L.map(p=>({p,g:payGroups(p)}));const sum=f=>Math.round(G.reduce((a,x)=>a+(f(x)||0),0)*100)/100;

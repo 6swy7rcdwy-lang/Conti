@@ -178,7 +178,7 @@ async function sbRaw(path,opt={}){const c=SB.cfg();let r;try{r=await fetch(c.url
 async function pdfList(){const uid=SB.get().uid;const out=[];for(let off=0;;off+=1000){const r=await sbRaw('object/list/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:uid,limit:1000,offset:off})});const a=await r.json();out.push(...a.filter(x=>x.id||x.metadata));if(a.length<1000)break}return out}
 const pkGet=()=>{try{return new Set(JSON.parse(localStorage.getItem('conti.pdfknown')||'[]'))}catch(e){return new Set()}},pkSet=s=>{try{localStorage.setItem('conti.pdfknown',JSON.stringify([...s]))}catch(e){}};
 async function pdfSync(){if(pdfBusy||!sbOn()||sbKind!=='dek'||mode==='demo')return;pdfBusy=true;pdfErr='';const uid=SB.get().uid;let up=0,down=0,miss=0;
-  try{const rem=new Set((await pdfList()).map(x=>x.name));const known=pkGet(),mine=new Map();for(const d of S.doc)mine.set(await pdfName(d.id),d);
+  try{const rem=new Set((await pdfList()).map(x=>x.name));const known=pkGet(),mine=new Map();for(const d of [...S.doc,...payDocs()])mine.set(await pdfName(d.id),d);
     for(const [nm,d] of mine){let loc=null;try{loc=await idb.get('pdf:'+d.id)}catch(e){}
       if(loc&&!rem.has(nm)){if(loc.byteLength>48e6)continue;const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},sbKey,loc));const body=new Uint8Array(12+ct.length);body.set(iv);body.set(ct,12);
         await sbRaw('object/pdf/'+uid+'/'+nm,{method:'POST',headers:{'Content-Type':'application/octet-stream','x-upsert':'true'},body});rem.add(nm);up++}
@@ -198,7 +198,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.syncNow=syncNow;window.merge3=merge3;window.mergeFirst=mergeFirst;
 
 /* ---- Copia completa dei dati e cancellazione dell'account ---- */
-async function fullBackup(){const pdf={};for(const d of S.doc){try{const b=await idb.get('pdf:'+d.id);if(b)pdf[d.id]=sb64(b)}catch(e){}}
+async function fullBackup(){const pdf={};for(const d of [...S.doc,...payDocs()]){try{const b=await idb.get('pdf:'+d.id);if(b)pdf[d.id]=sb64(b)}catch(e){}}
   const imp={};for(const k of ['conti.inizio','conti.tema','conti.stile','conti.risp','conti.rng','conti.prev'])try{const v=localStorage.getItem(k);if(v!=null)imp[k]=v}catch(e){}
   const o={app:'Conti',formato:1,esportato:new Date().toISOString(),dati:snap(),pdf,impostazioni:imp};
   return offer('conti-dati-'+today()+'.json',JSON.stringify(o),'application/json')}

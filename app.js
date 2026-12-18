@@ -966,6 +966,9 @@ const paySlug=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\
 // è tua? nome uguale all'intestatario degli estratti conto; senza estratti, uguale al nome delle buste paga già tue (la prima persona letta sei tu)
 function payMine(chi){if(!chi)return true;let O=[];try{O=ownerToks([])}catch(e){}if(O.length)return isOwn(chi,O);
   const mine=payAll().map(p=>p.chi).filter(Boolean);return!mine.length||mine.some(c=>paySlug(c)===paySlug(chi))}
+// il PDF della busta paga resta nell'app (come gli estratti conto): idb 'pdf:bp:<chiave>', sincronizzato cifrato come gli altri PDF
+const payPdfId=k=>'bp:'+k;
+const payDocs=()=>(S.ric||[]).filter(x=>x.v==='pay'&&x.r&&x.r.pdf).map(x=>({id:payPdfId(x.k),pdf:true}));
 const payPeople=()=>{const m=new Map();for(const p of payAll('*')){const w=payWho(p.k);if(w&&!m.has(w))m.set(w,p.chi||w)}return[...m].map(([id,nome])=>({id,nome}))};
 function payStore(p){const k='pay:'+p.periodo+(p.extra?'-agg':'')+(payMine(p.chi)?'':'~'+paySlug(p.chi));const r={chi:p.chi||'',periodo:p.periodo,data:p.data||'',extra:p.extra||'',netto:p.netto,totC:p.totC??null,totT:p.totT??null,arr:p.arr||0,ok:!!p.ok,comp:p.comp,tratt:p.tratt,ferie:p.ferie??null,perm:p.perm??null,ferieG:p.ferieG??null,permG:p.permG??null,unit:p.unit||'',info:p.info||{},letta:today()};
   S.ric=(S.ric||[]).filter(x=>x.k!==k);S.ric.push({k,v:'pay',r});return k}
@@ -993,11 +996,14 @@ function paySheet(k){const all=payAll(payWho(k)),i=all.findIndex(x=>x.k===k),p=a
     <h4 class="payh">Da dove viene <span>${fm(ct(g.lordo))}</span></h4><div class="payl">${grpRows(g.gc,false)}</div>
     <h4 class="payh">Dove va <span>−${fm(ct(g.tr))}</span></h4><div class="payl">${grpRows(g.gt,true)}</div>
     ${extra.length?`<div class="strows" style="margin-top:12px">${extra.map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')}</div>`:''}
-    <div class="row" style="margin-top:16px"><button class="ghost" data-paydel="${esc(k)}" style="color:var(--warn)">Togli questa busta paga</button></div>`;
+    <div class="row" style="margin-top:16px">${p.pdf?`<button class="ghost" data-payopen="${esc(k)}">Apri il PDF</button>`:''}<button class="ghost" data-paydel="${esc(k)}" style="color:var(--warn)">Togli questa busta paga</button></div>`;
   $('#sheet').hidden=false;document.body.style.overflow='hidden'}
-$('#shBody').addEventListener('click',e=>{const b=e.target.closest('[data-paydel]');if(!b)return;const k=b.dataset.paydel;const old=(S.ric||[]).find(x=>x.k===k);S.ric=(S.ric||[]).filter(x=>x.k!==k);closeSheet();persist();renderAll();toast('Busta paga tolta',()=>{if(old){S.ric.push(old);persist();renderAll()}})});
+$('#shBody').addEventListener('click',async e=>{const o=e.target.closest('[data-payopen]');if(o){let by=null;try{by=await idb.get('pdf:'+payPdfId(o.dataset.payopen))}catch(_){}
+    if(!by)return toast('Il PDF di questa busta paga non è nell\'app: ricaricalo per poterlo riaprire');const u=URL.createObjectURL(new Blob([by],{type:'application/pdf'}));const w=window.open(u,'_blank');if(!w)location.href=u;setTimeout(()=>URL.revokeObjectURL(u),60000);return}
+  const b=e.target.closest('[data-paydel]');if(!b)return;const k=b.dataset.paydel;const old=(S.ric||[]).find(x=>x.k===k);let keep=null;try{keep=await idb.get('pdf:'+payPdfId(k));if(keep)await idb.del('pdf:'+payPdfId(k))}catch(_){}
+  S.ric=(S.ric||[]).filter(x=>x.k!==k);closeSheet();persist();renderAll();toast('Busta paga tolta',()=>{if(old){S.ric.push(old);if(keep)idb.set('pdf:'+payPdfId(k),keep).catch(()=>{});persist();renderAll()}})});
 async function payImport(job,pr){const p=payParse(pr.rows,pr.text);if(!p.periodo||p.netto==null)throw new Error('Sembra una busta paga, ma non trovo il mese o il netto. Mandami il PDF e lo sistemo.');
-  if(mode==='demo')needFolder();const k=payStore(p);try{reconcile()}catch(e){console.warn(e)}persist();job.done={pay:k};job.bytes=null;job.status='';renderImports();renderAll();if(job.single)paySheet(k)}
+  if(mode==='demo')needFolder();const k=payStore(p);if(job.bytes){try{await idb.set('pdf:'+payPdfId(k),job.bytes);const e=S.ric.find(x=>x.k===k);e.r.pdf=true;e.r.kb=Math.round(job.bytes.length/1024)}catch(e){toast('PDF della busta paga non tenuto nell\'app: '+e.message)}}try{reconcile()}catch(e){console.warn(e)}persist();job.done={pay:k};job.bytes=null;job.status='';renderImports();renderAll();if(job.single)paySheet(k)}
 // statistiche dell'anno: totali, medie, aumenti dello stipendio base, rimborsi, ferie e permessi godute
 let payYear='',payNumsOpen=false,payPer='';
 function payStats(y,who=''){const L=payAll(who).filter(p=>p.periodo.startsWith(y));if(!L.length)return null;const G=L.map(p=>({p,g:payGroups(p)}));const sum=f=>Math.round(G.reduce((a,x)=>a+(f(x)||0),0)*100)/100;
@@ -1492,7 +1498,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();
 try{localStorage.removeItem('conti.apikey')}catch(e){} // la lettura con chiave Anthropic è stata tolta: la chiave non resta sul dispositivo
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='18 dic 2026, 17:00';
+const APPV='18 dic 2026, 17:33';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1719,7 +1725,7 @@ async function sbRaw(path,opt={}){const c=SB.cfg();let r;try{r=await fetch(c.url
 async function pdfList(){const uid=SB.get().uid;const out=[];for(let off=0;;off+=1000){const r=await sbRaw('object/list/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:uid,limit:1000,offset:off})});const a=await r.json();out.push(...a.filter(x=>x.id||x.metadata));if(a.length<1000)break}return out}
 const pkGet=()=>{try{return new Set(JSON.parse(localStorage.getItem('conti.pdfknown')||'[]'))}catch(e){return new Set()}},pkSet=s=>{try{localStorage.setItem('conti.pdfknown',JSON.stringify([...s]))}catch(e){}};
 async function pdfSync(){if(pdfBusy||!sbOn()||sbKind!=='dek'||mode==='demo')return;pdfBusy=true;pdfErr='';const uid=SB.get().uid;let up=0,down=0,miss=0;
-  try{const rem=new Set((await pdfList()).map(x=>x.name));const known=pkGet(),mine=new Map();for(const d of S.doc)mine.set(await pdfName(d.id),d);
+  try{const rem=new Set((await pdfList()).map(x=>x.name));const known=pkGet(),mine=new Map();for(const d of [...S.doc,...payDocs()])mine.set(await pdfName(d.id),d);
     for(const [nm,d] of mine){let loc=null;try{loc=await idb.get('pdf:'+d.id)}catch(e){}
       if(loc&&!rem.has(nm)){if(loc.byteLength>48e6)continue;const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},sbKey,loc));const body=new Uint8Array(12+ct.length);body.set(iv);body.set(ct,12);
         await sbRaw('object/pdf/'+uid+'/'+nm,{method:'POST',headers:{'Content-Type':'application/octet-stream','x-upsert':'true'},body});rem.add(nm);up++}
@@ -1739,7 +1745,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.syncNow=syncNow;window.merge3=merge3;window.mergeFirst=mergeFirst;
 
 /* ---- Copia completa dei dati e cancellazione dell'account ---- */
-async function fullBackup(){const pdf={};for(const d of S.doc){try{const b=await idb.get('pdf:'+d.id);if(b)pdf[d.id]=sb64(b)}catch(e){}}
+async function fullBackup(){const pdf={};for(const d of [...S.doc,...payDocs()]){try{const b=await idb.get('pdf:'+d.id);if(b)pdf[d.id]=sb64(b)}catch(e){}}
   const imp={};for(const k of ['conti.inizio','conti.tema','conti.stile','conti.risp','conti.rng','conti.prev'])try{const v=localStorage.getItem(k);if(v!=null)imp[k]=v}catch(e){}
   const o={app:'Conti',formato:1,esportato:new Date().toISOString(),dati:snap(),pdf,impostazioni:imp};
   return offer('conti-dati-'+today()+'.json',JSON.stringify(o),'application/json')}

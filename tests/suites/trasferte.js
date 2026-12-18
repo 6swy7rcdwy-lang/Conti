@@ -87,7 +87,7 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
       R(670,['QUOTA MESE',160,32],['TOTALE',442,19],['TOTALE',520,19]),R(660,['150,00',180,29],['2.099,73',454,38],['486,04',540,29]),
       R(650,['ARROTONDAMENTO M.P.',422,61],['NETTO',523,17]),R(640,['0370962',36,34],['0,20',473,19],['1.613,50',531,38]),
       R(630,['ARROTONDAMENTO MESE',422,64],['MESE E ANNO',518,34]),R(620,['Conservazione',30,38],['0,01',473,19],['GIUGNO 2026',507,62])];
-    const text=rows.map(r=>r.map(i=>i.s).join('  ')).join('\n')+'\nTFR';const E=T_.ev;const x=E('payParse')(rows,text),g=E('payGroups')(x);
+    const text=rows.map(r=>r.map(i=>i.s).join('  ')).join('\n')+'\nTFR';window.__lul={rows,text};const E=T_.ev;const x=E('payParse')(rows,text),g=E('payGroups')(x);
     return{is:E('isPay')(text),per:x.periodo,chi:x.chi,netto:x.netto,ok:x.ok,ferie:[x.ferie,x.ferieG,x.unit],tfr:x.info.tfr,lordo:g.lordo,tr:g.tr,gc:g.gc.map(y=>y.k),gt:g.gt.map(y=>y.k)}});
   t.eq(lul,{is:true,per:'2026-06',chi:'Rossi Anna',netto:1613.5,ok:true,ferie:[70,40,'ore'],tfr:150,lordo:2053.49,tr:439.8,gc:['base','rimb','tras'],gt:['irpef','inps']},'busta paga LUL: nome, netto e totali sotto l\'etichetta, IRPEF senza descrizione, permessi e assenze che si annullano, trasferta «TR-»');
   // 10) busta paga di un'altra persona: tenuta a parte, niente doppioni se la ricarichi, le tue restano quelle del resoconto
@@ -98,4 +98,10 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
     E('renderPay')();const seg=document.querySelector('#payStats').textContent;
     const r=[k1,k2,k3,E('payAll')().length,E('payAll')('*').length,E('payAll')().at(-1).netto,E('payStats')('2026').n,E('payStats')('2026','rossi-anna').n,/Rossi Anna/.test(seg)&&/Le tue/.test(seg)];S.doc=d0;S.ric=[];return r});
   t.eq(pp,['pay:2026-06~rossi-anna','pay:2026-06~rossi-anna','pay:2026-06',2,3,1550,2,1,true],'buste paga di un\'altra persona: a parte, senza doppioni; la tua di giugno sostituisce quella vecchia');
+  // 11) il PDF della busta paga resta nell'app e si riapre dal riassunto, come gli estratti conto (eval solo fuori dalle attese: la CSP lo blocca dopo un await)
+  await run(()=>{const E=T_.ev;window.__m0=T_.g().mode;E("mode='local'");T_.g().S.ric=[];window.__f={imp:E('payImport'),idb:E('idb'),sheet:E('paySheet'),close:E('closeSheet'),docs:E('payDocs')}});
+  const pdf=await run(async()=>{const F=window.__f,{S}=T_.g();await F.imp({bytes:new Uint8Array([37,80,68,70,45,49]),single:false},window.__lul);const k=S.ric[0].k;const by=await F.idb.get('pdf:bp:'+k);
+    F.sheet(k);const btn=!!document.querySelector('#shBody [data-payopen]');F.close();const r=[k,S.ric[0].r.pdf,by&&by.length,btn,F.docs().length];await F.idb.del('pdf:bp:'+k);S.ric.length=0;return r});
+  await run(()=>T_.ev('mode='+JSON.stringify(window.__m0)));
+  t.eq(pdf,['pay:2026-06',true,6,true,1],'busta paga: il PDF resta nell\'app, «Apri il PDF» nel riassunto, va nella sincronizzazione dei PDF');
 };
