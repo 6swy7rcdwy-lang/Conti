@@ -1290,7 +1290,7 @@ S=makeDemo();cur=addM(cur,-1);renderAll();showView();aiNote();
 (async()=>{try{const d=await idb.get('dati');if(d&&Array.isArray(d.acc)){cur=today().slice(0,7);S={acc:d.acc||[],tx:d.tx||[],bud:d.bud||[],rule:d.rule||[],doc:d.doc||[],ric:d.ric||[]};normAll();mode='local'}
   const h=await idb.get('cartella');if(h){savedDir=true;if(await h.queryPermission?.({mode:'readwrite'})==='granted'){dirH=h;folder=h.name;await loadFolder(true)}}}catch(e){}
   navigator.storage?.persist?.().catch(()=>{});renderAll();dataLoaded=true;setTimeout(()=>window.syncNow?.(false),800)})();
-const APPV='17 dic 2026, 20:25';
+const APPV='18 dic 2026, 09:17';
 async function hardRefresh(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];await Promise.all(rs.map(r=>r.unregister()));const ks=await caches?.keys?.()||[];await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}location.replace(location.pathname+'?v='+Date.now()+location.hash)}
 async function checkVer(){if(location.protocol!=='https:')return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j.v&&j.v!==APPV){const last=+(sessionStorage.getItem('conti.hr')||0);if(Date.now()-last>60000){sessionStorage.setItem('conti.hr',Date.now());toast('Arriva la nuova versione…');setTimeout(hardRefresh,600)}}}catch(e){}}
 $('#forceUp').onclick=()=>{toast('Aggiorno l\'app…');setTimeout(hardRefresh,300)};
@@ -1558,4 +1558,99 @@ checkVer();document.addEventListener('visibilitychange',()=>{if(document.visibil
 if(location.search.includes('v='))history.replaceState(null,'',location.pathname+location.hash);
 if('serviceWorker' in navigator&&location.protocol==='https:'){const had=!!navigator.serviceWorker.controller;let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=true;location.reload()}});
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{const up=()=>reg.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')up()});setInterval(up,30*60*1000)}).catch(()=>{})}
+
+/* Animazioni del 18 dic (dal video): lavorano sul DOM già disegnato, senza toccare i calcoli. Spente con "riduci movimento". */
+{
+const R=document.documentElement,RM=matchMedia('(prefers-reduced-motion: reduce)');
+const on=()=>!RM.matches;
+if(!document.startViewTransition)R.classList.add('va-novt');
+
+/* 1. Cambio pagina con View Transitions */
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href^="#"]');if(!a||!on()||!document.startViewTransition)return;
+  const v=a.getAttribute('href').slice(1);if(!VIEWS.includes(v)||location.hash==='#'+v)return;
+  e.preventDefault();
+  document.startViewTransition(()=>{history.pushState(null,'','#'+v);showView();vaPill();vaEnter()});
+},true);
+window.addEventListener('hashchange',()=>{vaPill();vaEnter()});
+
+/* 2. Evidenziatore che scivola */
+const tabs=document.querySelector('.tabs');let P=null;
+function vaPill(now){
+  if(!tabs)return;
+  if(!on()){P?.remove();P=null;tabs.classList.remove('va-has');return}
+  const a=tabs.querySelector('a.on');if(!a){P&&(P.style.opacity=0);return}
+  const fresh=!P;if(fresh){P=document.createElement('i');P.className='va-pill';tabs.prepend(P)}
+  // copia l'aspetto della voce scelta nello stile attuale, poi lo toglie alla voce
+  a.style.transition=a.style.animation='none';tabs.classList.remove('va-has');
+  const tipo=R.dataset.style==='tipo',cs=getComputedStyle(a,tipo?'::before':null),ra=a.getBoundingClientRect(),rt=tabs.getBoundingClientRect();
+  let x,y,w,h;
+  x=ra.left-rt.left-tabs.clientLeft;y=ra.top-rt.top-tabs.clientTop;
+  if(tipo){x+=parseFloat(cs.left)+(parseFloat(cs.marginLeft)||0);y+=parseFloat(cs.top)+(parseFloat(cs.marginTop)||0);w=parseFloat(cs.width);h=parseFloat(cs.height)}
+  else{w=ra.width;h=ra.height}
+  Object.assign(P.style,{background:cs.backgroundColor==='rgba(0, 0, 0, 0)'?cs.backgroundImage:cs.backgroundColor,boxShadow:cs.boxShadow,borderRadius:cs.borderRadius,width:w+'px',height:h+'px',opacity:1});
+  if(tipo)P.style.left=P.style.top='0';
+  a.style.transition=a.style.animation='';
+  P.classList.toggle('va-now',fresh||!!now);
+  const nt=`translate(${x}px,${y}px)`;
+  if(!fresh&&!now&&P.style.transform&&P.style.transform!==nt){P.classList.remove('va-go');void P.offsetWidth;P.classList.add('va-go')}
+  P.style.transform=nt;
+  tabs.classList.add('va-has');
+  if(fresh||now)requestAnimationFrame(()=>P.classList.remove('va-now'));
+}
+addEventListener('resize',()=>vaPill(true));
+new MutationObserver(()=>vaPill(true)).observe(R,{attributes:true,attributeFilter:['data-style','data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>vaPill(true));
+RM.addEventListener?.('change',()=>vaPill(true));
+
+/* 3-6. Quando la pagina entra o cambia mese: grafico, anelli, liste, cifre */
+const ease=t=>1-Math.pow(1-t,4);
+const NUM=/^([+−-]?\s?)([\d.]+(?:,\d+)?)(\s?(?:€|%))$/;
+function vaCountUp(el){
+  if(el.textContent===el.dataset.vaShown)return; // già contata o in corsa
+  const txt=el.textContent.trim();
+  const m=NUM.exec(txt);if(!m)return;
+  const dec=(m[2].split(',')[1]||'').length,grp=m[2].includes('.'),end=parseFloat(m[2].replace(/\./g,'').replace(',','.'));
+  if(!(end>0))return;
+  const f=new Intl.NumberFormat('it-IT',{minimumFractionDigits:dec,maximumFractionDigits:dec,useGrouping:grp?'always':false});
+  el.dataset.vaT=txt;el.classList.add('va-num');const t0=performance.now(),D=900+Math.min(500,Math.log10(end+1)*120);
+  cancelAnimationFrame(el._vaR);
+  el.dataset.vaShown=m[1]+f.format(0)+m[3];el.textContent=el.dataset.vaShown;
+  const step=t=>{const k=Math.min(1,(t-t0)/D);if(k<1){const s=m[1]+f.format(end*ease(k))+m[3];el.textContent=s;el.dataset.vaShown=s;el._vaR=requestAnimationFrame(step)}else{el.textContent=txt;el.dataset.vaShown=txt}};
+  el._vaR=requestAnimationFrame(step);
+}
+function vaRing(svg){
+  const c=svg.querySelectorAll('circle')[1];if(!c||c._va)return;c._va=1;
+  const [len,C]=c.getAttribute('stroke-dasharray').split(' ').map(Number);const t0=performance.now(),D=1100;
+  const step=t=>{const k=Math.min(1,(t-t0)/D);c.setAttribute('stroke-dasharray',`${len*ease(k)} ${C}`);if(k<1)requestAnimationFrame(step)};
+  c.setAttribute('stroke-dasharray',`0 ${C}`);requestAnimationFrame(step);
+  const lab=svg.querySelector('.rt');if(lab)vaCountUp(lab);
+}
+function vaChart(){
+  const ps=[...document.querySelectorAll('#chart path[data-tip]')];if(!ps.length)return;
+  const xs=[...new Set(ps.map(p=>Math.round(parseFloat(p.getAttribute('d').slice(1)))))].sort((a,b)=>a-b);
+  ps.forEach(p=>{const i=xs.indexOf(Math.round(parseFloat(p.getAttribute('d').slice(1))));p.style.setProperty('--va-d',(i*0.045).toFixed(3)+'s')});
+  document.querySelector('#chart')?.style.setProperty('--va-t',(.5+xs.length*.045).toFixed(2)+'s');
+}
+const CAS='.leg>button,.hb,.sw,ul.ins>li,.vbl>span,.rrow,tbody>tr';
+function vaCascade(root){
+  let i=0;for(const el of root.querySelectorAll(CAS)){if(el.closest('[hidden]')||el._vaC)continue;el._vaC=1;
+    if(i<18){el.style.setProperty('--va-d',(i*0.035).toFixed(3)+'s');el.classList.remove('va-cas');void el.offsetWidth;el.classList.add('va-cas')}i++}
+}
+const BIG='.tile b,.kpi b,.rhero .big,.pbig';
+function vaEnter(root){
+  if(!on())return;root=root||document.querySelector('.view:not([hidden])');if(!root)return;
+  vaChart();root.querySelectorAll('svg.ring').forEach(vaRing);vaCascade(root);root.querySelectorAll(BIG).forEach(vaCountUp);
+}
+/* app.js ridisegna con innerHTML: guardo cosa arriva di nuovo, ma solo subito dopo un cambio di pagina o di mese
+   (non mentre si scrive in una ricerca o si tocca un filtro) */
+let q=0,tIn=performance.now();const mark=()=>{tIn=performance.now()};
+window.addEventListener('hashchange',mark);
+document.addEventListener('click',e=>{if(e.target.closest('a[href^="#"],#mPrev,#mNext,#chart [data-m]'))mark()},true);
+new MutationObserver(ms=>{if(!on()||performance.now()-tIn>900)return;
+  if(ms.every(m=>m.target.classList?.contains('va-num')))return;
+  if(!q)q=requestAnimationFrame(()=>{q=0;vaEnter()});
+}).observe(document.querySelector('main'),{childList:true,subtree:true});
+window.addEventListener('load',()=>{vaPill(true);vaEnter()});setTimeout(()=>{vaPill(true);vaEnter()},300);
+}
 }
