@@ -36,34 +36,24 @@ button,.gear,.obtn,.chip{transition:transform .2s ease,box-shadow .2s ease,backg
 :root[data-style=tipo] .tabs a.on svg{transform:none}
 }
 
-/* Animazioni del 18 dic (dal video): cambio pagina sfocato, evidenziatore del menu che scivola, cifre che contano,
+/* Animazioni del 18 dic (dal video): cambio pagina morbido, capsula del menu che scivola, cifre che salgono,
    colonne in fila, anelli che si riempiono, liste a cascata, barra in basso a sole icone. Valgono per tutti gli stili. */
 @media (prefers-reduced-motion:no-preference){
 
-/* 1. Cambio pagina: la vecchia si dissolve sfocandosi, la nuova arriva da sfocata a nitida */
-::view-transition-old(root){animation:va-out .22s ease-in both}
-::view-transition-new(root){animation:va-in .5s cubic-bezier(.22,1,.36,1) both}
-@keyframes va-out{to{opacity:0;filter:blur(8px)}}
-@keyframes va-in{from{opacity:0;filter:blur(10px);transform:translateY(8px)}}
-/* il menu resta fermo durante il cambio: si muove solo l'evidenziatore */
-.tabs{view-transition-name:va-tabs}
-::view-transition-group(va-tabs){animation:none}
-::view-transition-old(va-tabs),::view-transition-new(va-tabs){animation:none}
-::view-transition-old(va-tabs){display:none}
-/* senza View Transitions (iOS vecchi) basta la dissolvenza in entrata */
-:root.va-novt .view:not([hidden]){animation:va-in .5s cubic-bezier(.22,1,.36,1) both}
-/* i riquadri arrivano anche loro un po' sfocati */
-.view:not([hidden]) :is(.hero>*,.figs>*,.wrap>.panel,.wrap>details,.kpis>*,.agrid>*,.risp>*,.wrap>.chartbox,.wrap>.xtw){animation-name:va-card}
-@keyframes va-card{from{opacity:0;filter:blur(6px);transform:translateY(14px)}}
-:root[data-style=tipo] .view:not([hidden]) :is(.hero>*,.figs>*,.wrap>.panel,.wrap>details,.kpis>*,.agrid>*,.risp>*,.wrap>.chartbox,.wrap>.xtw){animation-name:va-tipo}
-@keyframes va-tipo{from{opacity:0;filter:blur(6px);transform:translateY(6px)}}
+/* 1. Cambio pagina: la vecchia svanisce in 150 ms, la nuova compare in dissolvenza */
+.view.va-leave{animation:va-out .15s ease-in both}
+@keyframes va-out{to{opacity:0;transform:translateY(-4px)}}
+.view:not([hidden]){animation:va-in .45s cubic-bezier(.22,1,.36,1) both}
+@keyframes va-in{from{opacity:0}}
+/* i riquadri salgono senza sfocatura (più leggero per iPhone) */
+.view:not([hidden]) :is(.hero>*,.figs>*,.wrap>.panel,.wrap>details,.kpis>*,.agrid>*,.risp>*,.wrap>.chartbox,.wrap>.xtw){animation-duration:.7s}
 
-/* 2. Evidenziatore del menu che scivola da una voce all'altra */
-.tabs .va-pill{position:absolute;left:0;top:0;pointer-events:none;z-index:0;transition:transform .5s cubic-bezier(.34,1.3,.64,1),width .5s cubic-bezier(.34,1.3,.64,1),height .5s cubic-bezier(.34,1.3,.64,1);will-change:transform}
+/* 2. Capsula del menu (si muove da app.js) */
+.tabs .va-pill{position:absolute;left:0;top:0;pointer-events:none;z-index:0;will-change:transform,width}
 .tabs a{position:relative;z-index:1}
-.tabs.va-has a.on{background:transparent!important;box-shadow:none!important;animation:none}
+:root:root .tabs.va-has a{transition:color .3s ease!important}
+:root:root .tabs.va-has a.on{background:transparent!important;box-shadow:none!important;animation:none}
 :root[data-style=tipo] .tabs.va-has a.on::before{opacity:0}
-.tabs .va-pill.va-now{transition:none}
 
 /* 3. Colonne del grafico che salgono una dopo l'altra, da sinistra a destra */
 #chart path[data-tip]{animation-delay:var(--va-d,0s)!important;animation-duration:.9s}
@@ -74,29 +64,24 @@ button,.gear,.obtn,.chip{transition:transform .2s ease,box-shadow .2s ease,backg
 .ring{animation:none}
 
 /* 5. Liste a cascata */
-.va-cas{animation:va-row .55s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--va-d,0s)}
-@keyframes va-row{from{opacity:0;transform:translateY(10px);filter:blur(4px)}}
+.va-cas{animation:va-row .5s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--va-d,0s)}
+@keyframes va-row{from{opacity:0;transform:translateY(8px)}}
 tr.va-cas{animation-name:va-rowf}
 @keyframes va-rowf{from{opacity:0}}
 .va-cas .bar i{animation-delay:calc(var(--va-d,0s) + .15s)}
 
-/* 6. Cifre che contano: niente salti di larghezza mentre scorrono */
-.va-num{font-variant-numeric:tabular-nums}
+/* 6. Cifre che salgono: ogni cifra in una casella fissa, così il numero non balla */
+.va-num .vd{display:inline-block;text-align:center}
+:root .tabs a svg{transition:transform .35s cubic-bezier(.22,1,.36,1),stroke-width .3s ease}
 }
 
-/* 7. Barra in basso come nel video: solo icone, la voce scelta in una capsula che scivola
-      e si allunga mentre si sposta, l'icona scelta più marcata. Il Tipografico resta a parole. */
+/* 7. Barra in basso come nel video: solo icone, la voce scelta nella capsula. Il Tipografico resta a parole. */
 @media(max-width:700px){
 .tabs{overflow:hidden}
 :root:not([data-style=tipo]) .tabs{padding:6px}
 :root:not([data-style=tipo]) .tabs a{font-size:0;gap:0;padding:13px 0;min-height:52px;justify-content:center}
-:root:not([data-style=tipo]) .tabs a svg{width:26px;height:26px;stroke-width:1.9;transition:transform .45s cubic-bezier(.34,1.56,.64,1),stroke-width .3s}
-:root:not([data-style=tipo]) .tabs a.on{color:var(--ink)!important}
-:root:not([data-style=tipo]) .tabs a.on svg{stroke-width:2.5;transform:scale(1.08)}
-:root:not([data-style=tipo]) .tabs a:active svg{transform:scale(.82)}
+:root:not([data-style=tipo]) .tabs a svg{width:26px;height:26px;stroke-width:1.9}
+:root:not([data-style=tipo]) .tabs a.on{color:var(--ink)!important;animation:none}
+:root:not([data-style=tipo]) .tabs a.on svg{stroke-width:2.4;transform:none}
+:root:not([data-style=tipo]) .tabs a:active svg{transform:scale(.9)}
 }
-@media (prefers-reduced-motion:no-preference){
-.tabs .va-pill.va-go{animation:va-stretch .5s cubic-bezier(.34,1.3,.64,1)}
-@keyframes va-stretch{30%{scale:1.18 .92}}
-}
-
