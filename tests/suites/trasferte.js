@@ -73,6 +73,7 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
   // 9) Libro Unico (LUL): competenze prima delle trattenute, codice dentro la descrizione, totali e netto sotto l'etichetta (dati inventati)
   const lul=await run(()=>{const R=(y,...a)=>a.map(([s,x,w])=>({s,x,y,w}));const rows=[
       R(800,['COGNOME E NOME',227,47],['S.',478,4]),R(790,['000123',195,28],['ROSSI',228,25],['ANNA',258,20]),
+      R(785,['DIV.ORARIO',24,29]),R(784,['108',281,14],['50,00',545,24]),R(783,['173,00',27,28]),
       R(770,['FERIE',22,24],['10,00',89,24],['100,00',137,29],['40,00',190,29],['70,00',252,24]),
       R(760,['CODICE',26,22],['DESCRIZIONE',120,40],['COMPETENZE',438,41],['TRATTENUTE',513,40]),
       R(750,['300 RETRIBUZIONE DEL',36,96],['MESE',137,19],['173,00',315,28],['11,5607',382,33],['2.000,00',454,38]),
@@ -88,8 +89,8 @@ module.exports=async t=>{const p=await t.page();await p.goto(t.url);await p.wait
       R(650,['ARROTONDAMENTO M.P.',422,61],['NETTO',523,17]),R(640,['0370962',36,34],['0,20',473,19],['1.613,50',531,38]),
       R(630,['ARROTONDAMENTO MESE',422,64],['MESE E ANNO',518,34]),R(620,['Conservazione',30,38],['0,01',473,19],['GIUGNO 2026',507,62])];
     const text=rows.map(r=>r.map(i=>i.s).join('  ')).join('\n')+'\nTFR';window.__lul={rows,text};const E=T_.ev;const x=E('payParse')(rows,text),g=E('payGroups')(x);
-    return{is:E('isPay')(text),per:x.periodo,chi:x.chi,netto:x.netto,ok:x.ok,ferie:[x.ferie,x.ferieG,x.unit],tfr:x.info.tfr,lordo:g.lordo,tr:g.tr,gc:g.gc.map(y=>y.k),gt:g.gt.map(y=>y.k)}});
-  t.eq(lul,{is:true,per:'2026-06',chi:'Rossi Anna',netto:1613.5,ok:true,ferie:[70,40,'ore'],tfr:150,lordo:2053.49,tr:439.8,gc:['base','rimb','tras'],gt:['irpef','inps']},'busta paga LUL: nome, netto e totali sotto l\'etichetta, IRPEF senza descrizione, permessi e assenze che si annullano, trasferta «TR-»');
+    return{is:E('isPay')(text),per:x.periodo,chi:x.chi,netto:x.netto,ok:x.ok,ferie:[x.ferie,x.ferieG,x.unit],tfr:x.info.tfr,oreG:x.oreG,gg:[E('payGG')(40.33,x.oreG),E('payGG')(20,8),E('payGG')(114,8)],lordo:g.lordo,tr:g.tr,gc:g.gc.map(y=>y.k),gt:g.gt.map(y=>y.k)}});
+  t.eq(lul,{is:true,per:'2026-06',chi:'Rossi Anna',netto:1613.5,ok:true,ferie:[70,40,'ore'],tfr:150,oreG:8,gg:['(5 giorni)','(2,5 giorni)','(14,5 giorni)'],lordo:2053.49,tr:439.8,gc:['base','rimb','tras'],gt:['irpef','inps']},'busta paga LUL: nome, netto e totali sotto l\'etichetta, IRPEF senza descrizione, ore al giorno dal divisore orario e ore di permesso in giorni, permessi e assenze che si annullano, trasferta «TR-»');
   // 10) busta paga di un'altra persona: tenuta a parte, niente doppioni se la ricarichi, le tue restano quelle del resoconto
   const pp=await run(()=>{const E=T_.ev,{S}=T_.g();const d0=S.doc;S.doc=[{id:'d1',conto:'Conto prova',intestatario:'Bianchi Luca',tipo:'Banca'}];
     const mk=(per,chi,n)=>({chi,periodo:per,netto:n,ok:true,comp:[{desc:'Retribuzione Ordinaria',v:n+300}],tratt:[{desc:'Ritenute IRPEF',v:300}],info:{}});

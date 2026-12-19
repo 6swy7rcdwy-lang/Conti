@@ -23,7 +23,9 @@ function payParse(rows,text){const T=payTxt(text);const R=rows.map(r=>r&&r.map(i
     const nums=r.filter(i=>PAY_NUM.test(i.s.replace(/€/,'').trim()));
     const next=()=>{for(let j=k+1;j<R.length&&j<k+3;j++){const q=R[j];if(!q)break;const n=q.filter(i=>PAY_NUM.test(i.s.replace(/€/,'').trim()));if(n.length)return payN(n.at(-1).s)}return NaN};
     // etichette senza numeri accanto: il valore sta sotto (righe dopo), il più vicino in orizzontale
-    const below=it=>{const c=it.x+(it.w||0)/2;for(let j=k+1;j<R.length&&j<k+4;j++){const q=R[j];if(!q)break;const n=q.filter(i=>PAY_NUM.test(i.s)).map(i=>[i,Math.abs(i.x+(i.w||0)/2-c)]).sort((a,b)=>a[1]-b[1]);if(n.length&&n[0][1]<45)return payN(n[0][0].s);if(n.length)return NaN}return NaN};
+    const below=it=>{const c=it.x+(it.w||0)/2;for(let j=k+1;j<R.length&&j<k+4;j++){const q=R[j];if(!q)break;const n=q.filter(i=>PAY_NUM.test(i.s)).map(i=>[i,Math.abs(i.x+(i.w||0)/2-c)]).sort((a,b)=>a[1]-b[1]);if(n.length&&n[0][1]<45)return payN(n[0][0].s)}return NaN};
+    // ore di lavoro al giorno (per dire le ore di ferie e permessi anche in giorni): dal divisore orario mensile (LUL, 173 = 8 ore); senza, 8
+    if(!nums.length&&out.oreG==null){const dv=r.find(i=>/^div\.?\s?orario$/i.test(i.s));if(dv){const v=below(dv),h=v/21.625;if(h>=3&&h<=10)out.oreG=Math.round(h*2)/2}}
     if(!nums.length&&colT){const tt=r.filter(i=>/^totale$/i.test(i.s));for(const it of tt){const v=below(it);if(!isFinite(v))continue;const c=it.x+(it.w||0)/2,dC=Math.abs(c-colC.x-(colC.w||0)/2),dT=Math.abs(c-colT.x-(colT.w||0)/2);if(Math.min(dC,dT)<60){if(dC<dT)out.totC=v;else out.totT=v;inV=false}}
       const qt=r.find(i=>/^quota (mese|tfr)$/i.test(i.s));if(qt&&out.info.tfr==null&&/t\.?f\.?r/i.test(T)){const v=below(qt);if(isFinite(v))out.info.tfr=v}
       const nt=r.find(i=>/^netto( del mese| a pagare| in busta)?$/i.test(i.s));if(nt&&out.netto==null){const v=below(nt);if(isFinite(v)){out.netto=v;inV=false}}
@@ -91,8 +93,10 @@ function payMine(chi){if(!chi)return true;let O=[];try{O=ownerToks([])}catch(e){
 // il PDF della busta paga resta nell'app (come gli estratti conto): idb 'pdf:bp:<chiave>', sincronizzato cifrato come gli altri PDF
 const payPdfId=k=>'bp:'+k;
 const payDocs=()=>(S.ric||[]).filter(x=>x.v==='pay'&&x.r&&x.r.pdf).map(x=>({id:payPdfId(x.k),pdf:true}));
+// ore di ferie o permessi anche in giorni, tra parentesi: «(5 giorni)», «(2,5 giorni)»; ore al giorno lette dalla busta paga, altrimenti 8
+const payGG=(ore,oreG)=>{const g=Math.round((ore||0)/(oreG||8)*2)/2;return`(${g.toLocaleString('it-IT')} ${g===1?'giorno':'giorni'})`};
 const payPeople=()=>{const m=new Map();for(const p of payAll('*')){const w=payWho(p.k);if(w&&!m.has(w))m.set(w,p.chi||w)}return[...m].map(([id,nome])=>({id,nome}))};
-function payStore(p){const k='pay:'+p.periodo+(p.extra?'-agg':'')+(payMine(p.chi)?'':'~'+paySlug(p.chi));const r={chi:p.chi||'',periodo:p.periodo,data:p.data||'',extra:p.extra||'',netto:p.netto,totC:p.totC??null,totT:p.totT??null,arr:p.arr||0,ok:!!p.ok,comp:p.comp,tratt:p.tratt,ferie:p.ferie??null,perm:p.perm??null,ferieG:p.ferieG??null,permG:p.permG??null,unit:p.unit||'',info:p.info||{},letta:today()};
+function payStore(p){const k='pay:'+p.periodo+(p.extra?'-agg':'')+(payMine(p.chi)?'':'~'+paySlug(p.chi));const r={chi:p.chi||'',periodo:p.periodo,data:p.data||'',extra:p.extra||'',netto:p.netto,totC:p.totC??null,totT:p.totT??null,arr:p.arr||0,ok:!!p.ok,comp:p.comp,tratt:p.tratt,ferie:p.ferie??null,perm:p.perm??null,ferieG:p.ferieG??null,permG:p.permG??null,unit:p.unit||'',oreG:p.oreG||null,info:p.info||{},letta:today()};
   S.ric=(S.ric||[]).filter(x=>x.k!==k);S.ric.push({k,v:'pay',r});return k}
 // lo stipendio arrivato sul conto per questa busta paga: stesso importo del netto, tra l'inizio del mese e la metà del mese dopo
 function paySalary(p){const n=ct(p.netto);if(!n)return null;const a=p.periodo+'-01',b=addM(p.periodo,1)+'-20';
@@ -110,7 +114,7 @@ function payText(p,g,prev,gp){const L=[],lc=s=>/^.[a-zà-ù]/.test(s)?s[0].toLow
 function paySheet(k){const all=payAll(payWho(k)),i=all.findIndex(x=>x.k===k),p=all[i];if(!p)return;const prev=all.slice(0,i).reverse().find(x=>!x.extra&&!p.extra&&x.periodo<p.periodo)||null;const g=payGroups(p),gp=prev?payGroups(prev):null;
   const sal=payWho(k)?null:paySalary(p),trip=sal&&sal.tr?tripList().find(x=>x.id===sal.tr):null;const lordoP=v=>g.lordo?Math.round(v/g.lordo*100)+'%':'';
   const grpRows=(G,tr)=>G.map(x=>`<div class="rc"><div><b>${esc(x.l)}</b><small>${esc(x.it.map(i=>i.desc.replace(/\s+MP$/,'')).join(', '))}${payHow[tr&&(x.k==='ass'||x.k==='altro')?x.k+'T':x.k]?' · '+esc(payHow[tr&&(x.k==='ass'||x.k==='altro')?x.k+'T':x.k]):''}</small></div><span class="ra">${tr?'−':''}${fm(ct(x.v))}${tr?`<small>${lordoP(x.v)} del lordo</small>`:''}</span></div>`).join('');
-  const h=n=>Math.round(n||0),gg=n=>p.unit==='ore'?` (circa ${Math.round((n||0)/8)} giorni)`:'';
+  const h=n=>Math.round(n||0),gg=n=>p.unit==='ore'?' '+payGG(n,p.oreG):'';
   const extra=[p.ferie!=null?['Ferie che ti restano',`${h(p.ferie)} ${p.unit||'ore'}${gg(p.ferie)}`]:null,p.perm!=null?['Permessi che ti restano',`${h(p.perm)} ${p.unit||'ore'}${gg(p.perm)}`]:null,p.info&&p.info.tfr?['TFR messo da parte questo mese',fm(ct(p.info.tfr))]:null,sal?['Arrivato sul conto',dLab(sal.data)+(trip?` · rimborso abbinato a «${trip.nome}»`:'')]:null].filter(Boolean);
   $('#shBody').innerHTML=`<p class="note" style="margin:0 0 4px">Busta paga${payWho(k)&&p.chi?' di '+esc(p.chi):''} · ${esc(payLab(p))}</p><div class="big" style="color:var(--t-in);margin-bottom:6px">${fm(ct(p.netto))}</div>
     <p class="chk ${p.ok?'ok':'ko'}" style="margin:0 0 12px">${p.ok?'✓ I conti tornano: competenze meno trattenute fanno il netto':'⚠ Non riesco a far tornare i totali: controlla le cifre sul PDF'}</p>
@@ -134,9 +138,9 @@ function payStats(y,who=''){const L=payAll(who).filter(p=>p.periodo.startsWith(y
   return{y,who,chi:who?(L.find(p=>p.chi)||{}).chi||'':'',n:L.length,G,netto:sum(x=>x.p.netto),lordo:sum(x=>x.g.lordo),tax:sum(x=>x.g.tax),rimb:sum(x=>x.g.rimb),rimbN:rM.length,tras:sum(x=>gv(x,'tras')),prem:sum(x=>gv(x,'prem')),str:sum(x=>gv(x,'str')),agg:sum(x=>gv(x,'agg')),
     irpef:sum(x=>tv(x,'irpef')),inps:sum(x=>tv(x,'inps')),add:sum(x=>tv(x,'add')),tfr:sum(x=>x.p.info&&x.p.info.tfr),
     netVero:nor.length?Math.round(nor.reduce((a,x)=>a+x.p.netto-x.g.rimb-gv(x,'fis'),0)/nor.length*100)/100:0,base0:base[0]||0,base1:base.at(-1)||0,
-    m0:nor[0]?.p.periodo,m1:nor.at(-1)?.p.periodo,ferie:last.p.ferie,perm:last.p.perm,ferieG:last.p.ferieG,permG:last.p.permG,unit:last.p.unit||'ore',lastM:last.p.periodo}}
+    m0:nor[0]?.p.periodo,m1:nor.at(-1)?.p.periodo,ferie:last.p.ferie,perm:last.p.perm,ferieG:last.p.ferieG,permG:last.p.permG,unit:last.p.unit||'ore',oreG:last.p.oreG||8,lastM:last.p.periodo}}
 function payStatsHtml(st){if(!st||st.n<2)return'';const pc=(a,b)=>b?(a>=b?'+':'−')+Math.abs(Math.round((a-b)/b*1000)/10).toLocaleString('it-IT')+'%':'';const F=v=>fm(ct(v));const mm=m=>MNL[+m.slice(5)-1];
-  const H=v=>v==null?'—':`${Math.round(v)} ${st.unit}`,D=v=>st.unit==='ore'?`circa ${Math.round(v/8)} giorni · `:'';
+  const G=v=>st.unit==='ore'&&v!=null?' '+payGG(v,st.oreG):'',H=v=>v==null?'—':`${Math.round(v)} ${st.unit}${G(v)}`;
   const rows=[
     ['Netto ricevuto',F(st.netto),`${st.n} buste paga · in media ${F(st.netto/st.n)} al mese`],
     ['Stipendio netto vero, in media',F(st.netVero),'al mese, senza rimborsi spese e rimborsi del 730'],
@@ -144,8 +148,8 @@ function payStatsHtml(st){if(!st||st.n<2)return'';const pc=(a,b)=>b?(a>=b?'+':'�
     ['Tasse e contributi',F(st.tax),`il ${Math.round(st.tax/Math.max(1,st.lordo-st.rimb)*100)}% del lordo · IRPEF ${F(st.irpef)} · INPS ${F(st.inps)} · addizionali ${F(st.add)}`],
     ...(st.rimb?[['Rimborsi spese',F(st.rimb),`in ${st.rimbN} ${st.rimbN===1?'mese':'mesi'} · in media ${F(st.rimb/st.rimbN)} ogni volta${st.tras?' · indennità di trasferta '+F(st.tras):''}`]]:[]),
     ...(st.prem||st.str||st.agg?[['Premi, straordinari e mensilità in più',F(st.prem+st.str+st.agg),[st.prem?'premi '+F(st.prem):'',st.str?'straordinari '+F(st.str):'',st.agg?'tredicesima e quattordicesima '+F(st.agg):''].filter(Boolean).join(' · ')]]:[]),
-    ...(st.ferieG!=null?[['Ferie godute',H(st.ferieG),`${D(st.ferieG)}fino a ${mm(st.lastM)} · ne restano ${H(st.ferie)}${st.unit==='ore'?' ('+Math.round(st.ferie/8)+' giorni)':''}`]]:st.ferie!=null?[['Ferie che ti restano',H(st.ferie),`${D(st.ferie)}a ${mm(st.lastM)}`]]:[]),
-    ...(st.permG!=null?[['Permessi goduti',H(st.permG),`${D(st.permG)}fino a ${mm(st.lastM)} · ne restano ${H(st.perm)}${st.unit==='ore'?' ('+Math.round(st.perm/8)+' giorni)':''}`]]:[]),
+    ...(st.ferieG!=null?[['Ferie godute',H(st.ferieG),`fino a ${mm(st.lastM)} · ne restano ${H(st.ferie)}`]]:st.ferie!=null?[['Ferie che ti restano',H(st.ferie),`a ${mm(st.lastM)}`]]:[]),
+    ...(st.permG!=null?[['Permessi goduti',H(st.permG),`fino a ${mm(st.lastM)} · ne restano ${H(st.perm)}`]]:[]),
     ...(st.tfr?[['TFR messo da parte',F(st.tfr),'lo ricevi quando lasci il lavoro']]:[])];
   const chart=payChart(st);
   return`<div class="pstat"><h3>${st.who?'Lo stipendio di '+esc(st.chi||'questa persona'):'Il tuo stipendio'} nel ${st.y}</h3>${chart}

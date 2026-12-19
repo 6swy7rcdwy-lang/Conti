@@ -37,7 +37,7 @@ function yrData(y){const ms=yrMonths(y);if(ms.length<YR_MIN)return null;const st
   let P=null;try{P=payStats(y)}catch(e){}
   const pay=P&&P.n?{fonte:'bp',netto:ct(P.netto),n:P.n,mesi:P.G.map(x=>({l:x.p.extra?(/quattordic|14/i.test(x.p.extra)?'14ª':'13ª'):MN[+x.p.periodo.slice(5)-1][0].toUpperCase(),nm:x.p.extra?x.p.extra.toLowerCase()+' di '+mesL(x.p.periodo):mesL(x.p.periodo),v:ct(x.p.netto),x:!!x.p.extra})),
       nor:P.G.filter(x=>!x.p.extra).length,base0:ct(P.base0),base1:ct(P.base1),m0:P.m0,m1:P.m1,prem:ct(P.prem),agg:ct(P.agg),tfr:ct(P.tfr),rimb:ct(P.rimb),rimbN:P.rimbN,
-      ferieG:P.ferieG,ferie:P.ferie,permG:P.permG,unit:P.unit}
+      ferieG:P.ferieG,ferie:P.ferie,permG:P.permG,unit:P.unit,oreG:P.oreG||8}
     :(()=>{const v=st.map(s=>s.icat.Stipendio||0),tot=sumBy(v,x=>x);return tot?{fonte:'mov',netto:tot,n:v.filter(Boolean).length,nor:v.filter(Boolean).length,mesi:ms.map((m,i)=>({l:MN[+m.slice(5)-1][0].toUpperCase(),nm:mesL(m),v:v[i]}))}:null})();
   let trips=null;try{const L=tripList().map(x=>tripStat(x)).filter(s=>s.first.startsWith(y));if(L.length)trips={n:L.length,R:sumBy(L,s=>s.R)}}catch(e){}
   return{y,ms,full:ms.length===12,inc,out,saved:inc-out,cat:Object.entries(cat).sort((a,b)=>b[1]-a[1]),avg,mesi:ms.map(m=>({m,v:mOut(m),cur:m>=cm})),hi,lo,why,
@@ -81,10 +81,10 @@ function yrCards(D){let k=0;const A=()=>`ya" style="--i:${k++}`;const C=[];const
         :`<h2 class="${A()}">La tua busta paga</h2><div class="ygrow"></div>`}
         <div class="ytiles">${P.prem+P.agg?`<div class="ytile ${A()}"><div class="yk">Premi e mensilità in più</div><div class="yv">${N(P.prem+P.agg)}</div><div class="ys">${pc(P.prem+P.agg,P.netto)}% del netto</div></div>`:''}
           ${P.tfr?`<div class="ytile ${A()}"><div class="yk">TFR maturato</div><div class="yv">${N(P.tfr)}</div><div class="ys">lo ricevi quando lasci il lavoro</div></div>`:''}</div>`)}
-    if(P.fonte==='bp'&&P.ferieG!=null){const gg=v=>P.unit==='ore'?Math.round(v/8):Math.round(v),g=gg(P.ferieG),tot=g+gg(P.ferie||0);
+    if(P.fonte==='bp'&&P.ferieG!=null){const gg=v=>P.unit==='ore'?Math.round(v/(P.oreG||8)):Math.round(v),g=gg(P.ferieG),tot=g+gg(P.ferie||0);
       add(()=>`<div class="ykick ${A()}">Tempo per te</div><h2 class="${A()}">Ti sei preso</h2>
         <div class="ybig ygt ${A()}">${N(g*100,'')}<span class="yu" style="font-size:.42em"> ${g===1?'giorno':'giorni'}</span></div>
-        <p class="ysub ${A()}">di ferie${P.unit==='ore'?` (${Math.round(P.ferieG)} ore)`:''}${tot>g?`, su <b>${tot}</b> (<b>${pc(g,tot)}%</b>)`:''}${P.permG?`, più <b>${Math.round(P.permG)} ${P.unit}</b> di permessi`:''}.</p>
+        <p class="ysub ${A()}">di ferie${P.unit==='ore'?` (${Math.round(P.ferieG)} ore)`:''}${tot>g?`, su <b>${tot}</b> (<b>${pc(g,tot)}%</b>)`:''}${P.permG?`, più <b>${Math.round(P.permG)} ${P.unit}</b>${P.unit==='ore'?' '+payGG(P.permG,P.oreG):''} di permessi`:''}.</p>
         ${tot&&tot<=42?`<div class="ydays ${A()}">${Array.from({length:tot},(_,i)=>`<i class="${i<g?'on':''}" style="background-position:${tot>1?i/(tot-1)*100:0}% 0"></i>`).join('')}</div>
         <div class="yleg ${A()}"><span><i style="background:var(--grad)"></i>Godute</span><span><i style="background:var(--field)"></i>Ancora da godere</span></div>`:''}<div class="ygrow"></div>
         ${P.rimb||D.trips?`<div class="ytile ${A()}"><div class="yk">Rimborsi spese</div><div class="yv">${N(P.rimb||D.trips.R)}</div><div class="ys">${D.trips?`${D.trips.n} ${D.trips.n===1?'trasferta':'trasferte'}, che non hanno contato tra le tue spese`:`in ${P.rimbN} ${P.rimbN===1?'mese':'mesi'}`}</div></div>`:''}`)}}
@@ -121,7 +121,7 @@ function yrCards(D){let k=0;const A=()=>`ya" style="--i:${k++}`;const C=[];const
     return`<div class="ykick ${A()}">Curiosità</div><h2 class="${A()}">Qualche cosa che forse non sapevi</h2><div class="ygrow"></div>
     <div class="yrows" style="gap:20px">${L.map(([i,t])=>`<div class="yfact ${A()}"><div class="yic">${i}</div><p>${t}</p></div>`).join('')}</div><div class="ygrow"></div>`});
   add(()=>{const pos=D.saved>=0,P=D.pay;const T=[P?['Stipendi netti',E(P.netto),'']:null,['Messo da parte',(pos?'+':'−')+EU(Math.abs(D.saved)),D.inc?pc(D.saved,D.inc)+'% delle entrate':'',pos?'ypos':'yneg'],['Entrate',EU(D.inc),''],['Uscite',EU(D.out),D.inc?pc(D.out,D.inc)+'% delle entrate':''],
-      D.cat[0]?['Prima categoria',esc(D.cat[0][0]),pc(D.cat[0][1],D.out)+'% delle uscite']:null,P&&P.ferieG!=null?['Ferie',`${P.unit==='ore'?Math.round(P.ferieG/8):Math.round(P.ferieG)} giorni`,'']:D.fx.n?['Spese fisse',EU(D.fx.tot),pc(D.fx.tot,D.out)+'% delle uscite']:null].filter(Boolean).slice(0,6);
+      D.cat[0]?['Prima categoria',esc(D.cat[0][0]),pc(D.cat[0][1],D.out)+'% delle uscite']:null,P&&P.ferieG!=null?['Ferie',`${P.unit==='ore'?Math.round(P.ferieG/(P.oreG||8)):Math.round(P.ferieG)} giorni`,'']:D.fx.n?['Spese fisse',EU(D.fx.tot),pc(D.fx.tot,D.out)+'% delle uscite']:null].filter(Boolean).slice(0,6);
     return`<div class="ykick ${A()}">Il tuo ${D.y} in breve</div><h2 class="${A()}">Un anno in ${T.length===6?'sei':T.length===5?'cinque':'quattro'} numeri</h2>
     <div class="ytiles">${T.map(([k,v,s,c])=>`<div class="ytile ${A()}"><div class="yk">${k}</div><div class="yv ${c||''}">${v}</div>${s?`<div class="ys">${s}</div>`:''}</div>`).join('')}</div><div class="ygrow"></div>
     <div class="yshare ${A()}"><button type="button" class="ybtn" data-yr="again">Rivedi</button><button type="button" class="ybtn pri" data-yr="save">Salva immagine</button></div>`});
