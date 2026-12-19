@@ -22,7 +22,7 @@ Il codice dell'app sta in `src/`, diviso per argomento. Il file `app.js` che il 
 | `08-import-csv-excel.js` | CSV, Excel .xlsx e .xls |
 | `09-analisi-ed-export.js` | pagina Spese, esporta in Excel, statistiche |
 | `10-tema-e-avvio.js` | tema, avvio dell'app, versione |
-| `11-cartella-automatica.js` | import automatico da Google Drive o da una cartella del PC |
+| `11-cartella-automatica.js` | import automatico da una cartella del PC (Google Drive spento per ora: `GDRIVE=false`) |
 | `12-account.js` | account, cifratura, sincronizzazione, chiave di recupero |
 | `13-animazioni.js` | animazioni |
 
