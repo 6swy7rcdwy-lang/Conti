@@ -77,7 +77,7 @@ async function syncNow(user){if(!sbOn()||!dataLoaded)return;if(syncing){syncAgai
       if(!r||!r.length)continue;await fin();await idb.set('syncbase',{uid,rev:row.rev+1,snap:next});done=true}
     if(done){sbLast=Date.now();try{localStorage.setItem('conti.sblast',sbLast)}catch(e){}if(user)toast('Dati sincronizzati')}}
   catch(e){sbErr=e.message;if(user)toast('Sincronizzazione: '+e.message)}
-  finally{syncing=false;sbStatus();if(recShow){const c=recShow;recShow=null;showRecCode(c,true)}if(syncAgain){syncAgain=false;sbSchedule()}else if(!sbErr)pdfSync()}}
+  finally{syncing=false;sbStatus();if(recShow){const c=recShow;recShow=null;showRecCode(c,true)}if(syncAgain){syncAgain=false;sbSchedule()}else if(!sbErr){pdfSync();widgetSync()}}}
 function sbStatus(){const el=$('#sbSt');if(!el)return;if(syncing){el.textContent='Sincronizzo…';return}
   const t=+(localStorage.getItem('conti.sblast')||0);const hm=d=>new Date(d).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   el.textContent=(sbErr?'Non sincronizzato: '+sbErr:t?'Ultima sincronizzazione: '+hm(t):'Non ancora sincronizzato')+(sbErr?'':pdfErr?' · PDF non sincronizzati: '+pdfErr:pdfBusy?' · sincronizzo i PDF…':pdfN!=null?` · ${pdfN} PDF nell'account, cifrati`+(pdfMiss?`. ${pdfMiss} ${pdfMiss===1?'documento non ha':'documenti non hanno'} più il file: reimportali da Aggiungi per riaverli (i movimenti non si duplicano)`:''):'')}
@@ -88,10 +88,10 @@ async function sbLogin(email,pw,create){email=email.trim().toLowerCase();
   const key=await pbk(pw,'conti-enc|'+email,310000);SB.set(null);sbSess(j);SB.set({...SB.get(),email});sbKey=key;sbKind='pw';await idb.set('synckey',key).catch(()=>{});await idb.set('synckind','pw').catch(()=>{});await idb.del('syncbase').catch(()=>{});
   try{localStorage.removeItem('conti.sblast')}catch(e){}renderSB();await syncNow(true)}
 async function sbLogout(wipe){const s=SB.get();
-  if(wipe){await pdfWipe();await sbFetch('/rest/v1/vault?user_id=eq.'+encodeURIComponent(s.uid),{method:'DELETE'})}
+  if(wipe){await pdfWipe();await wDrop().catch(()=>{});await sbFetch('/rest/v1/vault?user_id=eq.'+encodeURIComponent(s.uid),{method:'DELETE'})}
   try{await sbFetch('/auth/v1/logout',{method:'POST'})}catch(e){}
   SB.set(null);sbKey=null;sbKind='pw';for(const k of ['synckey','synckind','syncbase'])await idb.del(k).catch(()=>{});try{localStorage.removeItem('conti.sblast');localStorage.removeItem('conti.pdfknown')}catch(e){}renderSB()}
-function renderSB(){const w=$('#sbWrap'),b=$('#sbBox');if(!w)return;const c=SB.cfg();w.hidden=!(c.url&&c.key);if(w.hidden)return;const s=SB.get();{const h=w.querySelector('summary small');if(h)h.textContent=s&&s.recover?'Scegli la nuova password':s&&s.uid?'Connesso come '+(s.email||'')+' · sincronizzazione e chiave di recupero':'Accedi per avere i dati su tutti i dispositivi';if(s&&s.recover)w.open=true}
+function renderSB(){try{renderWidget()}catch(e){}const w=$('#sbWrap'),b=$('#sbBox');if(!w)return;const c=SB.cfg();w.hidden=!(c.url&&c.key);if(w.hidden)return;const s=SB.get();{const h=w.querySelector('summary small');if(h)h.textContent=s&&s.recover?'Scegli la nuova password':s&&s.uid?'Connesso come '+(s.email||'')+' · sincronizzazione e chiave di recupero':'Accedi per avere i dati su tutti i dispositivi';if(s&&s.recover)w.open=true}
   if(s&&s.recover){b.innerHTML=`<p style="margin:0 0 12px">Stai scegliendo la password di <b>${esc(s.email||'')}</b>.</p><div class="row"><button type="button" class="pri" id="rcGo">Continua</button><button type="button" id="rcStop">Annulla</button></div>`;
     $('#rcGo').onclick=()=>showRecover();$('#rcStop').onclick=async()=>{await sbLogout(false)};return}
   if(sbOn()){b.innerHTML=`<p style="margin:0 0 6px">Connesso come <b>${esc(s.email||'')}</b>. I dati si sincronizzano da soli tra i dispositivi dove accedi.</p><p class="note" id="sbSt" style="margin:0 0 12px"></p>
@@ -166,7 +166,7 @@ async function doRecover(code,pw){const s=SB.get(),em=s.email;
   const r=await sbFetch('/rest/v1/vault?rev=eq.'+row.rev,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({rev:row.rev+1,data:JSON.stringify(o),updated_at:new Date().toISOString()})});if(!r||!r.length)throw new Error('I dati sono cambiati proprio ora: riprova.');
   try{await setAuthPw(pw,em)}catch(e){o.kp=oldKp;await sbFetch('/rest/v1/vault?rev=eq.'+(row.rev+1),{method:'PATCH',body:JSON.stringify({rev:row.rev+2,data:JSON.stringify(o)})}).catch(()=>{});throw e}
   await idb.del('syncbase').catch(()=>{});await setDek(raw);SB.set({...SB.get(),recover:0});try{localStorage.removeItem('conti.sblast')}catch(e){}renderSB();await syncNow(false)}
-async function doReset(pw){const s=SB.get(),em=s.email;await setAuthPw(pw,em);await pdfWipe().catch(()=>{});await sbFetch('/rest/v1/vault?user_id=eq.'+encodeURIComponent(s.uid),{method:'DELETE'});
+async function doReset(pw){const s=SB.get(),em=s.email;await setAuthPw(pw,em);await pdfWipe().catch(()=>{});await wDrop().catch(()=>{});await sbFetch('/rest/v1/vault?user_id=eq.'+encodeURIComponent(s.uid),{method:'DELETE'});
   for(const k of ['syncbase'])await idb.del(k).catch(()=>{});try{localStorage.removeItem('conti.pdfknown');localStorage.removeItem('conti.sblast')}catch(e){}
   sbKey=await pbk(pw,'conti-enc|'+em,310000);sbKind='pw';await idb.set('synckey',sbKey);await idb.set('synckind','pw');SB.set({...SB.get(),recover:0});renderSB();await syncNow(false)}
 
@@ -209,7 +209,7 @@ async function restoreBackup(o){const old=S;S={acc:[],tx:[],bud:[],rule:[],doc:[
 $('#dlAll').onclick=()=>fullBackup().then(()=>toast('Copia dei dati pronta'),e=>toast('Non riesco a creare la copia: '+e.message));
 $('#bkIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(o.app!=='Conti'||!o.dati)throw new Error('non è una copia di Conti');await restoreBackup(o)}catch(er){toast('Non riesco a ripristinare: '+er.message)}};
 async function deleteEverything(){const s=SB.get();let note='';
-  if(sbOn()){await pdfWipe().catch(()=>{});try{await sbFetch('/rest/v1/rpc/delete_my_account',{method:'POST',body:'{}'})}catch(e){if(e.status===404||/delete_my_account|PGRST202/i.test(e.message+e.code)){await sbFetch('/rest/v1/vault?user_id=eq.'+encodeURIComponent(s.uid),{method:'DELETE'});note=' (sul server resta solo l\'email di accesso)'}else throw e}}
+  if(sbOn()){await pdfWipe().catch(()=>{});await wDrop().catch(()=>{});try{await sbFetch('/rest/v1/rpc/delete_my_account',{method:'POST',body:'{}'})}catch(e){if(e.status===404||/delete_my_account|PGRST202/i.test(e.message+e.code)){await sbFetch('/rest/v1/vault?user_id=eq.'+encodeURIComponent(s.uid),{method:'DELETE'});note=' (sul server resta solo l\'email di accesso)'}else throw e}}
   SB.set(null);sbKey=null;try{await idb.clear()}catch(e){}
   try{for(const k of Object.keys(localStorage))if(/^conti\./.test(k))localStorage.removeItem(k)}catch(e){}
   try{sessionStorage.setItem('conti.bye','Account e dati cancellati'+note)}catch(e){}location.replace(location.pathname+'#home');location.reload()}

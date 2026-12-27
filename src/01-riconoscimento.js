@@ -66,7 +66,7 @@ function reconcile(){
   // movimenti rimasti in «Altro» da import vecchi: se oggi le regole li riconoscono (Sky, competenze bancarie…) prendono la categoria giusta
   for(const t of S.tx)if(t.tipo==='uscita'&&!t.man&&t.categoria==='Altro'&&!ruleFor(t.descrizione)){const c=classify(t.descrizione,'uscita');if(c!=='Altro'&&CAT_OUT.includes(c)){t.categoria=c;nFav++}}
   if(nFav)setTimeout(()=>{if(mode==='local')save('tx')},0);
-  const nDup=dedupDocs();const CDXW=new Map();const BADH=[];const O=ownerToks(BADH),dd=(a,b)=>Math.abs(new Date(a)-new Date(b))/864e5;let n=0;const set=(t,c)=>{if(t.man||t.categoria===c||PROT.has(t.categoria))return;t.categoria=c;n++};
+  const nDup=dedupDocs();volo();const CDXW=new Map();const BADH=[];const O=ownerToks(BADH),dd=(a,b)=>Math.abs(new Date(a)-new Date(b))/864e5;let n=0;const set=(t,c)=>{if(t.man||t.categoria===c||PROT.has(t.categoria))return;t.categoria=c;n++};
   const rk=t=>S.rule.some(r=>r.chiave===ruleKey(t.descrizione));
   for(const t of S.tx){if(t.man||rk(t)||t.tipo==='giroconto')continue;const d=t.descrizione.toLowerCase();
     // 0b. il conto paga l'estratto della carta di credito (nome del circuito, senza acquisto): non è una spesa, le spese sono già nell'estratto della carta
