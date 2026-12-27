@@ -60,7 +60,7 @@ const first0=C=>C.reduce((a,b)=>a.data<b.data?a:b).data;
 const XSAL=/mens(ilit[aà])?\.? ?agg|tredicesim|quattordicesim|\b1[34](a|ª|°|esima)? mensilit|gratifica natalizia/i;
 function ricDetect(){const P=ricPrefs(),g=new Map();
   // un servizio in abbonamento noto (Sky, Netflix…) scritto in modi diversi da conti diversi resta un'unica voce
-  const svc=new Map();for(const t of S.tx){if(internal(t)||t.tipo==='giroconto'||!(t.importo>0)||t.tipo==='entrata'&&XSAL.test(t.descrizione))continue;const sv=t.tipo==='uscita'&&String(t.descrizione).match(SUBS_KNOWN),sk=sv&&sv[0].toLowerCase().replace(/\s+/g,'');if(sk&&!svc.has(sk))svc.set(sk,ricMerch(t.descrizione));const k=t.tipo[0]+'|'+(sk?svc.get(sk):ricMerch(t.descrizione));if(!g.has(k))g.set(k,[]);g.get(k).push(t)}
+  const svc=new Map();for(const t of S.tx){if(t.vl||internal(t)||t.tipo==='giroconto'||!(t.importo>0)||t.tipo==='entrata'&&XSAL.test(t.descrizione))continue;const sv=t.tipo==='uscita'&&String(t.descrizione).match(SUBS_KNOWN),sk=sv&&sv[0].toLowerCase().replace(/\s+/g,'');if(sk&&!svc.has(sk))svc.set(sk,ricMerch(t.descrizione));const k=t.tipo[0]+'|'+(sk?svc.get(sk):ricMerch(t.descrizione));if(!g.has(k))g.set(k,[]);g.get(k).push(t)}
   const out=[];
   for(const [gk,L] of g){const name=gk.slice(2);if(name==='Altro'||name==='Commissioni bancarie')continue;
     const util=L.some(t=>t.categoria==='Bollette'||/telepass/i.test(t.descrizione));const gm=new Set(L.map(t=>t.data.slice(0,7))).size,gkw=L.some(t=>RIC_KW.test(t.descrizione)||SUBS_KNOWN.test(t.descrizione)||RIC_CATS.has(t.categoria));
@@ -109,7 +109,7 @@ function ricGone(it,C,P){if(it.end||it.man||(P||ricPrefs())['fine:'+it.k]==='no'
 function ricDates(it,from,to){return ricOcc(it,from,to).filter(o=>!o.paid&&o.d>=from&&o.d<to).map(o=>o.d)}
 function isoAdd(iso,days){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+days);return d.toISOString().slice(0,10)}
 function varAvg(R){const fixed=new Set();for(const it of R)if(it.tipo==='uscita')for(const id of it.ids)fixed.add(id);const cm=today().slice(0,7);
-  const months=[...new Set(S.tx.filter(t=>!internal(t)).map(t=>t.data.slice(0,7)))].filter(m=>m<cm).sort();if(!months.length)return{v:0,f:0,n:0,rough:true,fixed,use:[]};
+  const months=[...new Set(S.tx.filter(t=>!t.vl&&!internal(t)).map(t=>t.data.slice(0,7)))].filter(m=>m<cm).sort();if(!months.length)return{v:0,f:0,n:0,rough:true,fixed,use:[]};
   const ref=months.at(-1);let use=months.filter(m=>fullMonth(m,ref)).slice(-6),rough=false;if(!use.length){use=months.slice(-6);rough=true}if(use.length<2)rough=true;
   let v=0,f=0,oo=0;for(const m of use){const fx=S.tx.filter(t=>t.data.startsWith(m)&&fixed.has(t.id)).reduce((s,t)=>s+ct(t.importo),0),o=oneOff(m,fixed);v+=Math.max(0,monthStats(m).out-fx-o);f+=fx;oo+=o}
   return{v:Math.round(v/use.length),f:Math.round(f/use.length),oo:Math.round(oo/use.length),n:use.length,rough,fixed,use}}
@@ -236,7 +236,7 @@ function homePlan(m){const R=ricAll(),VA=varAvg(R),cm=today().slice(0,7);const f
   o.R=R;o.VA=VA;o.m=m;o.inT=o.inA+o.inE;o.outT=o.outA+o.fxE+o.varE;o.end=o.inT-o.outT;o.fx=o.fxPaid+o.fxE;o.vr=o.varSpent+o.varE;return o}
 function renderForecast(){const el=$('#planBox');if(!el)return;if(mode==='demo'||!S.tx.length){el.hidden=true;return}el.hidden=false;
   const m=cur,td=today(),cm=td.slice(0,7),mon=MNL[+m.slice(5,7)-1].toLowerCase();let per='m';try{per=localStorage.getItem('conti.prev')||'m'}catch(e){}if(m!==cm)per='m';
-  const H=homePlan(m),{R,VA}=H;const last=S.tx.reduce((a,t)=>t.data>a?t.data:a,'');const stale=m===cm&&last&&last<isoAdd(td,-10);
+  const H=homePlan(m),{R,VA}=H;const last=S.tx.reduce((a,t)=>!t.vl&&t.data>a?t.data:a,'');const stale=m===cm&&last&&last<isoAdd(td,-10);
   const L=(a,b,c='')=>`<div class="pl${c}"><span>${a}</span><b>${b}</b></div>`,est=' <i>stima</i>',pc=v=>H.outT?Math.round(v/H.outT*100):0;
   const sgn=v=>`<b class="pbig" style="color:var(${v>=0?'--t-pos':'--t-neg'})">${v>=0?'+':'−'}${fm(Math.abs(v))}</b>`;
   let title,bigLab,big,sub='',lines='';

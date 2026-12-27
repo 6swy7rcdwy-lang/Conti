@@ -24,7 +24,10 @@ Il codice dell'app sta in `src/`, diviso per argomento. Il file `app.js` che il 
 | `10-tema-e-avvio.js` | tema, avvio dell'app, versione |
 | `11-cartella-automatica.js` | import automatico da una cartella del PC (Google Drive spento per ora: `GDRIVE=false`) |
 | `12-account.js` | account, cifratura, sincronizzazione, chiave di recupero |
+| `12-widget.js` | widget per iPhone: riepilogo cifrato, spese al volo e loro unione con l'estratto |
 | `13-animazioni.js` | animazioni |
+
+Il widget è `conti-widget.js`, uno script per l'app Scriptable: Impostazioni → Widget per iPhone lo consegna già compilato con la chiave di chi lo usa. Sul server servono le tabelle di `supabase/widget.sql`.
 
 Dopo una modifica in `src/`:
 
@@ -53,6 +56,7 @@ node tests/run.js causali csv # solo alcune
 - `banche`: file CSV ed Excel nei formati di Intesa Sanpaolo, UniCredit, BancoPosta, BPER, Banco BPM, ING, Hype, Fineco, Credem e carte; PDF di banche non ancora tarate (colonne Dare/Avere, importi con segno, Entrate/Uscite).
 - `sicurezza`: codice nascosto nelle causali, file strani, Content-Security-Policy, nessun sito esterno.
 - `sync`: sincronizzazione cifrata, PDF nell'account, chiave di recupero e password dimenticata, con un finto Supabase.
+- `widget`: lo script vero in un finto Scriptable, spese dal widget, unione con l'estratto senza doppi conteggi.
 - `velocita`: un ridisegno completo con 3.000 movimenti resta sotto i 2 secondi e dà le stesse pagine del calcolo senza memoria.
 - `layout`: spaziature di 16 px su iPhone e PC.
 

@@ -556,3 +556,4 @@ html.yr-open,html.yr-open body{overflow:hidden}
 #yr .ybtn.pri{background:var(--grad);color:#fff;border:0}
 :root[data-style=soft] #yr .ybtn{border:0;box-shadow:var(--up)}
 @media (prefers-reduced-motion:reduce){#yr .ycard .ya{opacity:1;transform:none;animation:none!important}#yr .yfi,#yr .ycols i,#yr .yf,#yr .yrf,#yr .ysplit div,#yr .ydays i{transition:none}#yr .ycard.on .yorb{animation:none}#yr .ylogo path{stroke-dashoffset:0}#yr .ylogo circle{opacity:1;transform:none}}
+.wgl{margin:0;padding-left:1.3em;display:grid;gap:12px}

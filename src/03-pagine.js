@@ -32,7 +32,7 @@ function drawChart(){const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return
 svg.addEventListener('click',e=>{const m=e.target.dataset?.m;if(m){cur=m;aEnd='';renderAll()}});
 const chartRO=new ResizeObserver(drawChart);chartRO.observe(svg);
 
-function fullMonth(m,ref){const a=new Set(S.tx.filter(t=>t.data.startsWith(m)).map(t=>t.conto));const r=[...new Set(S.tx.filter(t=>t.data.startsWith(ref)).map(t=>t.conto))];return a.size>0&&r.every(c=>a.has(c))}
+function fullMonth(m,ref){const a=new Set(S.tx.filter(t=>!t.vl&&t.data.startsWith(m)).map(t=>t.conto));const r=[...new Set(S.tx.filter(t=>!t.vl&&t.data.startsWith(ref)).map(t=>t.conto))];return a.size>0&&r.every(c=>a.has(c))}
 function renderShare(){const s=monthStats(cur),pm=[1,2,3].map(k=>addM(cur,-k)).filter(m=>fullMonth(m,cur)),p=pm.map(monthStats);const base=Math.max(s.inc,s.out)||1;
   const cats=Object.keys(s.cat).sort((a,b)=>s.cat[b]-s.cat[a]);const saved=Math.max(0,s.inc-s.out);
   const tot=s.out||1;
